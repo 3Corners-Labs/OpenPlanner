@@ -240,7 +240,7 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
     lines += ["", "## Enterprise", ""]
     lines += [f"- {item['title']}: {item['text']}" for item in en["enterprise"]["items"]]
     status = en["standards"]["status"]
-    lines += ["", "## Standards", ""]
+    lines += ["", "## Built and tested", ""]
     lines += [
         f"- {item['name']} ({status[item['status']]}): {item['what']} "
         f"[{item['link']}]({item['href']})"

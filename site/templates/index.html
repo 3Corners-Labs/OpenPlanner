@@ -51,36 +51,23 @@
       <h1 id="hero-title">{{ c.hero.title_a }} <span class="accent">{{ c.hero.title_b }}</span></h1>
       <p class="lead">{{ c.hero.lead }}</p>
       <p class="actions">
-        <a class="btn btn--primary" href="#demo">{{ c.hero.cta_demo }}</a>
-        <a class="btn" href="https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md">{{ c.hero.cta_install }}</a>
-        <a class="btn btn--ghost" href="https://github.com/3Corners-Labs/OpenPlanner">{{ c.hero.cta_source }}</a>
+        <a class="btn btn--primary" href="https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md">{{ c.hero.cta_install }}</a>
+        <a class="btn" href="#tour">{{ c.hero.cta_demo }}</a>
+        <a class="btn btn--ghost" href="https://github.com/3Corners-Labs/OpenPlanner"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>{{ c.hero.cta_source }}</a>
       </p>
       <figure class="cmd">
         <figcaption>{{ c.hero.command_label }}</figcaption>
         <pre><code>{{ c.hero.command }}</code></pre>
       </figure>
     </div>
-    <div class="hero__art" aria-hidden="true">
-      <div class="bigmark">{{ mark }}</div>
-    </div>
-  </div>
-  <div class="wrap">
-    <dl class="facts">
-      {%- for fact in c.hero.facts %}
-      <div class="fact"><dt class="fact__value">{{ fact.value }}</dt><dd class="fact__label">{{ fact.label }}</dd></div>
-      {%- endfor %}
-    </dl>
-  </div>
-</section>
-
-<section class="section" id="demo" aria-labelledby="demo-title">
-  <div class="wrap">
-    <h2 id="demo-title">{{ c.demo.title }}</h2>
-    <p class="lead">{{ c.demo.lead }}</p>
-    <div class="demo" data-demo data-i18n='{{ c.demo | tojson }}'>
+    <section class="demo" id="demo" aria-labelledby="demo-title" data-demo data-i18n='{{ c.demo | tojson }}'>
+      <div class="demo__label">
+        <h2 class="demo__title" id="demo-title">{{ c.demo.title }}</h2>
+        <p class="demo__note">{{ c.demo.lead }}</p>
+      </div>
       <noscript><p class="notice">{{ c.demo.nojs }}</p></noscript>
       <div class="demo__frame" hidden data-demo-frame>
-        <div class="demo__chrome" aria-hidden="true"><span></span><span></span><span></span><em>{{ c.integrations.center }} · /g/demo</em></div>
+        <div class="demo__chrome" aria-hidden="true"><span></span><span></span><span></span><em>{{ c.demo.address }}</em></div>
         <div class="demo__body">
           <ol class="demo__steps" data-demo-steps>
             <li data-step="day">{{ c.demo.step_day }}</li>
@@ -92,18 +79,38 @@
           <p class="sr-only" aria-live="polite" data-demo-live></p>
         </div>
       </div>
-    </div>
+    </section>
+  </div>
+  <div class="wrap">
+    <dl class="facts">
+      {%- for fact in c.hero.facts %}
+      <div class="fact"><dt class="fact__value">{{ fact.value }}</dt><dd class="fact__label">{{ fact.label }}</dd></div>
+      {%- endfor %}
+    </dl>
   </div>
 </section>
 
 <section class="section section--tint" id="tour" aria-labelledby="tour-title">
   <div class="wrap">
-    <h2 id="tour-title">{{ c.tour.title }}</h2>
-    <p class="lead">{{ c.tour.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.tour.eyebrow }}</p>
+      <h2 id="tour-title">{{ c.tour.title }}</h2>
+      <p class="lead">{{ c.tour.lead }}</p>
+    </div>
     {%- set a = c.tour.art %}
     <div class="tour" data-tour>
-      <div class="tour__scene" role="img" aria-label="{{ c.tour.scene_label }}">
+      {%- set stills = {} %}
+      {%- if tour %}{% for s in tour.screens %}{% set _ = stills.update({s.key: s}) %}{% endfor %}{% endif %}
+      {%- set still_for = {"book": "book", "mail": "confirmed", "trial": "trial", "join": "join", "groups": "groups", "staffing": "staffing", "agenda": "agenda", "agent": "claimed"} %}
+      {%- macro still(scene) -%}
+        {%- set s = stills.get(still_for.get(scene, "")) -%}
+        {%- if s %}<div class="scene scene--still" data-scene="{{ scene }}"><img src="{{ base }}static/media/tour-{{ s.key }}.jpg" alt="{{ s.caption[c.lang] }}" width="1280" height="720" loading="lazy" decoding="async"></div>{% endif -%}
+      {%- endmacro %}
+      <div class="tour__scene" role="group" aria-label="{{ c.tour.scene_label }}">
         {#- Participant track #}
+        {%- if stills.get(still_for.get("book", "")) %}
+        {{ still("book") }}
+        {%- else %}
         <div class="scene" data-scene="book">
           <div class="mini">
             <div class="mini__bar"><i></i><i></i><i></i></div>
@@ -112,18 +119,24 @@
             </div>
             <div class="mini__times"><b class="pick"></b><b></b><b></b><b></b></div>
             <div class="mini__form"><b></b><b></b><b class="mini__btn"></b></div>
-            <span class="cursor"></span>
-          </div>
+                      </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("direct", "")) %}
+        {{ still("direct") }}
+        {%- else %}
         <div class="scene" data-scene="direct">
           <div class="mini mini--direct">
             <div class="mini__bar"><i></i><i></i><i></i></div>
             <b class="mini__line mini__line--w"></b><b class="mini__line"></b>
-            <div class="direct__btn"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg>{{ a.direct_btn }}</div>
+            <div class="direct__btn"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>{{ a.direct_btn }}</div>
             <div class="direct__wait">{{ a.direct_wait }}</div>
-            <span class="cursor cursor--direct"></span>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("mail", "")) %}
+        {{ still("mail") }}
+        {%- else %}
         <div class="scene" data-scene="mail">
           <div class="mail">
             <div class="mail__head"><span class="mail__dot"></span><b class="mail__from"></b></div>
@@ -132,15 +145,22 @@
             <div class="mail__row"><span class="mail__btn">{{ a.mail_btn }}</span><span class="ics ics--inline">.ics</span></div>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("manage", "")) %}
+        {{ still("manage") }}
+        {%- else %}
         <div class="scene" data-scene="manage">
           <div class="mini mini--manage">
             <div class="mini__bar"><i></i><i></i><i></i></div>
             <div class="manage__summary"><b class="mini__line mini__line--w"></b></div>
             <div class="manage__btns"><span class="manage__btn manage__btn--primary">{{ a.manage_move }}</span><span class="manage__btn">{{ a.manage_cancel }}</span></div>
             <div class="mini__times mini__times--manage"><b></b><b class="pick"></b><b></b><b></b></div>
-            <span class="cursor cursor--manage"></span>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("trial", "")) %}
+        {{ still("trial") }}
+        {%- else %}
         <div class="scene" data-scene="trial">
           <div class="trial">
             <div class="trial__tile"><span class="trial__cam"></span><span class="trial__label">{{ a.trial_cam }}</span><span class="trial__ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span></div>
@@ -148,6 +168,10 @@
             <div class="card__pill trial__pill"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ a.trial_ok }}</div>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("join", "")) %}
+        {{ still("join") }}
+        {%- else %}
         <div class="scene" data-scene="join">
           <div class="call call--join">
             <div class="call__tile call__tile--wide"><span class="join__btn">{{ a.join_btn }}</span></div>
@@ -155,7 +179,11 @@
             <div class="call__tile call__tile--agent"><span class="avatar"></span><span class="label">{{ a.cohost }}</span></div>
           </div>
         </div>
+        {%- endif %}
         {#- Team and admin track #}
+        {%- if stills.get(still_for.get("orgs", "")) %}
+        {{ still("orgs") }}
+        {%- else %}
         <div class="scene" data-scene="orgs">
           <div class="portal">
             <div class="portal__side"><i></i><i></i><i></i><i></i></div>
@@ -167,6 +195,10 @@
             </div>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("groups", "")) %}
+        {{ still("groups") }}
+        {%- else %}
         <div class="scene" data-scene="groups">
           <div class="groups">
             {%- for g in a.groups %}
@@ -174,6 +206,10 @@
             {%- endfor %}
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("staffing", "")) %}
+        {{ still("staffing") }}
+        {%- else %}
         <div class="scene" data-scene="staffing">
           <div class="week">
             {%- for day in a.days %}
@@ -181,6 +217,10 @@
             {%- endfor %}
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("agenda", "")) %}
+        {{ still("agenda") }}
+        {%- else %}
         <div class="scene" data-scene="agenda">
           <div class="agenda">
             {%- for row in a.agenda %}
@@ -188,6 +228,10 @@
             {%- endfor %}
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("queue", "")) %}
+        {{ still("queue") }}
+        {%- else %}
         <div class="scene" data-scene="queue">
           <div class="queue">
             <div class="queue__kinds"><span class="queue__kind is-on">{{ a.queue_cc }}</span><span class="queue__kind">{{ a.queue_own }}</span></div>
@@ -197,6 +241,10 @@
             <div class="queue__item queue__item--new"><span class="badge">T−5</span></div>
           </div>
         </div>
+        {%- endif %}
+        {%- if stills.get(still_for.get("agent", "")) %}
+        {{ still("agent") }}
+        {%- else %}
         <div class="scene" data-scene="agent">
           <div class="call">
             <div class="call__tile call__tile--agent"><span class="avatar"></span><span class="label">{{ a.cohost }}</span></div>
@@ -204,6 +252,7 @@
             <div class="call__bar"><span class="purge"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>24 h</span></div>
           </div>
         </div>
+        {%- endif %}
       </div>
       <div class="tour__tracks" data-tour-steps>
         {%- set n = namespace(i=0) %}
@@ -229,31 +278,24 @@
           <svg class="icon" aria-hidden="true"><use href="#i-pause" data-tour-icon/></svg><span data-tour-label>{{ c.tour.pause }}</span>
         </button>
         <span class="sr-only" data-tour-play="{{ c.tour.play }}" data-tour-pause="{{ c.tour.pause }}"></span>
+        {%- if tour and tour.screens %}
+        <p class="tour__note">{{ c.tour.screens_title }}: {{ c.tour.screens_lead.replace("{version}", tour.version) }}</p>
+        {%- endif %}
       </div>
     </div>
     <div class="video">
-      <h3>{{ c.tour.video_title }}</h3>
+      <div>
+        <h3>{{ c.tour.video_title }}</h3>
+        {%- if tour %}
+        <p>{{ c.tour.video_text.replace("{version}", tour.version).replace("{date}", tour.recorded) }}</p>
+        <p class="small" id="tour-video-help">{{ c.tour.video_help }}</p>
+        {%- endif %}
+      </div>
       {%- if tour %}
-      <p>{{ c.tour.video_text.replace("{version}", tour.version).replace("{date}", tour.recorded) }}</p>
       <video controls preload="none" playsinline poster="{{ base }}static/media/tour.jpg" width="1280" height="720" aria-describedby="tour-video-help">
         <source src="{{ base }}static/media/tour.webm" type="video/webm">
         <track kind="captions" src="{{ base }}static/media/tour.{{ c.lang }}.vtt" srclang="{{ c.lang }}" label="{{ c.tour.video_captions }}" default>
       </video>
-      <p class="small" id="tour-video-help">{{ c.tour.video_help }}</p>
-      {%- if tour.screens %}
-      <h3 id="screens-title">{{ c.tour.screens_title }}</h3>
-      <p>{{ c.tour.screens_lead }}</p>
-      <ol class="screens" aria-labelledby="screens-title">
-        {%- for s in tour.screens %}
-        <li class="reveal">
-          <figure>
-            <a href="{{ base }}static/media/tour-{{ s.key }}.jpg"><img src="{{ base }}static/media/tour-{{ s.key }}.jpg" alt="{{ c.tour.screens_alt.replace('{n}', loop.index|string) }}" width="1280" height="720" loading="lazy" decoding="async"></a>
-            <figcaption><span class="screens__num" aria-hidden="true">{{ loop.index }}</span>{{ s.caption[c.lang] }}</figcaption>
-          </figure>
-        </li>
-        {%- endfor %}
-      </ol>
-      {%- endif %}
       {%- else %}
       <p class="video__placeholder"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>{{ c.tour.video_soon }}</p>
       {%- endif %}
@@ -263,10 +305,13 @@
 
 <section class="section" id="how" aria-labelledby="how-title">
   <div class="wrap">
-    <h2 id="how-title">{{ c.how.title }}</h2>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.how.eyebrow }}</p>
+      <h2 id="how-title">{{ c.how.title }}</h2>
+    </div>
     <ol class="steps">
       {%- for step in c.how.steps %}
-      <li class="step reveal"><span class="step__num">{{ loop.index }}</span><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>
+      <li class="step reveal"><span class="step__num" aria-hidden="true">0{{ loop.index }}</span><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>
       {%- endfor %}
     </ol>
   </div>
@@ -274,8 +319,11 @@
 
 <section class="section section--tint" id="features" aria-labelledby="features-title">
   <div class="wrap">
-    <h2 id="features-title">{{ c.features.title }}</h2>
-    <p class="lead">{{ c.features.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.features.eyebrow }}</p>
+      <h2 id="features-title">{{ c.features.title }}</h2>
+      <p class="lead">{{ c.features.lead }}</p>
+    </div>
     <ul class="cards">
       {%- for f in c.features['items'] %}
       <li class="card reveal"><svg class="card__icon" aria-hidden="true"><use href="#i-{{ f.icon }}"/></svg><h3>{{ f.title }}</h3><p>{{ f.text }}</p></li>
@@ -286,25 +334,21 @@
 
 <section class="section" id="integrations" aria-labelledby="integrations-title">
   <div class="wrap">
-    <h2 id="integrations-title">{{ c.integrations.title }}</h2>
-    <p class="lead">{{ c.integrations.lead }}</p>
-    <div class="hub">
-      <svg class="hub__lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M150 150 L50 50 M150 150 L150 50 M150 150 L250 50 M150 150 L50 250 M150 150 L150 250 M150 150 L250 250"/>
-      </svg>
-      <div class="hub__center">
-        <span class="hub__mark">{{ mark }}</span>
-        <strong>{{ c.integrations.center }}</strong>
-      </div>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.integrations.eyebrow }}</p>
+      <h2 id="integrations-title">{{ c.integrations.title }}</h2>
+      <p class="lead">{{ c.integrations.lead }}</p>
+    </div>
+    <ul class="systems">
       {%- for it in c.integrations['items'] %}
-      <article class="hub__node hub__node--{{ it.key }} reveal" aria-labelledby="int-{{ it.key }}">
+      <li class="system{% if loop.first %} system--lead{% endif %} reveal">
         <p class="tag">{{ it.tag }}</p>
         <h3 id="int-{{ it.key }}">{{ it.name }}</h3>
         <p>{{ it.text }}</p>
-        <a href="{{ it.href }}">{{ it.link }}</a>
-      </article>
+        <a href="{{ it.href }}" aria-describedby="int-{{ it.key }}">{{ it.link }}</a>
+      </li>
       {%- endfor %}
-    </div>
+    </ul>
     <aside class="roadmap">
       <h3>{{ c.integrations.roadmap_title }}</h3>
       <p>{{ c.integrations.roadmap }}</p>
@@ -315,8 +359,11 @@
 <section class="section section--dark" id="enterprise" aria-labelledby="enterprise-title">
   {%- set e = c.enterprise %}
   <div class="wrap">
-    <h2 id="enterprise-title">{{ e.title }}</h2>
-    <p class="lead">{{ e.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ e.eyebrow }}</p>
+      <h2 id="enterprise-title">{{ e.title }}</h2>
+      <p class="lead">{{ e.lead }}</p>
+    </div>
 
     {%- set pl = e.plate %}
     <h3 class="sub" id="plate-title">{{ pl.title }}</h3>
@@ -417,8 +464,11 @@
 
 <section class="section" id="standards" aria-labelledby="standards-title">
   <div class="wrap">
-    <h2 id="standards-title">{{ c.standards.title }}</h2>
-    <p class="lead">{{ c.standards.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.standards.eyebrow }}</p>
+      <h2 id="standards-title">{{ c.standards.title }}</h2>
+      <p class="lead">{{ c.standards.lead }}</p>
+    </div>
     <details class="fold fold--light">
     <summary>{{ c.standards.fold }}</summary>
     <div class="table-scroll">
@@ -450,10 +500,13 @@
   </div>
 </section>
 
-<section class="section" id="open-source" aria-labelledby="os-title">
+<section class="section section--tint" id="open-source" aria-labelledby="os-title">
   <div class="wrap">
-    <h2 id="os-title">{{ c.opensource.title }}</h2>
-    <p class="lead">{{ c.opensource.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.opensource.eyebrow }}</p>
+      <h2 id="os-title">{{ c.opensource.title }}</h2>
+      <p class="lead">{{ c.opensource.lead }}</p>
+    </div>
     <ul class="cards cards--4">
       {%- for p in c.opensource.points %}
       <li class="card reveal"><h3>{{ p.title }}</h3><p>{{ p.text }}</p></li>
@@ -469,8 +522,11 @@
 
 <section class="section" id="roadmap" aria-labelledby="roadmap-title">
   <div class="wrap">
-    <h2 id="roadmap-title">{{ c.roadmap.title }}</h2>
-    <p class="lead">{{ c.roadmap.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.roadmap.eyebrow }}</p>
+      <h2 id="roadmap-title">{{ c.roadmap.title }}</h2>
+      <p class="lead">{{ c.roadmap.lead }}</p>
+    </div>
     <ul class="roadmap-list">
       {%- for item in c.roadmap['items'] %}
       <li>
@@ -483,10 +539,13 @@
   </div>
 </section>
 
-<section class="section section--tint" id="releases" aria-labelledby="releases-title" data-releases>
+<section class="section" id="releases" aria-labelledby="releases-title" data-releases>
   <div class="wrap">
-    <h2 id="releases-title">{{ c.releases.title }}</h2>
-    <p class="lead">{{ c.releases.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.releases.eyebrow }}</p>
+      <h2 id="releases-title">{{ c.releases.title }}</h2>
+      <p class="lead">{{ c.releases.lead }}</p>
+    </div>
     {%- if releases %}
     <div class="release-grid">
       <div class="release release--latest" data-release="latest">
@@ -525,8 +584,11 @@
 
 <section class="section cta" id="get-involved" aria-labelledby="involved-title">
   <div class="wrap">
-    <h2 id="involved-title">{{ c.involved.title }}</h2>
-    <p class="lead">{{ c.involved.lead }}</p>
+    <div class="section-head">
+      <p class="eyebrow">{{ c.involved.eyebrow }}</p>
+      <h2 id="involved-title">{{ c.involved.title }}</h2>
+      <p class="lead">{{ c.involved.lead }}</p>
+    </div>
     <ul class="paths">
       {%- for path in c.involved.paths %}
       <li class="path path--{{ path.key }}">
