@@ -134,11 +134,15 @@ code, pre { font-family: var(--mono); }
 }
 /* A phone: the logo and the language on one row, every menu item visible on the rows below (no
    hidden items to scroll to), and a header that scrolls away, so it never covers the focused
-   element (2.4.11). The header's call to action is the hero's first button on this width. */
+   element (2.4.11). The call to action does not fit beside the logo: it goes below the menu, and
+   on the main page, whose hero opens with the same kind of button, it is left out. */
 @media (max-width: 40rem) {
   .top { position: static; }
   .top__row { gap: .5rem 1rem; }
-  .top__tools .btn--primary { display: none; }
+  .top__tools { display: contents; }
+  .lang { margin-left: auto; }
+  .top__tools .btn--primary { order: 4; margin: .25rem 0 .5rem; }
+  body:has(.hero) .top__tools .btn--primary { display: none; }
   .top__nav { overflow: visible; }
   .top__nav ul { width: auto; flex-wrap: wrap; }
   .top__nav a { padding: .3rem .7rem; }
