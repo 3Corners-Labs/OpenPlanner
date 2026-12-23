@@ -568,7 +568,7 @@ code, pre { font-family: var(--mono); }
 .topic h2 { font-family: var(--font); }
 .topic__part { margin: 1.4rem 0 .5rem; font-size: 1.05rem; }
 .topic ol { padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
-.topic__part--open + ul, .topic__part--open + p { padding: .8rem 1rem .8rem 2.2rem; border-left: 4px solid var(--slot); background: var(--slot-subtle); border-radius: var(--radius-s); }
+.topic__part--open + ul, .topic__part--open + p { padding: .85rem 1rem .85rem 2.2rem; border-left: 3px solid var(--caution); background: var(--caution-subtle); border-radius: var(--radius-s); }
 .topic__part--open + p { padding-left: 1rem; }
 .topic__sources { margin-top: 1.2rem; color: var(--muted); font-size: .95rem; }
 .topic__sources span { font-weight: 600; }

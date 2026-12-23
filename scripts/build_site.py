@@ -439,9 +439,15 @@ class Page:
     connect: str = ""
 
 
+GITHUB_API = "https://api.github.com"
+"""The one origin a page's script may ask: the live release list (ADR 0110) and the notes."""
+
+MAIN_CONNECT = GITHUB_API
+"""What the main page's script may ask: the live release list (ADR 0110)."""
+
 PAGES = (
     # ADR 0144: the release notes; the script adds what GitHub published after the build.
-    Page("notes", "release-notes.html", connect="https://api.github.com"),
+    Page("notes", "release-notes.html", connect=GITHUB_API),
     # ADR 0087 point 12: per topic what is built, tested and still open; it asks nothing.
     Page("trust", "trust.html"),
 )
@@ -497,7 +503,8 @@ def build(
     contents = {locale: load_content(locale) for locale in LOCALES}
     library = shipped_notes() if notes is None else notes
     day = built.strftime("%Y-%m-%d")
-    pages = [("/", "/en/")]
+    homes = {locale: contents[locale]["path"] for locale in LOCALES}
+    pages = [(homes["nl"], homes["en"])]
     for content in contents.values():
         written.append(
             _write_page(
@@ -510,8 +517,17 @@ def build(
                 mark=brand_mark(),
                 commit=commit,
                 tour=recording(SITE / "static" / "media"),
-                structured_data=structured_data(content, releases),
                 built=day,
+                p={
+                    "path": content["path"],
+                    "meta_title": content["meta"]["title"],
+                    "description": content["meta"]["description"],
+                },
+                paths=homes,
+                connect=MAIN_CONNECT,
+                robots="index, follow, max-image-preview:large",
+                llms=True,
+                structured_data=structured_data(content, releases),
             )
         )
     for page in PAGES:
@@ -528,6 +544,9 @@ def build(
                     p=content[page.key],
                     paths=paths,
                     connect=page.connect,
+                    robots="index, follow",
+                    llms=False,
+                    structured_data=(),
                     entries=note_entries(library.entries, locale),
                     repository=REPOSITORY,
                     mark=brand_mark(),

@@ -599,8 +599,8 @@ def test_every_page_keeps_the_sites_rules(site_dist: Path) -> None:
     policy that lets only the release notes ask GitHub (ADR 0087 point 3, ADR 0110)."""
     pages = sorted(site_dist.rglob("index.html"))
     contents = [load_content(locale) for locale in LOCALES]
-    # The main page reads the live release list too (ADR 0110); a page of its own says what it may.
-    connect = {c["path"]: "https://api.github.com" for c in contents} | {
+    # The register says what each page may ask; the main page reads the live release list.
+    connect = {c["path"]: build_site.MAIN_CONNECT for c in contents} | {
         c[page.key]["path"]: page.connect for page in build_site.PAGES for c in contents
     }
 
