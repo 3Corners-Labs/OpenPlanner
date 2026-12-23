@@ -103,6 +103,19 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
     return Releases(latest=latest, candidate=candidate, recent=releases[:RECENT])
 
 
+SCENE_STILLS = {
+    "book": "book",
+    "mail": "confirmed",
+    "trial": "trial",
+    "join": "join",
+    "groups": "groups",
+    "staffing": "staffing",
+    "agenda": "agenda",
+    "agent": "claimed",
+}
+"""The recorded chapter (e2e/tour/chapters.json) that shows each tour scene; others stay drawn."""
+
+
 @dataclass(frozen=True)
 class Screen:
     """One still of the real interface from the recording, with its chapter's caption per locale."""
@@ -120,15 +133,25 @@ class Recording:
     seconds: int
     screens: tuple[Screen, ...] = ()
 
+    @property
+    def stills(self) -> dict[str, Screen]:
+        """The still that replaces each tour scene's drawing; a scene without one keeps it."""
+        by_chapter = {screen.key: screen for screen in self.screens}
+        return {
+            scene: by_chapter[chapter]
+            for scene, chapter in SCENE_STILLS.items()
+            if chapter in by_chapter
+        }
+
 
 def recording(media: Path, chapters: Path = CHAPTERS) -> Recording | None:
     """Return the recording in ``media`` when video, poster, captions and metadata are all there.
 
     The ``site`` job downloads them from the newest release that carries them (tour.yml); a
     local build has none, and the page then says the recording is still to come. The stills
-    (``tour-<chapter>.jpg``) listed in ``tour.json`` become the gallery of screens, in the
-    order of the story and captioned with the chapter's text; a still whose file or chapter is
-    missing is left out, so an older recording without stills shows the video alone.
+    (``tour-<chapter>.jpg``) listed in ``tour.json`` replace the drawn scenes of the tour
+    (``SCENE_STILLS``), captioned with the chapter's text; a still whose file or chapter is
+    missing is left out, so that scene keeps its drawing.
     """
     needed = ("tour.webm", "tour.jpg", "tour.nl.vtt", "tour.en.vtt", "tour.json")
     if not all((media / name).is_file() for name in needed):
@@ -240,7 +263,7 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
     lines += ["", "## Enterprise", ""]
     lines += [f"- {item['title']}: {item['text']}" for item in en["enterprise"]["items"]]
     status = en["standards"]["status"]
-    lines += ["", "## Standards", ""]
+    lines += ["", "## Built and tested", ""]
     lines += [
         f"- {item['name']} ({status[item['status']]}): {item['what']} "
         f"[{item['link']}]({item['href']})"

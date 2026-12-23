@@ -195,7 +195,8 @@ for (const site of SITE_PAGES) {
       await open(page, site);
       await startAt(page, '#tour-title');
       // The tour plays once 40 % of it is in view; it is taller than half a screen, so bring it up.
-      await page.locator('[data-tour]').evaluate((el) => el.scrollIntoView());
+      // At once: the page scrolls smoothly, and moving the focus next would cut that scroll short.
+      await page.locator('[data-tour]').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
       const picks = page.locator('[data-tour-go]');
       const second = picks.nth(1);
       await tabTo(page, second);

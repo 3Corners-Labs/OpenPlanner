@@ -8,14 +8,14 @@
     "aria": "Schakel naar Nederlands"
   },
   "meta": {
-    "title": "OpenPlanner – video appointments that land in your contact center",
+    "title": "OpenPlanner – open-source appointment scheduling for video calls with Webex",
     "description": "Open-source scheduling for video appointments on Webex. People book a time on a page in your house style and join from the browser; the call arrives in Webex Contact Center for the first free agent. Personal data is deleted 24 hours after the call."
   },
   "skip": "Skip to content",
   "nav": [
     {
       "href": "#tour",
-      "label": "Tour"
+      "label": "How it works"
     },
     {
       "href": "#features",
@@ -27,7 +27,7 @@
     },
     {
       "href": "#enterprise",
-      "label": "Enterprise"
+      "label": "Security"
     },
     {
       "href": "#open-source",
@@ -40,17 +40,17 @@
   ],
   "nav_github": "GitHub",
   "hero": {
-    "eyebrow": "Open source · for Webex Contact Center · WCAG 2.2 AA",
-    "title_a": "Video appointments that land",
-    "title_b": "in your contact center.",
-    "lead": "People book a video call with your team on a page in your house style, and join from their browser: no app, no account. Five minutes before the start, the call arrives in Webex Contact Center like any other contact, and the first free agent picks it up. A day after the call, the personal data is deleted.",
-    "cta_demo": "Try the booking page",
-    "cta_install": "Install",
-    "cta_source": "See the source code",
+    "eyebrow": "Open source · for Webex Meetings and Webex Contact Center",
+    "title_a": "Schedule video appointments,",
+    "title_b": "handle them in your contact center.",
+    "lead": "Participants book a video call on a page in your own branding and join from the browser, with no app and no account. Five minutes before the start the call is a work item in Webex Contact Center, where the next available agent picks it up.",
+    "cta_demo": "See how it works",
+    "cta_install": "Installation guide",
+    "cta_source": "Source code",
     "facts": [
       {
         "value": "0",
-        "label": "apps or accounts the person you call needs"
+        "label": "apps or accounts a participant needs"
       },
       {
         "value": "5 min",
@@ -65,8 +65,8 @@
     "command_label": "Run it on your own computer in five minutes (needs Docker; Windows: scripts\\try.ps1), then open http://127.0.0.1:8000/g/demo"
   },
   "demo": {
-    "title": "Book a call yourself",
-    "lead": "This is the booking page your visitors see, without a real appointment behind it. It works fully by keyboard, and nothing you type is stored or sent.",
+    "title": "Live example",
+    "lead": "Interactive; nothing is stored or sent.",
     "nojs": "This interactive demo needs JavaScript. The real booking flow is in the demo installation from the README.",
     "step_day": "1. Pick a day",
     "step_time": "2. Pick a time",
@@ -112,15 +112,16 @@
       "November",
       "December"
     ],
-    "closed": "closed"
+    "closed": "closed",
+    "address": "appointments.example.org/g/demo"
   },
   "tour": {
     "title": "From booking to conversation",
-    "lead": "Follow both sides: what the person you serve sees, from picking a time to the call, and what your team sees, from planning the staffing to picking up.",
+    "lead": "Both sides of the process: what the participant sees, from picking a time to the call, and what your organisation sees, from capacity planning to picking up the call.",
     "tracks": [
       {
         "key": "participant",
-        "title": "The person you serve",
+        "title": "The participant",
         "steps": [
           {
             "key": "book",
@@ -129,7 +130,7 @@
           },
           {
             "key": "direct",
-            "title": "Or talk right away",
+            "title": "Or start a call right away",
             "text": "When the team is open, people can start a call on the spot. You decide how many may wait, and they see honestly how long it will take."
           },
           {
@@ -156,7 +157,7 @@
       },
       {
         "key": "team",
-        "title": "Your team",
+        "title": "Your organisation",
         "steps": [
           {
             "key": "orgs",
@@ -165,7 +166,7 @@
           },
           {
             "key": "groups",
-            "title": "Teams work like skills",
+            "title": "Teams as skills",
             "text": "Each team has its own queue, opening hours, form and texts. People never pick a person; the call goes to the first free agent."
           },
           {
@@ -175,7 +176,7 @@
           },
           {
             "key": "agenda",
-            "title": "Agenda and planner, live",
+            "title": "Agenda and planning, live",
             "text": "Every appointment and its state: booked, video tested, in the call, finished. Planners move or cancel on someone's behalf and see why something failed."
           },
           {
@@ -194,7 +195,7 @@
     "play": "Play",
     "pause": "Pause",
     "scene_label": "Animation of the participant and admin flows",
-    "video_title": "Screen recording of the real interface",
+    "video_title": "Screen recording",
     "video_text": "Recorded automatically at release {version} ({date}), on the real application with test data: from someone booking a call to the agent who picks it up.",
     "video_soon": "A screen recording of the real interface appears here with the next release. Until then, the animation above shows how it works.",
     "art": {
@@ -267,9 +268,9 @@
     },
     "video_captions": "English",
     "video_help": "No sound; the captions describe what is shown. The steps are also in the tour above as text.",
-    "screens_title": "The real screens",
-    "screens_lead": "Stills from the same recording, in the order of the story. Select a screen to see it full size.",
-    "screens_alt": "Screen {n} of the recording, full size"
+    "screens_title": "Real screens",
+    "screens_lead": "the images come from the automated recording of release {version}, with test data.",
+    "eyebrow": "How it works"
   },
   "how": {
     "title": "Up and running in three steps",
@@ -279,75 +280,76 @@
         "text": "In the portal you set up opening hours, staffing, holidays, texts and house style per service, all in one place. No code, no developer needed."
       },
       {
-        "title": "Link to its booking page",
+        "title": "Link its booking page",
         "text": "Each team gets its own booking page on your web address. Link to it from your website, or place the calendar right inside one of your pages."
       },
       {
-        "title": "Calls arrive by themselves",
+        "title": "Calls come in",
         "text": "In Webex Contact Center as a work item, or in OpenPlanner's own queue where agents pick them up. You choose per team."
       }
-    ]
+    ],
+    "eyebrow": "Implementation"
   },
   "features": {
-    "title": "Everything a video appointment needs, nothing more",
-    "lead": "Made for teams that help many people by video: customer service, advice desks, intake and support.",
+    "title": "Everything video appointments need at scale",
+    "lead": "For organisations that serve many people by video: customer service, advice desks, intake and support.",
     "items": [
       {
         "icon": "calendar",
-        "title": "Booking without hurdles",
+        "title": "Low-threshold booking",
         "text": "A calendar, the free times and a short form. People confirm by email and move or cancel through a personal link. Works without JavaScript and fully by keyboard."
       },
       {
         "icon": "video",
-        "title": "Webex built in",
+        "title": "Webex integrated",
         "text": "Every appointment gets its own Webex meeting. Your visitor joins from the browser, with no app or account; your agent joins as cohost."
       },
       {
         "icon": "queue",
-        "title": "Lands where your agents work",
+        "title": "In your agents' queue",
         "text": "The call arrives in the Webex Contact Center queue as a work item, or in OpenPlanner's own queue for teams without a contact center. The first free agent picks up; nobody has to watch a calendar."
       },
       {
-        "icon": "bolt",
-        "title": "Talk right away",
+        "icon": "status",
+        "title": "Start a call right away",
         "text": "When a team is open, it can offer a call on the spot, with a limit on how many people wait and an honest waiting time."
       },
       {
-        "icon": "grid",
+        "icon": "organisation",
         "title": "Many organisations, clear roles",
         "text": "One installation serves several organisations, each with its own teams, house style, texts and sign-in. One rights model decides who sees and does what."
       },
       {
-        "icon": "queue",
-        "title": "Teams, not individuals",
+        "icon": "people",
+        "title": "Teams instead of individuals",
         "text": "Each team works like a skill in your contact center, with its own queue and opening hours. Visitors never choose a person; the first free agent picks up."
       },
       {
         "icon": "shield",
-        "title": "Privacy by design",
+        "title": "Personal data kept briefly",
         "text": "Personal data is kept only with the appointment and deleted 24 hours after the call. Never in logs, web addresses or error messages."
       },
       {
-        "icon": "brush",
-        "title": "Your house style, your words",
+        "icon": "palette",
+        "title": "Your branding, your texts",
         "text": "Colours, logo and font per organisation, and every text editable in the portal. Dutch and English included, more languages possible."
       },
       {
-        "icon": "message",
-        "title": "Messages that arrive",
+        "icon": "mail",
+        "title": "Reliable messaging",
         "text": "Confirmation, change, reminder and cancellation by email with a calendar invite, and by text message. The portal checks that your mail domain is set up to be trusted (SPF, DKIM, DMARC)."
       },
       {
-        "icon": "grid",
+        "icon": "agenda",
         "title": "Planning and agenda",
         "text": "Follow every call live, plan staffing per block, and close a team in one action when you must; people then pick a new time themselves."
       }
-    ]
+    ],
+    "eyebrow": "Features"
   },
   "integrations": {
-    "title": "Built around Webex, open to the rest",
-    "lead": "OpenPlanner is not a video platform and not a contact center. It connects the Webex products you already have, and keeps every other system behind its own connector, so each one can be replaced.",
-    "center": "OpenPlanner",
+    "title": "Built on Webex, open to other systems",
+    "lead": "OpenPlanner is not a video platform and not a contact center. It connects the Webex products you already use; every other system sits behind its own adapter and can be replaced.",
     "items": [
       {
         "key": "meetings",
@@ -398,15 +400,16 @@
         "link": "docs/agent-api.md"
       }
     ],
-    "roadmap_title": "Coming next",
-    "roadmap": "Other contact-center platforms on the same connectors, health checks with a fallback per team, subjects and routing per team, bots that can change bookings, and staff provisioned from your directory."
+    "roadmap_title": "In development",
+    "roadmap": "Other contact-center platforms on the same connectors, health checks with a fallback per team, subjects and routing per team, bots that can change bookings, and staff provisioned from your directory.",
+    "eyebrow": "Integrations"
   },
   "enterprise": {
     "title": "Ready for IT, security and procurement",
-    "lead": "Your IT and security colleagues will ask how it is built, where the data goes and who can change what. Here are the answers, and they are checked automatically on every change, not just promised.",
+    "lead": "How the system is built, where data goes and who may change what. These properties are checked automatically on every change.",
     "plate": {
       "title": "What runs where",
-      "lead": "One server you manage yourself, with two containers and one database. Everything else is a system you already have, connected through its own connector.",
+      "lead": "One server under your control, with two containers and one database. Every other system is one you already use, connected through its own adapter.",
       "people_title": "Who uses it",
       "people": [
         {
@@ -621,11 +624,11 @@
         "text": "An organisation administrator never sees another organisation, a team administrator never another team. The menu, the buttons and the API follow the same rules."
       },
       {
-        "title": "Single sign-on, nothing on the side",
+        "title": "Single sign-on, no back door",
         "text": "OIDC with PKCE, state and nonce, asymmetric algorithms only, sessions held on the server, a second factor that can be required. No local accounts, no break-glass login, on purpose."
       },
       {
-        "title": "An audit trail you can forward",
+        "title": "An audit trail for your SIEM",
         "text": "Sign-ins, changes and refusals as structured events, sent to syslog, Splunk or Elastic if you want. Without personal data."
       },
       {
@@ -641,15 +644,16 @@
         "text": "Two containers and one database file. HTTPS with automatic certificates or your own proxy, updates from the portal, and the backup is one file."
       },
       {
-        "title": "Accessible, provably",
-        "text": "WCAG 2.2 AA on every public page, in every language, tested again on every pull request. No time limits, no CAPTCHA puzzles."
+        "title": "Accessibility tested",
+        "text": "Before every merge, every public page is tested automatically with axe-core, Lighthouse and a keyboard-only run, in every language. No time limits, no CAPTCHA puzzles."
       },
       {
         "title": "Configurable, not hard-coded",
         "text": "Every threshold, limit and period is a setting with a class, a default and bounds. What is a protection cannot be switched off from the portal."
       }
     ],
-    "fold": "Architecture, building blocks and scaling in detail"
+    "fold": "Architecture, building blocks and scaling in detail",
+    "eyebrow": "Security and architecture"
   },
   "opensource": {
     "title": "Open source, open decisions",
@@ -669,15 +673,16 @@
       },
       {
         "title": "Contributions welcome",
-        "text": "Issues, discussions and pull requests on GitHub. A CLA keeps the licence clean. Every PR answers the same seven review questions."
+        "text": "Issues, discussions and pull requests on GitHub. A CLA keeps the licence clean. Every PR answers the same review questions."
       }
     ],
     "cta_github": "View on GitHub",
     "cta_contribute": "Contribute",
-    "cta_security": "Report a vulnerability"
+    "cta_security": "Report a vulnerability",
+    "eyebrow": "Open source"
   },
   "releases": {
-    "title": "Releases",
+    "title": "Releases and support",
     "lead": "Every merged change becomes a release candidate for test environments; stable releases follow from those. Each one is a signed image with a software bill of materials (SBOM). This website is updated with every minor or major release.",
     "latest": "Latest release",
     "candidate": "Latest release candidate",
@@ -696,10 +701,11 @@
       "Updates run in a window you set, or offline from one signed bundle for an installation without internet.",
       "What can be bought is work and risk: managed updates, a tested upgrade path, a service level and a move between hosting models."
     ],
-    "notes": "Release notes: what is new and fixed"
+    "notes": "Release notes: what is new and fixed",
+    "eyebrow": "Releases"
   },
   "footer": {
-    "tagline": "Video appointments that land in your contact center. Open source, privacy by default.",
+    "tagline": "Open-source appointment scheduling for video calls with Webex Meetings and Webex Contact Center.",
     "nocookies": "This website is hosted on a web hosting package of TransIP in the Netherlands. It sets no cookies, uses no trackers and loads no scripts, fonts or images from third parties; your browser only asks GitHub for the release list.",
     "license": "Source code under EUPL-1.2. Made by 3Corners and the OpenPlanner contributors.",
     "links": [
@@ -739,12 +745,12 @@
     "disclaimer": "OpenPlanner is provided as it is, without warranty of any kind, as the EUPL-1.2 sets out (sections 7 and 8). 3Corners and the contributors are not liable for damage from its use. Whoever installs and runs it is responsible for its configuration, its hosting, its compliance with the law (including privacy, accessibility and retention rules) and its use. Statements on this site describe the software, not a legal or compliance advice or a guarantee that an installation meets a standard."
   },
   "standards": {
-    "title": "Standards, with the evidence",
-    "lead": "Every claim below points to the code, a test or the pipeline, with an honest status: done, partly done or planned.",
-    "col_standard": "Standard",
-    "col_what": "What it means",
+    "title": "What is built, and how it is tested",
+    "lead": "Per topic what the software does, with a link to the code, the test or the pipeline and an honest status. Whether this fits your own requirements and frameworks is for you to judge.",
+    "col_standard": "Topic",
+    "col_what": "What is built",
     "col_status": "Status",
-    "col_proof": "Evidence",
+    "col_proof": "Code or test",
     "status": {
       "ci": "tested in CI",
       "built": "built in",
@@ -757,7 +763,7 @@
       "A layered architecture, enforced with import-linter: the domain knows no framework.",
       "Every module and function with a Google-style docstring, readable by documentation tools.",
       "Test coverage ≥ 90% on the domain and translations, mutation score ≥ 90% for every module that guards rights, personal data, capacity or deadlines, abuse cases as tests.",
-      "Conventional Commits, one recorded decision per choice with its build status, and every PR answers seven review questions.",
+      "Conventional Commits, one recorded decision per choice with its build status, and every PR answers the same review questions.",
       "bandit, semgrep, gitleaks, pip-audit and a licence check on every pull request."
     ],
     "update_title": "Updates without a maintenance weekend",
@@ -770,65 +776,65 @@
     ],
     "items": [
       {
-        "name": "WCAG 2.2 AA (EN 301 549)",
-        "what": "Keyboard flow, axe-core with zero violations and Lighthouse ≥ 95 on every public page, in every language, on every pull request. Manual audit with NVDA and VoiceOver before go-live.",
+        "name": "Accessibility",
+        "what": "Before every merge to main: a keyboard-only run, axe-core on the WCAG 2.2 A and AA rules and Lighthouse ≥ 95, on every public page and in every language. A manual screen-reader check has not been done yet.",
         "status": "ci",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/pages.json",
         "link": "e2e/pages.json"
       },
       {
-        "name": "NL Design System",
-        "what": "Colours, type and spacing of the participant pages come from NL Design System tokens; organisations adjust them within those tokens.",
+        "name": "House style through tokens",
+        "what": "Colours, type and spacing of the participant pages are tokens with NL Design System as the starting point; an organisation adjusts them within those tokens.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/widget.md",
         "link": "docs/widget.md"
       },
       {
-        "name": "HTTPS, HSTS and NCSC TLS guidelines",
-        "what": "HTTPS with HSTS (Forum Standaardisatie comply-or-explain list), TLS 1.2 and 1.3 per the NCSC guidelines. A script checks the TLS versions, HSTS and the round trip of the public address; internet.nl is in the go-live checklist.",
+        "name": "HTTPS and TLS",
+        "what": "HTTPS with HSTS, TLS 1.2 and 1.3. A script checks the TLS versions, HSTS and the round trip of the public address.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0086-public-address-and-reverse-proxy-visible-verified-and-by-the-standards.md",
         "link": "Technical background"
       },
       {
-        "name": "SPF, DKIM and DMARC",
-        "what": "Comply-or-explain standards for email. The portal checks each organisation's sender domain and shows what is missing.",
+        "name": "Email from your own domain",
+        "what": "The portal checks SPF, DKIM and DMARC of each organisation's sender domain and shows what is missing.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0073-email-deliverability-sender-domain-check-and-system-mail-headers.md",
         "link": "Technical background"
       },
       {
-        "name": "OpenID Connect",
-        "what": "Administrators sign in through their own identity provider: PKCE, state and nonce, asymmetric algorithms only. Tested against Keycloak, built for PingFederate at the first client.",
+        "name": "Administrator sign-in",
+        "what": "Through your own identity provider with OpenID Connect: PKCE, state and nonce, asymmetric algorithms only. Tested against Keycloak.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0013-admin-login-with-oidc.md",
         "link": "Technical background"
       },
       {
-        "name": "OpenAPI 3",
-        "what": "The API specification is generated from the code, compared on every pull request and attacked with schemathesis.",
+        "name": "API",
+        "what": "The OpenAPI specification is generated from the code, compared on every pull request and attacked with schemathesis before every merge.",
         "status": "ci",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/api.md",
         "link": "docs/api.md"
       },
       {
-        "name": "GDPR and privacy by design",
-        "what": "Personal data only with the appointment, deleted 24 hours after the call, never in logs. The data-flow diagram is the input for the organisation's DPIA.",
+        "name": "Personal data",
+        "what": "Stored only with the appointment, deleted within 24 hours after the call, never in logs. A data-flow diagram describes which data goes where.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md",
         "link": "docs/dataflow.md"
       },
       {
-        "name": "Building blocks for the BIO",
-        "what": "An audit log of every change and denial, security events on attacks, an auditor role and export to your log platform. The BIO itself remains the organisation's responsibility.",
+        "name": "Audit and logging",
+        "what": "An audit log of every change and denial, security events on attacks, an auditor role and export to your log platform.",
         "status": "built",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0053-security-events-for-attacks-on-public-entry-points.md",
         "link": "Technical background"
       },
       {
-        "name": "security.txt (RFC 9116)",
-        "what": "A fixed reporting point for vulnerabilities on every installation, with SECURITY.md in the repository.",
-        "status": "built",
+        "name": "Reporting vulnerabilities",
+        "what": "SECURITY.md in the repository and private reporting through GitHub. A security.txt (RFC 9116) on the installation is not built yet.",
+        "status": "partly",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
         "link": "SECURITY.md"
       },
@@ -840,24 +846,25 @@
         "link": "Technical background"
       },
       {
-        "name": "Standard for Public Code",
-        "what": "EUPL-1.2, a licence per file through REUSE, decisions public in the repository, and a publiccode.yml that CI validates and every release updates. The listing on developer.overheid.nl is still open.",
+        "name": "Open code",
+        "what": "EUPL-1.2, a licence per file through REUSE, decisions public in the repository and a publiccode.yml that CI validates.",
         "status": "partly",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/publiccode.yml",
         "link": "publiccode.yml"
       },
       {
         "name": "Penetration test",
-        "what": "An external penetration test before go-live and yearly after. Until then: OWASP ZAP on every merge and abuse cases as tests.",
+        "what": "An external penetration test has not been done yet. Until then: OWASP ZAP on every merge and abuse cases as tests.",
         "status": "planned",
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/threat-model.md",
         "link": "docs/threat-model.md"
       }
     ],
-    "fold": "Show all standards with their evidence"
+    "fold": "Show all topics, with links to code and tests",
+    "eyebrow": "Build and test"
   },
   "roadmap": {
-    "title": "What comes next",
+    "title": "Planned",
     "lead": "Decided and not built yet. Everything above this section runs today; the open work is public on GitHub.",
     "items": [
       {
@@ -881,12 +888,13 @@
         "text": "Staff and roles provisioned from your directory, without typing them in the portal."
       }
     ],
-    "all": "All open work on GitHub"
+    "all": "All open work on GitHub",
+    "eyebrow": "Roadmap"
   },
   "nav_start": "Get started",
   "involved": {
-    "title": "Start today, or help build it",
-    "lead": "OpenPlanner is built in the open by a small team. Look around, put it on a server, or take a piece of the work: you are welcome at every step.",
+    "title": "Try it, run it or contribute",
+    "lead": "OpenPlanner is developed in the open. Pick the starting point that suits you.",
     "paths": [
       {
         "key": "try",
@@ -894,7 +902,7 @@
         "text": "Book a call on the demo page above, or have your IT team run the full demo on a laptop in five minutes: a demo team, a mailbox that catches every email, and a test user for every role.",
         "links": [
           {
-            "label": "Try the booking page",
+            "label": "Live example",
             "href": "#demo"
           },
           {
@@ -920,7 +928,7 @@
       },
       {
         "key": "help",
-        "title": "Help build it",
+        "title": "Contribute",
         "text": "Developers pick a good first issue. Testers try a release candidate or walk the booking page with a screen reader. Translators add a language. Security researchers report responsibly.",
         "links": [
           {
@@ -941,7 +949,8 @@
           }
         ]
       }
-    ]
+    ],
+    "eyebrow": "Get started"
   },
   "notes": {
     "path": "/en/release-notes/",

@@ -348,8 +348,8 @@ def test_the_site_shows_the_applications_own_mark(dist: Path) -> None:
     slot = re.search(r'<path d="([^"]+)"', mark)
     assert slot is not None
     html = (dist / "index.html").read_text(encoding="utf-8")
-    # Header, hero, integration hub and footer: the same drawing as the admin portal.
-    assert html.count(slot.group(1)) == 4
+    # Header and footer: the same drawing as the admin portal, in its own colours.
+    assert html.count(slot.group(1)) == 2
 
 
 def test_the_web_root_gets_its_server_configuration(dist: Path) -> None:
@@ -430,6 +430,33 @@ def test_the_real_screens_are_on_the_page_with_their_captions(
     assert images[0].get("alt"), "every still has a text alternative"
     assert {"nl": "Kies een tijd.", "en": "Pick a time."}[locale] in html
     assert load_content(locale)["tour"]["screens_title"] in html
+
+
+def test_a_still_replaces_only_the_drawing_of_its_own_scene(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screens = (Screen("confirmed", {"nl": "Bevestigd.", "en": "Confirmed."}),)
+    monkeypatch.setattr(
+        build_site, "recording", lambda _media: Recording("v0.4.0", "2026-11-01", 60, screens)
+    )
+    build(tmp_path, None, "0123456789abcdef")
+    html, _ = _page(tmp_path, "nl")
+    assert re.search(r'data-scene="mail"><img [^>]*tour-confirmed\.jpg', html), (
+        "mail shows its still"
+    )
+    assert 'class="scene" data-scene="book"' in html, "a scene without a still keeps its drawing"
+    assert 'class="scene" data-scene="mail"' not in html
+
+
+def test_every_tour_scene_with_a_still_exists_in_the_page_and_the_chapters() -> None:
+    chapters = {c["key"] for c in json.loads(build_site.CHAPTERS.read_text())["chapters"]}
+    scenes = set(
+        re.findall(
+            r'call scene\("(\w+)"\)', (build_site.SITE / "templates" / "index.html").read_text()
+        )
+    )
+    assert set(build_site.SCENE_STILLS) <= scenes
+    assert set(build_site.SCENE_STILLS.values()) <= chapters
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -624,3 +651,20 @@ def test_the_script_adds_later_versions_from_github_as_text_only() -> None:
     assert "innerHTML" not in part
     assert "insertAdjacentHTML" not in part
     assert "textContent" in part
+
+
+def test_the_sites_icons_are_the_portals_own() -> None:
+    """The sprite copies the admin portal's line icons; a changed portal icon fails here first."""
+    root = build_site.ROOT
+    admin = (root / "app" / "admin" / "templates" / "admin" / "_icons.html").read_text()
+    portal = dict(
+        re.findall(r'name == "([\w-]+)" %\}(.*?)(?=\{%-? ?(?:elif|else|endif))', admin, re.S)
+    )
+    sprite = (build_site.SITE / "templates" / "_sprite.html").read_text()
+    symbols = dict(
+        re.findall(r'<symbol id="i-([\w-]+)" viewBox="0 0 24 24">(.*?)</symbol>', sprite)
+    )
+    # The site's own icons, which the portal does not have; every other one must be the portal's.
+    assert set(symbols) - set(portal) == {"github", "pause", "play", "shield"}
+    for name in set(symbols) & set(portal):
+        assert symbols[name] == portal[name].strip(), name
