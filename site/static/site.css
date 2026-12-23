@@ -561,3 +561,14 @@ code, pre { font-family: var(--mono); }
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary::before { content: "+"; display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid currentColor; border-radius: 6px; font-weight: 600; line-height: 1; }
 .fold[open] > summary::before { content: "\2212"; }
+
+/* The trust page (ADR 0087 point 12): the release notes' layout, with topics instead of versions. */
+.trust__frame { max-width: 46rem; margin-top: 1.5rem; }
+.trust .notes__toc ul { font-family: var(--font); }
+.topic h2 { font-family: var(--font); }
+.topic__part { margin: 1.4rem 0 .5rem; font-size: 1.05rem; }
+.topic ol { padding-left: 1.2rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+.topic__part--open + ul, .topic__part--open + p { padding: .8rem 1rem .8rem 2.2rem; border-left: 4px solid var(--slot); background: var(--slot-subtle); border-radius: var(--radius-s); }
+.topic__part--open + p { padding-left: 1rem; }
+.topic__sources { margin-top: 1.2rem; color: var(--muted); font-size: .95rem; }
+.topic__sources span { font-weight: 600; }

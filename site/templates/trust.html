@@ -1,0 +1,85 @@
+{#- The trust page of openplanner.nl (ADR 0087 point 12). Rendered once per locale by
+    scripts/build_site.py with `c` (the locale's content), `p` (its trust page texts),
+    `paths` (the page per locale), `commit`, `built` and `base`. Per topic: what is built,
+    how it is tested, what is not done yet, and the sources. It claims no conformity to any
+    norm; the reader judges the fit with their own framework. -#}
+{% include "_page_head.html" %}
+<body>
+<a class="skip" href="#main">{{ c.skip }}</a>
+
+{% include "_sprite.html" %}
+
+{% set home = c.path %}{% set other_path = paths[c.other.lang] %}
+{% include "_header.html" %}
+
+<main id="main">
+<section class="section trust" aria-labelledby="trust-title">
+  <div class="wrap">
+    <p class="eyebrow">{{ p.eyebrow }}</p>
+    <h1 id="trust-title" class="notes__title">{{ p.title }}</h1>
+    <p class="lead">{{ p.lead }}</p>
+    <p class="notice trust__frame">{{ p.frame }}</p>
+    <div class="notes__layout">
+      <nav class="notes__toc" aria-labelledby="trust-toc-title">
+        <h2 id="trust-toc-title">{{ p.contents }}</h2>
+        <ul>
+          {%- for topic in p.topics %}
+          <li><a href="#{{ topic.id }}">{{ topic.title }}</a></li>
+          {%- endfor %}
+          <li><a href="#verify">{{ p.verify.title }}</a></li>
+        </ul>
+      </nav>
+      <div class="notes__list">
+        {%- for topic in p.topics %}
+        <article class="entry topic" id="{{ topic.id }}" aria-labelledby="{{ topic.id }}-title">
+          <h2 id="{{ topic.id }}-title"><a href="#{{ topic.id }}">{{ topic.title }}</a></h2>
+          <p>{{ topic.summary }}</p>
+          <h3 class="topic__part topic__part--built">{{ p.labels.built }}</h3>
+          <ul>
+            {%- for line in topic.built %}
+            <li>{{ line }}</li>
+            {%- endfor %}
+          </ul>
+          <h3 class="topic__part topic__part--tested">{{ p.labels.tested }}</h3>
+          <ul>
+            {%- for proof in topic.tested %}
+            <li>{{ proof.text }} <a href="{{ proof.href }}">{{ proof.link }}</a></li>
+            {%- endfor %}
+          </ul>
+          <h3 class="topic__part topic__part--open">{{ p.labels.open }}</h3>
+          {%- if topic.open %}
+          <ul>
+            {%- for line in topic.open %}
+            <li>{{ line }}</li>
+            {%- endfor %}
+          </ul>
+          {%- else %}
+          <p>{{ p.labels.none_open }}</p>
+          {%- endif %}
+          <p class="topic__sources"><span>{{ p.labels.sources }}:</span>
+            {%- for s in topic.sources %} <a href="{{ s.href }}">{{ s.label }}</a>{% if not loop.last %},{% endif %}{% endfor %}</p>
+        </article>
+        {%- endfor %}
+        <article class="entry topic" id="verify" aria-labelledby="verify-title">
+          <h2 id="verify-title"><a href="#verify">{{ p.verify.title }}</a></h2>
+          <p>{{ p.verify.lead }}</p>
+          <ol>
+            {%- for step in p.verify.steps %}
+            <li>{{ step.text }}{% if step.href %} <a href="{{ step.href }}">{{ step.link }}</a>{% endif %}</li>
+            {%- endfor %}
+          </ol>
+        </article>
+      </div>
+    </div>
+    <p class="small">{{ p.stamp.replace("{date}", built) }}{% if commit %} {{ c.releases.built.replace("{commit}", commit[:12]) }}{% endif %}</p>
+    <p class="actions">
+      <a class="btn" href="https://github.com/3Corners-Labs/OpenPlanner">{{ c.nav_github }}</a>
+      <a class="btn btn--ghost" href="{{ c.path }}">{{ p.back }}</a>
+    </p>
+  </div>
+</section>
+</main>
+
+{% include "_footer.html" %}
+</body>
+</html>

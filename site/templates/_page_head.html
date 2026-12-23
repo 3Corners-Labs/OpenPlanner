@@ -1,0 +1,35 @@
+{#- The head of a page of its own beside the main page (ADR 0087, release notes of ADR 0144,
+    trust page of point 12): one copy of the policy, the meta and share tags and the links.
+    Reads `c` (the locale's content), `p` (the page's texts: path, meta_title, description),
+    `paths` (the page per locale), `connect` (the one origin the page's script may ask, or
+    empty) and `base`. -#}
+<!doctype html>
+<html lang="{{ c.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';{% if connect %} connect-src {{ connect }};{% endif %} img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="index, follow">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="{{ p.description }}">
+<meta property="og:title" content="{{ p.meta_title }}">
+<meta property="og:description" content="{{ p.description }}">
+<meta property="og:image" content="https://openplanner.nl/static/og-{{ c.lang }}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://openplanner.nl{{ p.path }}">
+<meta property="og:locale" content="{{ "nl_NL" if c.lang == "nl" else "en_GB" }}">
+<meta name="twitter:card" content="summary_large_image">
+<title>{{ p.meta_title }}</title>
+<link rel="canonical" href="https://openplanner.nl{{ p.path }}">
+<link rel="alternate" hreflang="nl" href="https://openplanner.nl{{ paths.nl }}">
+<link rel="alternate" hreflang="en" href="https://openplanner.nl{{ paths.en }}">
+<link rel="alternate" hreflang="x-default" href="https://openplanner.nl{{ paths.nl }}">
+<link rel="icon" href="{{ base }}static/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{ base }}static/brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ base }}static/brand/apple-touch-icon.png">
+<link rel="stylesheet" href="{{ base }}static/site.css">
+<script src="{{ base }}static/site.js" defer></script>
+</head>
