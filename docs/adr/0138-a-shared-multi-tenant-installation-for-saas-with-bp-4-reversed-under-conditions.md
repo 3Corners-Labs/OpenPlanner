@@ -13,8 +13,8 @@ shared mode), ADR 0131 point 4 (the installation's Service App is a platform ser
 point 4 (a tenant's erasure deletes the identity provider's accounts), ADR 0099 (the
 installation-wide `configuration:transfer` scope) and ADR 0116 point 12 (shared cells). Builds on
 ADR 0137 (suspension and erasure of an organisation) and leaves hooks for a later ADR on plans
-and billing. Points 14 and 19 amended by ADR 0146 (quotas from the tenant's plan; a paid
-self-service order also creates a tenant).
+and billing. That ADR, 0146, was withdrawn on 2026-12-22: this repository builds no plans and
+no billing, and the states of point 18 stand on their own.
 
 ## Context
 

@@ -64,31 +64,6 @@ class TenancyMode(StrEnum):
     """Several controllers, one tenant per organisation, under the conditions of ADR 0138."""
 
 
-class TenantState(StrEnum):
-    """The four states of a tenant (ADR 0138 point 18, fixed on purpose).
-
-    They are the contract between the tenancy and the billing of ADR 0146: billing derives
-    which one a tenant in billing mode ``psp`` is in, and ADR 0138 step 5 stores and applies it.
-
-    Declared from the least to the most restricted.
-    """
-
-    ACTIVE = "active"
-    RESTRICTED = "restricted"
-    """No new bookings, the portal read-only, booked appointments go ahead."""
-    SUSPENDED = "suspended"
-    """Logins refused, participant pages answer 404."""
-    TERMINATED = "terminated"
-    """Suspended, and erased after the grace period; a tenant never leaves it."""
-
-    def stricter(self, other: "TenantState") -> "TenantState":
-        """Return the more restricted of this state and ``other``."""
-        order = list(TenantState)
-        # The values happen to sort in the order of declaration too, so a mutation that drops the
-        # key changes no answer; the key keeps the declared order the rule when a state is added.
-        return max(self, other, key=order.index)  # pragma: no mutate
-
-
 def hosting_allows_shared(country: str | None) -> bool:
     """Return whether an installation hosted in ``country`` may run in shared mode.
 
