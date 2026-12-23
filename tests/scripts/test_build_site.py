@@ -664,7 +664,7 @@ def test_the_sites_icons_are_the_portals_own() -> None:
     symbols = dict(
         re.findall(r'<symbol id="i-([\w-]+)" viewBox="0 0 24 24">(.*?)</symbol>', sprite)
     )
-    shared = set(symbols) & set(portal)
-    assert {"calendar", "video", "queue", "people", "mail"} <= shared
-    for name in shared:
+    # The site's own icons, which the portal does not have; every other one must be the portal's.
+    assert set(symbols) - set(portal) == {"github", "pause", "play", "shield"}
+    for name in set(symbols) & set(portal):
         assert symbols[name] == portal[name].strip(), name
