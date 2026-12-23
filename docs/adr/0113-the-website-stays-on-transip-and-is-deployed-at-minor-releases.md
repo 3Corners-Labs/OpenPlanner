@@ -80,7 +80,7 @@ forge's, not the application's, so no class A–D).
 | 2 | Runbook, threat model, data flow, footer text, `site/README.md`, guardrail baseline (`website` limited to tags) | #485 | merged |
 | 3a | The README check: test and release checklist step (point 7) | #485 | merged |
 | 4a | Environment `website` with tags `v*.*.*`, the deploy key pair, the variables, the key on the TransIP package and AutoGit in the TransIP panel (an administrator) | | live (2026-11-15; `deploy-site` of `v0.6.0` succeeded; HTTPS answers with the certificate of openplanner.nl) |
-| 4b | HSTS (one year, no `includeSubDomains`, no preload) and the redirect of `www` to the apex in `.htaccess`; the runbook says HTTPS is on; test | #965 | merged |
+| 4b | HSTS (one year, no `includeSubDomains`, no preload) and the redirect of `www` to the apex in `.htaccess`; the runbook says HTTPS is on; test | #965 | merged; live since the `deploy-site` of `v0.7.0` (2026-12-23) |
 | 4c | The environment `github-pages` and the Pages settings (custom domain `openplanner.nl`, build type workflow) removed (an administrator) | | planned |
 
 ## Consequences
