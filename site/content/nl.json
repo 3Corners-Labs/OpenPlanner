@@ -270,7 +270,6 @@
     "video_help": "Zonder geluid; de ondertiteling beschrijft wat er te zien is. Dezelfde stappen staan als tekst in het overzicht hierboven.",
     "screens_title": "Echte schermen",
     "screens_lead": "de beelden komen uit de geautomatiseerde opname van release {version}, met testgegevens.",
-    "screens_alt": "Scherm {n} van de opname, op ware grootte",
     "eyebrow": "Werking"
   },
   "how": {
@@ -351,7 +350,6 @@
   "integrations": {
     "title": "Gebouwd op Webex, open voor andere systemen",
     "lead": "OpenPlanner is geen videoplatform en geen contact center. Het verbindt de Webex-producten die u al gebruikt; elk ander systeem zit achter een eigen adapter en is vervangbaar.",
-    "center": "OpenPlanner",
     "items": [
       {
         "key": "meetings",

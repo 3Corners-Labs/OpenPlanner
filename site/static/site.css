@@ -272,7 +272,6 @@ code, pre { font-family: var(--mono); }
 .mini__form { display: grid; gap: .3rem; }
 .mini__form b { height: 1.25rem; border: 1px solid var(--line); background: var(--page); }
 .mini__form .mini__btn { background: var(--ink); border-color: var(--ink); width: 45%; }
-.cursor { display: none; }
 .mini__line { display: block; height: .55rem; border-radius: 3px; background: var(--tint); width: 60%; }
 .mini__line--w { width: 85%; } .mini__line--s { width: 40%; }
 .mini--direct, .mini--manage { gap: .85rem; }

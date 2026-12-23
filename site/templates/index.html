@@ -99,18 +99,15 @@
     </div>
     {%- set a = c.tour.art %}
     <div class="tour" data-tour>
-      {%- set stills = {} %}
-      {%- if tour %}{% for s in tour.screens %}{% set _ = stills.update({s.key: s}) %}{% endfor %}{% endif %}
-      {%- set still_for = {"book": "book", "mail": "confirmed", "trial": "trial", "join": "join", "groups": "groups", "staffing": "staffing", "agenda": "agenda", "agent": "claimed"} %}
-      {%- macro still(scene) -%}
-        {%- set s = stills.get(still_for.get(scene, "")) -%}
-        {%- if s %}<div class="scene scene--still" data-scene="{{ scene }}"><img src="{{ base }}static/media/tour-{{ s.key }}.jpg" alt="{{ s.caption[c.lang] }}" width="1280" height="720" loading="lazy" decoding="async"></div>{% endif -%}
+      {#- A scene shows the recorded still of its chapter when the recording has one, else its drawing. #}
+      {%- macro scene(name) -%}
+        {%- set s = tour.stills.get(name) if tour else none -%}
+        {%- if s %}<div class="scene scene--still" data-scene="{{ name }}"><img src="{{ base }}static/media/tour-{{ s.key }}.jpg" alt="{{ s.caption[c.lang] }}" width="1280" height="720" loading="lazy" decoding="async"></div>
+        {%- else %}{{ caller() }}{% endif -%}
       {%- endmacro %}
       <div class="tour__scene" role="group" aria-label="{{ c.tour.scene_label }}">
         {#- Participant track #}
-        {%- if stills.get(still_for.get("book", "")) %}
-        {{ still("book") }}
-        {%- else %}
+        {%- call scene("book") %}
         <div class="scene" data-scene="book">
           <div class="mini">
             <div class="mini__bar"><i></i><i></i><i></i></div>
@@ -119,12 +116,10 @@
             </div>
             <div class="mini__times"><b class="pick"></b><b></b><b></b><b></b></div>
             <div class="mini__form"><b></b><b></b><b class="mini__btn"></b></div>
-                      </div>
+          </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("direct", "")) %}
-        {{ still("direct") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("direct") %}
         <div class="scene" data-scene="direct">
           <div class="mini mini--direct">
             <div class="mini__bar"><i></i><i></i><i></i></div>
@@ -133,10 +128,8 @@
             <div class="direct__wait">{{ a.direct_wait }}</div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("mail", "")) %}
-        {{ still("mail") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("mail") %}
         <div class="scene" data-scene="mail">
           <div class="mail">
             <div class="mail__head"><span class="mail__dot"></span><b class="mail__from"></b></div>
@@ -145,10 +138,8 @@
             <div class="mail__row"><span class="mail__btn">{{ a.mail_btn }}</span><span class="ics ics--inline">.ics</span></div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("manage", "")) %}
-        {{ still("manage") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("manage") %}
         <div class="scene" data-scene="manage">
           <div class="mini mini--manage">
             <div class="mini__bar"><i></i><i></i><i></i></div>
@@ -157,10 +148,8 @@
             <div class="mini__times mini__times--manage"><b></b><b class="pick"></b><b></b><b></b></div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("trial", "")) %}
-        {{ still("trial") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("trial") %}
         <div class="scene" data-scene="trial">
           <div class="trial">
             <div class="trial__tile"><span class="trial__cam"></span><span class="trial__label">{{ a.trial_cam }}</span><span class="trial__ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span></div>
@@ -168,10 +157,8 @@
             <div class="card__pill trial__pill"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ a.trial_ok }}</div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("join", "")) %}
-        {{ still("join") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("join") %}
         <div class="scene" data-scene="join">
           <div class="call call--join">
             <div class="call__tile call__tile--wide"><span class="join__btn">{{ a.join_btn }}</span></div>
@@ -179,11 +166,9 @@
             <div class="call__tile call__tile--agent"><span class="avatar"></span><span class="label">{{ a.cohost }}</span></div>
           </div>
         </div>
-        {%- endif %}
+        {%- endcall %}
         {#- Team and admin track #}
-        {%- if stills.get(still_for.get("orgs", "")) %}
-        {{ still("orgs") }}
-        {%- else %}
+        {%- call scene("orgs") %}
         <div class="scene" data-scene="orgs">
           <div class="portal">
             <div class="portal__side"><i></i><i></i><i></i><i></i></div>
@@ -195,10 +180,8 @@
             </div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("groups", "")) %}
-        {{ still("groups") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("groups") %}
         <div class="scene" data-scene="groups">
           <div class="groups">
             {%- for g in a.groups %}
@@ -206,10 +189,8 @@
             {%- endfor %}
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("staffing", "")) %}
-        {{ still("staffing") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("staffing") %}
         <div class="scene" data-scene="staffing">
           <div class="week">
             {%- for day in a.days %}
@@ -217,10 +198,8 @@
             {%- endfor %}
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("agenda", "")) %}
-        {{ still("agenda") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("agenda") %}
         <div class="scene" data-scene="agenda">
           <div class="agenda">
             {%- for row in a.agenda %}
@@ -228,10 +207,8 @@
             {%- endfor %}
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("queue", "")) %}
-        {{ still("queue") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("queue") %}
         <div class="scene" data-scene="queue">
           <div class="queue">
             <div class="queue__kinds"><span class="queue__kind is-on">{{ a.queue_cc }}</span><span class="queue__kind">{{ a.queue_own }}</span></div>
@@ -241,10 +218,8 @@
             <div class="queue__item queue__item--new"><span class="badge">T−5</span></div>
           </div>
         </div>
-        {%- endif %}
-        {%- if stills.get(still_for.get("agent", "")) %}
-        {{ still("agent") }}
-        {%- else %}
+        {%- endcall %}
+        {%- call scene("agent") %}
         <div class="scene" data-scene="agent">
           <div class="call">
             <div class="call__tile call__tile--agent"><span class="avatar"></span><span class="label">{{ a.cohost }}</span></div>
@@ -252,7 +227,7 @@
             <div class="call__bar"><span class="purge"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>24 h</span></div>
           </div>
         </div>
-        {%- endif %}
+        {%- endcall %}
       </div>
       <div class="tour__tracks" data-tour-steps>
         {%- set n = namespace(i=0) %}

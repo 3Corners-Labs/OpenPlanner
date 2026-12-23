@@ -162,3 +162,26 @@ async def test_the_portal_has_no_participant_footer_in_any_theme(site: Site) -> 
         assert f'data-theme="{theme}"' in page
         assert '<footer class="site-footer">' not in page
         assert "brand-mark admin-brand__mark" in page
+
+
+def test_every_copy_of_the_mark_draws_the_same_tiles_and_open_slot() -> None:
+    """The portal macro and the share images inline the mark; they keep mark.svg's drawing."""
+
+    def drawing(text: str) -> tuple[list[str], list[str]]:
+        return re.findall(r"<rect [^>]*>", text.replace("></rect>", "/>")), re.findall(
+            r' d="([^"]+)"', text
+        )
+
+    tiles, slot = drawing((BRAND / "mark.svg").read_text())
+    root = STATIC_DIR.parents[2]
+    copies = [
+        BRAND / "mark-mono.svg",
+        root / "app" / "web" / "templates" / "_brand.html",
+        root / "site" / "og" / "og-nl.svg",
+        root / "site" / "og" / "og-en.svg",
+    ]
+    for path in copies:
+        text = path.read_text()
+        assert slot[0] in text, path.name
+        for tile in tiles:
+            assert re.sub(r"\s*/?>$", "", tile) in text, path.name

@@ -432,6 +432,33 @@ def test_the_real_screens_are_on_the_page_with_their_captions(
     assert load_content(locale)["tour"]["screens_title"] in html
 
 
+def test_a_still_replaces_only_the_drawing_of_its_own_scene(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screens = (Screen("confirmed", {"nl": "Bevestigd.", "en": "Confirmed."}),)
+    monkeypatch.setattr(
+        build_site, "recording", lambda _media: Recording("v0.4.0", "2026-11-01", 60, screens)
+    )
+    build(tmp_path, None, "0123456789abcdef")
+    html, _ = _page(tmp_path, "nl")
+    assert re.search(r'data-scene="mail"><img [^>]*tour-confirmed\.jpg', html), (
+        "mail shows its still"
+    )
+    assert 'class="scene" data-scene="book"' in html, "a scene without a still keeps its drawing"
+    assert 'class="scene" data-scene="mail"' not in html
+
+
+def test_every_tour_scene_with_a_still_exists_in_the_page_and_the_chapters() -> None:
+    chapters = {c["key"] for c in json.loads(build_site.CHAPTERS.read_text())["chapters"]}
+    scenes = set(
+        re.findall(
+            r'call scene\("(\w+)"\)', (build_site.SITE / "templates" / "index.html").read_text()
+        )
+    )
+    assert set(build_site.SCENE_STILLS) <= scenes
+    assert set(build_site.SCENE_STILLS.values()) <= chapters
+
+
 @pytest.mark.parametrize("locale", LOCALES)
 def test_the_architecture_plate_names_every_part_and_flow(dist: Path, locale: str) -> None:
     html, _ = _page(dist, locale)
@@ -624,3 +651,20 @@ def test_the_script_adds_later_versions_from_github_as_text_only() -> None:
     assert "innerHTML" not in part
     assert "insertAdjacentHTML" not in part
     assert "textContent" in part
+
+
+def test_the_sites_icons_are_the_portals_own() -> None:
+    """The sprite copies the admin portal's line icons; a changed portal icon fails here first."""
+    root = build_site.ROOT
+    admin = (root / "app" / "admin" / "templates" / "admin" / "_icons.html").read_text()
+    portal = dict(
+        re.findall(r'name == "([\w-]+)" %\}(.*?)(?=\{%-? ?(?:elif|else|endif))', admin, re.S)
+    )
+    sprite = (build_site.SITE / "templates" / "_sprite.html").read_text()
+    symbols = dict(
+        re.findall(r'<symbol id="i-([\w-]+)" viewBox="0 0 24 24">(.*?)</symbol>', sprite)
+    )
+    shared = set(symbols) & set(portal)
+    assert {"calendar", "video", "queue", "people", "mail"} <= shared
+    for name in shared:
+        assert symbols[name] == portal[name].strip(), name
