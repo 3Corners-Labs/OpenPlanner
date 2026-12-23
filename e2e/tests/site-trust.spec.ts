@@ -42,7 +42,12 @@ for (const site of SITE_TRUST_PAGES) {
           await expect(topic.locator('ol > li a').first()).toBeVisible();
           continue;
         }
-        await expect(topic.locator('h3')).toHaveCount(3);
+        // The three parts, in this order: built, tested, not done yet.
+        const parts = topic.locator('h3');
+        await expect(parts).toHaveCount(3);
+        await expect(parts.nth(0)).toHaveClass(/topic__part--built/);
+        await expect(parts.nth(1)).toHaveClass(/topic__part--tested/);
+        await expect(parts.nth(2)).toHaveClass(/topic__part--open/);
         await expect(topic.locator('.topic__sources a').first()).toBeVisible();
       }
     });
