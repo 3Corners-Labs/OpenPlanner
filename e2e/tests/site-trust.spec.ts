@@ -35,7 +35,13 @@ for (const site of SITE_TRUST_PAGES) {
       // One article per entry of the list of topics, the section on checking it yourself included.
       await expect(topics).toHaveCount(await page.locator('.notes__toc a').count());
       for (const topic of await topics.all()) {
-        if ((await topic.getAttribute('id')) === 'verify') continue;
+        if ((await topic.getAttribute('id')) === 'verify') {
+          // Checking it yourself is a list of steps, each with a link to what to check.
+          await expect(topic.locator('h3')).toHaveCount(0);
+          await expect(topic.locator('ol > li').first()).toBeVisible();
+          await expect(topic.locator('ol > li a').first()).toBeVisible();
+          continue;
+        }
         await expect(topic.locator('h3')).toHaveCount(3);
         await expect(topic.locator('.topic__sources a').first()).toBeVisible();
       }
@@ -86,6 +92,8 @@ test('the main page leads to the trust page from its built-and-tested section, i
     await expect(page).toHaveURL(`${SITE_URL}${trust.path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.locator('a.lang').click();
-    await expect(page.locator('html')).not.toHaveAttribute('lang', home.locale);
+    const other = SITE_TRUST_PAGES.find((p) => p.locale !== home.locale)!;
+    await expect(page).toHaveURL(`${SITE_URL}${other.path}`);
+    await expect(page.locator('html')).toHaveAttribute('lang', other.locale);
   }
 });

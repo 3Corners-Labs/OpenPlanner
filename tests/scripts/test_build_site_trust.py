@@ -29,7 +29,7 @@ REPOSITORY = f"{build_site.REPOSITORY}/"
 CONFORMITY = re.compile(
     r"\b(?:voldoe[nt]?\s+aan|voldeed|conform(?:eert|iteit|e)?|compliant|compliance|complies"
     r"|comply|certified|certificated|gecertificeerd|gecertifieerd|accredited|geaccrediteerd"
-    r"|meets?\s+(?:the|all|every)|in\s+line\s+with|in\s+lijn\s+met|volgens\s+de\s+norm"
+    r"|meets?\s+(?:the|all|every|wcag|en\s*301|iso|nen|bio|avg|gdpr|asvs|ncsc)|in\s+line\s+with|in\s+lijn\s+met|volgens\s+de\s+norm"
     r"|guaranteed|gegarandeerd|proof|-proof)\b",
     re.IGNORECASE,
 )
@@ -141,6 +141,8 @@ def test_the_main_pages_footer_sitemap_and_llms_txt_point_to_it(site_dist: Path)
         "The software complies with the BIO.",
         "ISO 27001 certified.",
         "Gecertificeerd volgens de NCSC-richtlijnen.",
+        "OpenPlanner meets WCAG 2.2 AA.",
+        "The platform meets ISO 27001.",
     ],
 )
 def test_the_conformity_check_finds_a_claim(claim: str) -> None:

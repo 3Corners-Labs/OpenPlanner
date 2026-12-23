@@ -361,6 +361,10 @@ def test_the_site_shows_the_applications_own_mark(dist: Path) -> None:
 def test_the_web_root_gets_its_server_configuration(dist: Path) -> None:
     htaccess = (dist / ".htaccess").read_text()
     assert "Content-Security-Policy" in htaccess
+    # A browser ignores frame-ancestors in the page's meta policy; only this header stops framing.
+    csp = re.findall(r'Header always set Content-Security-Policy "([^"]+)"', htaccess)
+    assert len(csp) == 1
+    assert "frame-ancestors 'none'" in csp[0]
     hsts = re.findall(r'Header always set Strict-Transport-Security "([^"]+)"', htaccess)
     assert len(hsts) == 1, "HSTS is on now that HTTPS works (ADR 0113 step 4b)"
     max_age = int(re.search(r"max-age=(\d+)", hsts[0]).group(1))  # type: ignore[union-attr]
@@ -596,7 +600,8 @@ def test_the_release_notes_page_lists_every_version_in_its_locale(
 
 def test_every_page_keeps_the_sites_rules(site_dist: Path) -> None:
     """Every page the build writes: one h1, no inline style, nothing from another origin, and a
-    policy that lets only the release notes ask GitHub (ADR 0087 point 3, ADR 0110)."""
+    policy that lets only the main page and the release notes ask GitHub (ADR 0087 point 3,
+    ADR 0110)."""
     pages = sorted(site_dist.rglob("index.html"))
     # Written out, not read from the register: only these pages carry a script hook.
     github = "https://api.github.com"
