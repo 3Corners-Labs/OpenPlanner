@@ -1,9 +1,0 @@
-[[note]]
-kind = "security"
-nl = "Geweigerde aanroepen van de machine-API tellen nu mee voor de limiet per client, en aanroepen zonder geldig token per IP-adres. Een client kan zo niet langer met herhaalde geweigerde aanroepen de auditlog vullen."
-en = "Refused calls to the machine API now count against the limit per client, and calls without a valid token per IP address. A client can no longer fill the audit log by repeating refused calls."
-
-[[note]]
-kind = "upgrade"
-nl = "De instelling Aanroepen machine-API per client telt nu alle aanroepen van een client samen; voorheen telde elk pad en elk team apart. Verhoog de limiet (standaard 120 per minuut, maximaal 600) als een bot of monitor veel teams per minuut opvraagt."
-en = "The setting Machine API calls per client now counts all calls of a client together; before, every path and every team counted separately. Raise the limit (default 120 a minute, at most 600) if a bot or monitor asks for many teams a minute."

@@ -1,4 +1,0 @@
-[[note]]
-kind = "fixed"
-nl = "De koppelingscontrole waarschuwt nu als de Screen Pop van de flow de link naar het videogesprek niet in een nieuw browsertabblad opent. In het eigen tabblad haalt de link de medewerker uit de agent desktop en vraagt de browser of de site verlaten mag worden."
-en = "The integration check now warns when the flow's Screen Pop does not open the video call link in a new browser tab. In the desktop's own tab the link takes the staff member out of the agent desktop, and the browser asks whether to leave the site."

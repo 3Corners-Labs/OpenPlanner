@@ -1,4 +1,0 @@
-[[note]]
-kind = "new"
-nl = "Een externe PostgreSQL-database naast SQLite, voor ontwikkel- en testinstallaties: stel DATABASE_URL in (of DATABASE_URL_FILE); een database op een andere host gaat altijd over TLS. Een productie-installatie weigert PostgreSQL tot de back-up en bewaartermijn door de databasedienst gebouwd zijn; Systeemstatus toont dat."
-en = "An external PostgreSQL database next to SQLite, for development and test installations: set DATABASE_URL (or DATABASE_URL_FILE); a database on another host is always reached over TLS. A production installation refuses PostgreSQL until backup and retention by the database service are built; System status shows it."

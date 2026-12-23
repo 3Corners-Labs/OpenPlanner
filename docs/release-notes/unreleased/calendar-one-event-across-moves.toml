@@ -1,4 +1,0 @@
-[[note]]
-kind = "fixed"
-nl = "Een verplaatste afspraak blijft één afspraak in de agenda van de deelnemer: de nieuwe tijd vervangt de oude, en een annulering haalt de afspraak weg. Afspraken die vóór deze versie al verplaatst zijn, blijven zoals ze in de agenda staan."
-en = "A moved appointment stays one entry in the participant's calendar: the new time replaces the old one, and a cancellation removes it. Appointments moved before this version stay as they are in the calendar."

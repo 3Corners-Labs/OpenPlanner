@@ -1,4 +1,0 @@
-[[note]]
-kind = "new"
-nl = "Een dienst met video neemt geen boekingen meer aan zolang de koppeling niet werkt: de pagina en de widget tonen dan geen tijden maar leggen uit dat boeken tijdelijk niet kan. Per organisatie is te kiezen om toch te boeken en de planners te waarschuwen (video_unavailable_policy). Platform: chain_check_max_age_hours en meeting_retry_attempts."
-en = "A service with video no longer takes bookings while its connection does not work: the page and the widget show no times and explain that booking is temporarily unavailable. An organisation can choose to book anyway and warn the planners (video_unavailable_policy). Platform settings: chain_check_max_age_hours and meeting_retry_attempts."
