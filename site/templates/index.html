@@ -1,48 +1,8 @@
 {#- The one page of openplanner.nl (ADR 0087). Rendered once per locale by scripts/build_site.py
-    with `c` (the locale's content), `releases`, `commit`, `version` and `base` (the asset root). -#}
-<!doctype html>
-<html lang="{{ c.lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="color-scheme" content="light dark">
-<meta name="description" content="{{ c.meta.description }}">
-<meta property="og:title" content="{{ c.meta.title }}">
-<meta property="og:description" content="{{ c.meta.description }}">
-<meta property="og:image" content="https://openplanner.nl/static/og-{{ c.lang }}.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://openplanner.nl{{ c.path }}">
-<meta property="og:locale" content="{{ "nl_NL" if c.lang == "nl" else "en_GB" }}">
-<meta name="twitter:card" content="summary_large_image">
-<title>{{ c.meta.title }}</title>
-<link rel="canonical" href="https://openplanner.nl{{ c.path }}">
-<link rel="alternate" type="text/markdown" title="llms.txt" href="https://openplanner.nl/llms.txt">
-<link rel="alternate" hreflang="nl" href="https://openplanner.nl/">
-<link rel="alternate" hreflang="en" href="https://openplanner.nl/en/">
-<link rel="alternate" hreflang="x-default" href="https://openplanner.nl/">
-<link rel="icon" href="{{ base }}static/brand/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="{{ base }}static/brand/favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="{{ base }}static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="{{ base }}static/site.css">
-<script src="{{ base }}static/site.js" defer></script>
-{%- for block in structured_data %}
-<script type="application/ld+json">{{ block | tojson }}</script>
-{%- endfor %}
-</head>
-<body>
-<a class="skip" href="#main">{{ c.skip }}</a>
-
-{% include "_sprite.html" %}
-
-{% set home = "" %}{% set other_path = c.other.path %}
-{% include "_header.html" %}
-
-<main id="main">
+    with `c` (the locale's content), `releases`, `commit`, `version` and `base` (the asset root),
+    and for the shared head `p`, `paths`, `connect`, `robots`, `llms` and `structured_data`. -#}
+{% extends "_page.html" %}
+{% block main %}
 
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero__grid">
@@ -443,6 +403,7 @@
       <p class="eyebrow">{{ c.standards.eyebrow }}</p>
       <h2 id="standards-title">{{ c.standards.title }}</h2>
       <p class="lead">{{ c.standards.lead }}</p>
+      <p class="actions"><a class="btn btn--ghost" href="{{ c.trust.path }}">{{ c.standards.trust_link }}</a></p>
     </div>
     <details class="fold fold--light">
     <summary>{{ c.standards.fold }}</summary>
@@ -579,9 +540,4 @@
     </ul>
   </div>
 </section>
-
-</main>
-
-{% include "_footer.html" %}
-</body>
-</html>
+{% endblock %}

@@ -1,89 +1,48 @@
 {#- The release notes of openplanner.nl (ADR 0144). Rendered once per locale by
-    scripts/build_site.py with `c` (the locale's content), `n` (its release notes texts),
+    scripts/build_site.py with `c` (the locale's content), `p` (its release notes texts),
     `entries` (one per release or release candidate, newest first), `commit` and `base`.
     The script adds what was published after this build, from the releases on GitHub. -#}
-<!doctype html>
-<html lang="{{ c.lang }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="index, follow">
-<meta name="color-scheme" content="light dark">
-<meta name="description" content="{{ n.description }}">
-<meta property="og:title" content="{{ n.meta_title }}">
-<meta property="og:description" content="{{ n.description }}">
-<meta property="og:image" content="https://openplanner.nl/static/og-{{ c.lang }}.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://openplanner.nl{{ n.path }}">
-<meta property="og:locale" content="{{ "nl_NL" if c.lang == "nl" else "en_GB" }}">
-<meta name="twitter:card" content="summary_large_image">
-<title>{{ n.meta_title }}</title>
-<link rel="canonical" href="https://openplanner.nl{{ n.path }}">
-<link rel="alternate" hreflang="nl" href="https://openplanner.nl{{ paths.nl }}">
-<link rel="alternate" hreflang="en" href="https://openplanner.nl{{ paths.en }}">
-<link rel="alternate" hreflang="x-default" href="https://openplanner.nl{{ paths.nl }}">
-<link rel="icon" href="{{ base }}static/brand/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="{{ base }}static/brand/favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="{{ base }}static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="{{ base }}static/site.css">
-<script src="{{ base }}static/site.js" defer></script>
-</head>
-<body>
-<a class="skip" href="#main">{{ c.skip }}</a>
-
-{% include "_sprite.html" %}
-
-{% set home = c.path %}{% set other_path = n.other_path %}
-{% include "_header.html" %}
-
-<main id="main">
+{% extends "_page.html" %}
+{% block main %}
 <section class="section notes" aria-labelledby="notes-title">
   <div class="wrap">
-    <h1 id="notes-title" class="notes__title">{{ n.title }}</h1>
-    <p class="lead">{{ n.lead }}</p>
+    <h1 id="notes-title" class="notes__title">{{ p.title }}</h1>
+    <p class="lead">{{ p.lead }}</p>
     <div class="notes__layout">
       <nav class="notes__toc" aria-labelledby="notes-toc-title">
-        <h2 id="notes-toc-title">{{ n.contents }}</h2>
+        <h2 id="notes-toc-title">{{ p.contents }}</h2>
         <ul data-notes-toc>
           {%- for e in entries %}
-          <li><a href="#{{ e.anchor }}">{{ e.label or n.waiting_short }}</a></li>
+          <li><a href="#{{ e.anchor }}">{{ e.label or p.waiting_short }}</a></li>
           {%- endfor %}
         </ul>
       </nav>
-      <div class="notes__list" data-notes data-labels='{{ n.labels | tojson }}'>
+      <div class="notes__list" data-notes data-labels='{{ p.labels | tojson }}'>
         {%- for e in entries %}
         <article class="entry" id="{{ e.anchor }}"{% if e.label %} data-version="{{ e.label }}"{% endif %} aria-labelledby="{{ e.anchor }}-title">
-          <h2 id="{{ e.anchor }}-title"><a href="#{{ e.anchor }}">{{ e.label or n.waiting }}</a>{% if e.candidate %} <span class="tag">{{ n.labels.candidate }}</span>{% endif %}</h2>
+          <h2 id="{{ e.anchor }}-title"><a href="#{{ e.anchor }}">{{ e.label or p.waiting }}</a>{% if e.candidate %} <span class="tag">{{ p.labels.candidate }}</span>{% endif %}</h2>
           {%- if e.label %}
-          <p class="entry__meta">{% if e.day %}<time datetime="{{ e.day }}">{{ e.day }}</time> · {% endif %}<a href="{{ e.url }}">{{ n.labels.github }}</a></p>
+          <p class="entry__meta">{% if e.day %}<time datetime="{{ e.day }}">{{ e.day }}</time> · {% endif %}<a href="{{ e.url }}">{{ p.labels.github }}</a></p>
           {%- endif %}
           {%- for kind, notes in e.groups %}
-          <h3 class="entry__kind entry__kind--{{ kind }}">{{ n.labels.kinds[kind] }}</h3>
+          <h3 class="entry__kind entry__kind--{{ kind }}">{{ p.labels.kinds[kind] }}</h3>
           <ul>
             {%- for note in notes %}
-            <li>{{ note.text }}{% if note.pr %} <a class="entry__pr" href="{{ repository }}/pull/{{ note.pr }}" aria-label="{{ n.labels.pull }} {{ note.pr }}">#{{ note.pr }}</a>{% endif %}</li>
+            <li>{{ note.text }}{% if note.pr %} <a class="entry__pr" href="{{ repository }}/pull/{{ note.pr }}" aria-label="{{ p.labels.pull }} {{ note.pr }}">#{{ note.pr }}</a>{% endif %}</li>
             {%- endfor %}
           </ul>
           {%- endfor %}
         </article>
         {%- else %}
-        <p class="notice">{{ n.empty }}</p>
+        <p class="notice">{{ p.empty }}</p>
         {%- endfor %}
       </div>
     </div>
-    <p class="small">{{ n.fresh }}{% if commit %} {{ c.releases.built.replace("{commit}", commit[:12]) }}{% endif %}</p>
+    <p class="small">{{ p.fresh }}{% if commit %} {{ c.releases.built.replace("{commit}", commit[:12]) }}{% endif %}</p>
     <p class="actions">
       <a class="btn" href="{{ repository }}/releases">{{ c.releases.all }}</a>
-      <a class="btn btn--ghost" href="{{ c.path }}">{{ n.back }}</a>
+      <a class="btn btn--ghost" href="{{ c.path }}">{{ p.back }}</a>
     </p>
   </div>
 </section>
-</main>
-
-{% include "_footer.html" %}
-</body>
-</html>
+{% endblock %}

@@ -3,7 +3,6 @@
   "path": "/",
   "other": {
     "lang": "en",
-    "path": "/en/",
     "label": "English",
     "aria": "Switch to English"
   },
@@ -726,6 +725,10 @@
         "label": "Besluiten"
       },
       {
+        "href": "/vertrouwen/",
+        "label": "Vertrouwen"
+      },
+      {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
         "label": "Security"
       },
@@ -861,7 +864,8 @@
       }
     ],
     "fold": "Toon alle onderwerpen, met links naar code en tests",
-    "eyebrow": "Bouw en test"
+    "eyebrow": "Bouw en test",
+    "trust_link": "Per onderwerp de tests, de documenten en wat nog openstaat"
   },
   "roadmap": {
     "title": "Gepland",
@@ -954,7 +958,6 @@
   },
   "notes": {
     "path": "/release-notes/",
-    "other_path": "/en/release-notes/",
     "title": "Release notes",
     "meta_title": "Release notes – OpenPlanner",
     "description": "Wat er per versie en per release candidate van OpenPlanner nieuw, verbeterd en opgelost is, en waarop u let bij het bijwerken.",
@@ -978,5 +981,399 @@
       "github": "Deze versie op GitHub",
       "pull": "Pull request"
     }
+  },
+  "trust": {
+    "path": "/vertrouwen/",
+    "eyebrow": "Vertrouwen",
+    "title": "Wat er gebouwd is, hoe het getest wordt en wat nog openstaat",
+    "meta_title": "Vertrouwen: wat er gebouwd en getest is – OpenPlanner",
+    "description": "Per onderwerp wat OpenPlanner doet, welke test of pipeline dat laat zien, wat nog niet gedaan is, en waar u de code en de documenten vindt.",
+    "lead": "Voor wie OpenPlanner moet beoordelen: per onderwerp wat er gebouwd is, welke test, pipeline of welk document dat laat zien, en wat nog niet gedaan is. Elke bewering linkt naar de code of het document in de repository.",
+    "frame": "Deze pagina beschrijft feiten over de software en verklaart niet dat OpenPlanner aan een norm voldoet. Wordt een norm genoemd, dan is dat omdat een test of document ermee werkt. Of OpenPlanner past bij uw eigen eisen en normenkader, beoordeelt u zelf; de inrichting en het beheer van een installatie liggen bij wie haar draait.",
+    "contents": "Onderwerpen",
+    "labels": {
+      "built": "Wat er gebouwd is",
+      "tested": "Hoe het getest wordt",
+      "open": "Wat nog niet gedaan is",
+      "sources": "Bronnen",
+      "none_open": "Bij dit onderwerp staat niets open dat wij kennen."
+    },
+    "topics": [
+      {
+        "id": "toegankelijkheid",
+        "title": "Toegankelijkheid",
+        "summary": "De boekingspagina en het beheerportaal werken met alleen het toetsenbord en zonder JavaScript; scripts voegen daar alleen iets toe aan een pagina die al compleet is.",
+        "built": [
+          "Elke taak in het portaal en elke stap van het boeken op de boekingspagina werkt zonder JavaScript en met alleen het toetsenbord. Uitzonderingen: het gesprek op de eigen pagina heeft het script van het videoplatform nodig, en de inbedbare widget is een Web Component.",
+          "De kalender is een raster met pijltjestoetsen; de focus gaat na elke stap naar de kop van de volgende stap; meldingen komen via een live region.",
+          "Geen tijdslimiet op formulieren, geen puzzel-CAPTCHA, klikdoelen van minstens 24 bij 24 pixels; de pagina's volgen de instellingen voor minder beweging en meer contrast."
+        ],
+        "tested": [
+          {
+            "text": "Vóór elke merge naar main: axe-core (de regels voor WCAG 2.2 A en AA, nul overtredingen) en Lighthouse toegankelijkheid ≥ 95 op elke publieke pagina in elke taal, uit",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/pages.json",
+            "link": "e2e/pages.json"
+          },
+          {
+            "text": "Het boeken van begin tot eind met alleen het toetsenbord, zonder muis:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/booking-flow.spec.ts",
+            "link": "e2e/tests/booking-flow.spec.ts"
+          },
+          {
+            "text": "Pagina's met een script ook zonder script, op 320 pixels breed, bij 400% zoom, met geforceerde kleuren en met minder beweging:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/islands.spec.ts",
+            "link": "e2e/tests/islands.spec.ts"
+          },
+          {
+            "text": "Deze website zelf met dezelfde controles:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/site.spec.ts",
+            "link": "e2e/tests/site.spec.ts"
+          }
+        ],
+        "open": [
+          "De handmatige controle met schermlezers (NVDA met Firefox, VoiceOver met Safari op macOS en iOS) is nog niet gedaan. Er zijn checklists voor de chat naast het gesprek en de interactieve delen van het portaal; voor het boeken, de widget en de beheerpagina van een afspraak nog niet. De resultaten zijn nog leeg.",
+          "Automatische tests vinden niet elk probleem. Een oordeel van een toegankelijkheidsexpert is er nog niet."
+        ],
+        "sources": [
+          {
+            "label": "docs/a11y-audit.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/a11y-audit.md"
+          },
+          {
+            "label": "docs/widget.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/widget.md"
+          }
+        ]
+      },
+      {
+        "id": "persoonsgegevens",
+        "title": "Persoonsgegevens",
+        "summary": "Deelnemers geven alleen wat nodig is voor de afspraak, en dat wordt kort na het gesprek verwijderd.",
+        "built": [
+          "Het formulier vraagt voornaam, achternaam, e-mail en, als dat per dienst is ingesteld, telefoon. Nooit een BSN; extra velden komen uit een gesloten lijst, met een blokkade voor bijzondere gegevens.",
+          "Persoonsgegevens staan alleen bij de afspraak (of bij het verzoek zonder afspraak). Eén lijst in de code bepaalt welke velden dat zijn; het verwijderen werkt vanuit die lijst.",
+          "Uiterlijk 24 uur na het gesprek of na het annuleren worden die velden verwijderd; een organisatie kan dat korter instellen (1 tot 24 uur), nooit langer. Drie uitzonderingen zijn vastgelegd, onder meer voor een afspraak die door een noodsluiting is opgeschort.",
+          "Geen persoonsgegevens in logs, foutmeldingen, URL's of taken in de wachtrij; de logging maskeert naam, e-mail, telefoon en notitie.",
+          "Een nachtelijke controle zoekt wat gemist is en alarmeert als er 48 uur na het begin van de bewaartermijn nog persoonsgegevens staan."
+        ],
+        "tested": [
+          {
+            "text": "De vaste lijst van persoonsgegevens:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/domain/test_privacy.py",
+            "link": "tests/domain/test_privacy.py"
+          },
+          {
+            "text": "Elke toestand waarin een afspraak kan blijven heeft precies één verwijdermoment:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/domain/test_purge_invariant.py",
+            "link": "tests/domain/test_purge_invariant.py"
+          },
+          {
+            "text": "Wat een verwijderronde achterlaat, ook in de database-bestanden:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/adapters/db/test_secure_delete.py",
+            "link": "tests/adapters/db/test_secure_delete.py"
+          },
+          {
+            "text": "Maskeren in een logregel:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_logging.py",
+            "link": "tests/test_logging.py"
+          },
+          {
+            "text": "Mutatietests: elke module die over verwijderen beslist haalt zelf ≥ 90%, bij elke merge:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/scripts/mutation_floors.json",
+            "link": "scripts/mutation_floors.json"
+          }
+        ],
+        "open": [
+          "Een DPIA hoort bij de organisatie die OpenPlanner gebruikt. De repository levert de invoer, niet de DPIA zelf.",
+          "Back-ups en hun bewaartermijn regelt wie de installatie host; de software kan dat niet zien."
+        ],
+        "sources": [
+          {
+            "label": "docs/dataflow.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md"
+          },
+          {
+            "label": "docs/assurance/dpia-input.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/dpia-input.md"
+          },
+          {
+            "label": "app/domain/privacy.py",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/app/domain/privacy.py"
+          }
+        ]
+      },
+      {
+        "id": "inloggen",
+        "title": "Inloggen en rechten",
+        "summary": "Deelnemers loggen nooit in. Medewerkers en beheerders loggen in via de identity provider van hun organisatie.",
+        "built": [
+          "Inloggen met OpenID Connect: PKCE, state en nonce gecontroleerd, alleen asymmetrische algoritmes, een sessiecookie dat alleen over HTTPS gaat en na 8 uur verloopt.",
+          "Een tweede factor wordt bij de identity provider gevraagd en in het ID-token gecontroleerd; zonder tweede factor wordt de login geweigerd als de installatie dat eist.",
+          "Eén rechtenmatrix (rol × recht × niveau) is de enige bron van rechten. Elke beheerroute noemt één recht; elke query wordt gefilterd op de organisatie of groep die dat recht geeft. Een superuser gaat door dezelfde matrix.",
+          "Geen noodlogin en geen rolwisselaar."
+        ],
+        "tested": [
+          {
+            "text": "Elke rol tegen elke beheerroute, voor de eigen en een andere groep:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/admin/test_authorization_matrix.py",
+            "link": "tests/admin/test_authorization_matrix.py"
+          },
+          {
+            "text": "De matrix zelf, uit de code gegenereerd; CI faalt als het document afwijkt:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/authorization.md",
+            "link": "docs/authorization.md"
+          },
+          {
+            "text": "Mutatietests op de modules die over rechten beslissen, elk ≥ 90%:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/scripts/mutation_floors.json",
+            "link": "scripts/mutation_floors.json"
+          }
+        ],
+        "open": [
+          "Welke tweede factor uw identity provider meldt, en hoe, verschilt per organisatie en moet per installatie worden vastgesteld; de checklist zegt wat u laat zien."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/idp.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/idp.md"
+          },
+          {
+            "label": "ADR 0013",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0013-admin-login-with-oidc.md"
+          },
+          {
+            "label": "ADR 0100",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0100-admin-login-requires-a-second-factor-shown-by-the-identity-provider.md"
+          }
+        ]
+      },
+      {
+        "id": "audit",
+        "title": "Audit en logging",
+        "summary": "Wie wat deed, en wat werd geweigerd, is terug te vinden zonder dat de log persoonsgegevens bevat.",
+        "built": [
+          "Een auditlog van elke login, elke weigering en elke wijziging, en een auditorrol die leest zonder persoonsgegevens te zien.",
+          "Beveiligingsevents bij aanvallen op de publieke ingangen, zoals te veel pogingen of een ongeldige link.",
+          "Eén vorm voor elke logregel (JSON) met een register van alle gebeurtenissen; doorsturen naar uw eigen logplatform.",
+          "Het tonen van contactgegevens van een deelnemer in het portaal wordt zelf ook gelogd."
+        ],
+        "tested": [
+          {
+            "text": "Elke gebeurtenis die de code logt staat in het register; een onbekende faalt:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_log_events_scan.py",
+            "link": "tests/test_log_events_scan.py"
+          },
+          {
+            "text": "Geen persoonsgegevens in een logregel:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_logging.py",
+            "link": "tests/test_logging.py"
+          }
+        ],
+        "open": [
+          "Hoe lang uw logplatform de regels bewaart en wie ze leest, regelt uw organisatie."
+        ],
+        "sources": [
+          {
+            "label": "ADR 0034",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0034-audit-events-to-an-external-log-platform.md"
+          },
+          {
+            "label": "ADR 0053",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0053-security-events-for-attacks-on-public-entry-points.md"
+          },
+          {
+            "label": "docs/dataflow.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md"
+          }
+        ]
+      },
+      {
+        "id": "herkomst",
+        "title": "Herkomst van de software",
+        "summary": "U kunt nagaan wat er in een image zit en dat het image uit deze repository komt.",
+        "built": [
+          "Afhankelijkheden vastgezet met hashes; alleen actief onderhouden pakketten met een licentie uit een vaste lijst; elke keuze beschreven.",
+          "Renovate houdt afhankelijkheden wekelijks bij, beveiligingsupdates meteen; een wekelijkse controle faalt als dat stokt.",
+          "Elk image wordt zonder sleutelbeheer (keyless) getekend met cosign; bij elke release staan CycloneDX-SBOM's van het app-image en het proxy-image.",
+          "Het image draait als gewone gebruiker met een alleen-lezen bestandssysteem.",
+          "Een pull request uit een andere repository merget nooit vanzelf: de producteigenaar leest hem eerst."
+        ],
+        "tested": [
+          {
+            "text": "Bij elke pull request pip-audit, licentiecontrole, gitleaks, bandit en semgrep; vóór elke merge ook hadolint, trivy op het image en grype op de SBOM. De lijst staat in",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
+            "link": "SECURITY.md"
+          },
+          {
+            "text": "Het tekenen en het attesteren van de SBOM in de pipeline:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/main.yml",
+            "link": ".github/workflows/main.yml"
+          },
+          {
+            "text": "Elke afhankelijkheid met doel, licentie en onderhoudscontrole:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dependencies.md",
+            "link": "docs/dependencies.md"
+          }
+        ],
+        "open": [],
+        "sources": [
+          {
+            "label": "ADR 0006",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0006-ci-tooling-and-image-signing.md"
+          },
+          {
+            "label": "ADR 0108",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0108-public-images-for-minor-and-major-releases.md"
+          },
+          {
+            "label": "SBOM's bij de laatste release",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/releases/latest"
+          }
+        ]
+      },
+      {
+        "id": "melden",
+        "title": "Kwetsbaarheden melden",
+        "summary": "Een kwetsbaarheid meldt u besloten, en een oplossing komt uit op de dag dat ze gemerged is.",
+        "built": [
+          "Besloten melden via GitHub (Security, Report a vulnerability); alleen de beheerders zien de melding. Ontvangstbevestiging binnen 5 werkdagen.",
+          "Tot versie 1.0 krijgt alleen de nieuwste versie beveiligingsoplossingen; vanaf 1.0 de nieuwste minor en de vorige. Beveiligingsoplossingen zijn gratis voor iedereen."
+        ],
+        "tested": [
+          {
+            "text": "Het beleid, de ondersteunde versies en wat CI controleert:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
+            "link": "SECURITY.md"
+          }
+        ],
+        "open": [
+          "Een security.txt op de installatie zelf is nog niet gebouwd.",
+          "Het beveiligingscontact van de organisatie die een installatie draait, moet zij zelf publiceren."
+        ],
+        "sources": [
+          {
+            "label": "SECURITY.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md"
+          },
+          {
+            "label": "ADR 0150",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0150-a-pull-request-from-another-repository-is-a-decision.md"
+          }
+        ]
+      },
+      {
+        "id": "pentest",
+        "title": "Penetratietest",
+        "summary": "Een externe penetratietest is nog niet gedaan. Wat er tot die tijd wel draait, staat hieronder.",
+        "built": [
+          "Een dreigingsmodel per stroom (STRIDE) met per publieke ingang de misbruikscenario's, zoals plekken wegkapen met bots, links raden of omboeken naar een andere groep.",
+          "Een lijst van wat de pentester moet bereiken, voor wie de test laat doen."
+        ],
+        "tested": [
+          {
+            "text": "Elk misbruikscenario is een test; het dreigingsmodel noemt ze:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/threat-model.md",
+            "link": "docs/threat-model.md"
+          },
+          {
+            "text": "schemathesis valt vóór elke merge de API aan vanuit de OpenAPI-specificatie:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/ci.yml",
+            "link": ".github/workflows/ci.yml"
+          },
+          {
+            "text": "OWASP ZAP baseline tegen de gestarte container na elke merge:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/main.yml",
+            "link": ".github/workflows/main.yml"
+          },
+          {
+            "text": "Een review aan de hand van OWASP ASVS 5.0.0 niveau 2 (1 november 2026, met hulp van AI, geen onafhankelijke beoordeling en geen certificaat); per bevinding waar de maatregel nu zit:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/asvs.md",
+            "link": "docs/asvs.md"
+          }
+        ],
+        "open": [
+          "Een externe penetratietest is nog niet gedaan. Hij hoort vóór het in gebruik nemen van een installatie en daarna jaarlijks plaats te vinden."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/pentest-scope.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/pentest-scope.md"
+          },
+          {
+            "label": "docs/threat-model.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/threat-model.md"
+          }
+        ]
+      },
+      {
+        "id": "hosting",
+        "title": "Hosting",
+        "summary": "OpenPlanner draait waar u het neerzet. Wij hosten geen installaties; deze website staat bij TransIP in Nederland.",
+        "built": [
+          "Docker Compose op een eigen server, met containers voor web, worker en de proxy; een Helm-chart voor Kubernetes als proef.",
+          "HTTPS standaard, met een eigen certificaat of ACME. Verbindingen die de host verlaten en persoonsgegevens dragen, zijn versleuteld, behalve waar de beheerder van de host anders kiest; een overzicht noemt per verbinding het protocol en de versleuteling.",
+          "Een rapport voor een audit met één commando op de installatie: versie, image, adres- en certificaatcontrole, logbestemmingen, bewaartellingen en instellingen."
+        ],
+        "tested": [
+          {
+            "text": "Elke uitgaande verbinding met protocol en versleuteling, in",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md",
+            "link": "docs/dataflow.md"
+          },
+          {
+            "text": "Het rapport en het controleren van de handtekening van het image:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/runbook.md",
+            "link": "docs/runbook.md"
+          }
+        ],
+        "open": [
+          "Binnen één host zijn enkele verbindingen niet versleuteld: van de proxy naar web, van de proxy, web en worker naar de meegeleverde identity provider, en van die provider naar zijn database. Dat zijn vastgelegde uitzonderingen. Zet u een eigen proxy op een andere machine, dan gaat die naar web over HTTP zolang web geen eigen certificaat heeft; Systeemstatus waarschuwt daarvoor. Mail naar een relay zonder TLS kan alleen als de beheerder van de host dat aanzet.",
+          "Netwerk, schijfversleuteling, back-ups en toegang tot de host kan de software niet zien; die laat de hostingpartij zien, met de checklist.",
+          "Kubernetes is nog een proef: de chart is getest door hem te renderen, nog niet op een echt cluster."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/hosting.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/hosting.md"
+          },
+          {
+            "label": "docs/install.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md"
+          },
+          {
+            "label": "docs/kubernetes.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/kubernetes.md"
+          }
+        ]
+      }
+    ],
+    "verify": {
+      "title": "Zelf nagaan",
+      "lead": "U hoeft ons niet op ons woord te geloven. Zo controleert u het zelf:",
+      "steps": [
+        {
+          "text": "Lees de code en de besluiten; alles staat openbaar in de repository.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/adr",
+          "link": "docs/adr"
+        },
+        {
+          "text": "Download de SBOM's van een release en scan ze met uw eigen scanner.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/releases/latest",
+          "link": "GitHub Releases"
+        },
+        {
+          "text": "Controleer de handtekening van het image met cosign, zoals het runbook beschrijft.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/runbook.md",
+          "link": "docs/runbook.md"
+        },
+        {
+          "text": "Laat op uw installatie het rapport voor een audit maken en vergelijk het met de checklists.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/assurance",
+          "link": "docs/assurance"
+        }
+      ]
+    },
+    "stamp": "Deze pagina is gebouwd op {date} uit de repository; de links wijzen naar de huidige stand van main.",
+    "back": "Naar de startpagina"
   }
 }

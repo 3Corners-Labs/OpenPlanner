@@ -3,7 +3,6 @@
   "path": "/en/",
   "other": {
     "lang": "nl",
-    "path": "/",
     "label": "Nederlands",
     "aria": "Schakel naar Nederlands"
   },
@@ -726,6 +725,10 @@
         "label": "Decisions"
       },
       {
+        "href": "/en/trust/",
+        "label": "Trust"
+      },
+      {
         "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
         "label": "Security"
       },
@@ -861,7 +864,8 @@
       }
     ],
     "fold": "Show all topics, with links to code and tests",
-    "eyebrow": "Build and test"
+    "eyebrow": "Build and test",
+    "trust_link": "Per topic the tests, the documents and what is still open"
   },
   "roadmap": {
     "title": "Planned",
@@ -954,7 +958,6 @@
   },
   "notes": {
     "path": "/en/release-notes/",
-    "other_path": "/release-notes/",
     "title": "Release notes",
     "meta_title": "Release notes – OpenPlanner",
     "description": "What is new, improved and fixed in every version and every release candidate of OpenPlanner, and what to mind when you update.",
@@ -978,5 +981,399 @@
       "github": "This version on GitHub",
       "pull": "Pull request"
     }
+  },
+  "trust": {
+    "path": "/en/trust/",
+    "eyebrow": "Trust",
+    "title": "What is built, how it is tested and what is still open",
+    "meta_title": "Trust: what is built and tested – OpenPlanner",
+    "description": "Per topic what OpenPlanner does, which test or pipeline shows it, what is not done yet, and where to find the code and the documents.",
+    "lead": "For whoever has to assess OpenPlanner: per topic what is built, which test, pipeline or document shows it, and what is not done yet. Every statement links to the code or the document in the repository.",
+    "frame": "This page describes facts about the software and does not state that OpenPlanner meets any norm. Where a norm is named, it is because a test or document works with it. Whether OpenPlanner fits your own requirements and framework is for you to judge; setting up and running an installation is the responsibility of whoever runs it.",
+    "contents": "Topics",
+    "labels": {
+      "built": "What is built",
+      "tested": "How it is tested",
+      "open": "What is not done yet",
+      "sources": "Sources",
+      "none_open": "Nothing is open on this topic that we know of."
+    },
+    "topics": [
+      {
+        "id": "accessibility",
+        "title": "Accessibility",
+        "summary": "The booking page and the admin portal work with the keyboard alone and without JavaScript; scripts there only add to a page that is already complete.",
+        "built": [
+          "Every task in the portal and every step of booking on the booking page works without JavaScript and with the keyboard alone. Exceptions: the call in our own page needs the video platform's script, and the embeddable widget is a Web Component.",
+          "The calendar is a grid with arrow keys; focus moves to the next step's heading after each step; announcements go through a live region.",
+          "No time limit on forms, no puzzle CAPTCHA, targets of at least 24 by 24 pixels; the pages follow the settings for reduced motion and more contrast."
+        ],
+        "tested": [
+          {
+            "text": "Before every merge to main: axe-core (the rules for WCAG 2.2 A and AA, zero violations) and Lighthouse accessibility ≥ 95 on every public page in every language, from",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/pages.json",
+            "link": "e2e/pages.json"
+          },
+          {
+            "text": "Booking from start to end with the keyboard alone, no mouse:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/booking-flow.spec.ts",
+            "link": "e2e/tests/booking-flow.spec.ts"
+          },
+          {
+            "text": "Pages with a script also without it, at 320 pixels wide, at 400% zoom, with forced colours and with reduced motion:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/islands.spec.ts",
+            "link": "e2e/tests/islands.spec.ts"
+          },
+          {
+            "text": "This website itself with the same checks:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/e2e/tests/site.spec.ts",
+            "link": "e2e/tests/site.spec.ts"
+          }
+        ],
+        "open": [
+          "The manual screen-reader passes (NVDA with Firefox, VoiceOver with Safari on macOS and iOS) have not been done. There are checklists for the chat beside the call and the interactive parts of the portal; not yet for booking, the widget and an appointment's management page. The results are still empty.",
+          "Automated tests do not find every problem. There is no assessment by an accessibility expert yet."
+        ],
+        "sources": [
+          {
+            "label": "docs/a11y-audit.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/a11y-audit.md"
+          },
+          {
+            "label": "docs/widget.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/widget.md"
+          }
+        ]
+      },
+      {
+        "id": "personal-data",
+        "title": "Personal data",
+        "summary": "Participants give only what the appointment needs, and it is deleted shortly after the call.",
+        "built": [
+          "The form asks first name, last name, email and, when it is set per service, phone. Never a national ID number; extra fields come from a closed list, with a block on special categories of data.",
+          "Personal data is kept only on the appointment (or on a request without one). One list in the code says which fields those are; deletion works from that list.",
+          "At most 24 hours after the call or the cancellation those fields are deleted; an organisation can make that shorter (1 to 24 hours), never longer. Three exceptions are recorded, among them an appointment suspended by an emergency closure.",
+          "No personal data in logs, error messages, URLs or queued jobs; logging masks name, email, phone and note.",
+          "A nightly check looks for what was missed and raises an alert if personal data is still there 48 hours after its retention started."
+        ],
+        "tested": [
+          {
+            "text": "The fixed list of personal data:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/domain/test_privacy.py",
+            "link": "tests/domain/test_privacy.py"
+          },
+          {
+            "text": "Every state a booking can be left in has exactly one moment of deletion:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/domain/test_purge_invariant.py",
+            "link": "tests/domain/test_purge_invariant.py"
+          },
+          {
+            "text": "What a deletion leaves behind, in the database files too:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/adapters/db/test_secure_delete.py",
+            "link": "tests/adapters/db/test_secure_delete.py"
+          },
+          {
+            "text": "Masking in a log line:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_logging.py",
+            "link": "tests/test_logging.py"
+          },
+          {
+            "text": "Mutation tests: every module that decides on deletion reaches ≥ 90% by itself, on every merge:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/scripts/mutation_floors.json",
+            "link": "scripts/mutation_floors.json"
+          }
+        ],
+        "open": [
+          "A DPIA belongs to the organisation that uses OpenPlanner. The repository provides the input, not the DPIA itself.",
+          "Backups and how long they are kept are up to whoever hosts the installation; the software cannot see them."
+        ],
+        "sources": [
+          {
+            "label": "docs/dataflow.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md"
+          },
+          {
+            "label": "docs/assurance/dpia-input.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/dpia-input.md"
+          },
+          {
+            "label": "app/domain/privacy.py",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/app/domain/privacy.py"
+          }
+        ]
+      },
+      {
+        "id": "sign-in",
+        "title": "Sign-in and rights",
+        "summary": "Participants never sign in. Staff and administrators sign in through their organisation's identity provider.",
+        "built": [
+          "Sign-in with OpenID Connect: PKCE, state and nonce checked, asymmetric algorithms only, a session cookie that travels over HTTPS only and expires after 8 hours.",
+          "A second factor is asked of the identity provider and checked in the ID token; without one the login is refused when the installation requires it.",
+          "One rights matrix (role × permission × level) is the only source of rights. Every admin route names one permission; every query is filtered by the organisation or group that permission gives. A superuser goes through the same matrix.",
+          "No emergency login and no role switcher."
+        ],
+        "tested": [
+          {
+            "text": "Every role against every admin route, for its own and for another group:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/admin/test_authorization_matrix.py",
+            "link": "tests/admin/test_authorization_matrix.py"
+          },
+          {
+            "text": "The matrix itself, generated from the code; CI fails when the document differs:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/authorization.md",
+            "link": "docs/authorization.md"
+          },
+          {
+            "text": "Mutation tests on the modules that decide on rights, each ≥ 90%:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/scripts/mutation_floors.json",
+            "link": "scripts/mutation_floors.json"
+          }
+        ],
+        "open": [
+          "Which second factor your identity provider reports, and how, differs per organisation and has to be established per installation; the checklist says what to show."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/idp.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/idp.md"
+          },
+          {
+            "label": "ADR 0013",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0013-admin-login-with-oidc.md"
+          },
+          {
+            "label": "ADR 0100",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0100-admin-login-requires-a-second-factor-shown-by-the-identity-provider.md"
+          }
+        ]
+      },
+      {
+        "id": "audit",
+        "title": "Audit and logging",
+        "summary": "Who did what, and what was refused, can be traced without the log holding personal data.",
+        "built": [
+          "An audit log of every login, every refusal and every change, and an auditor role that reads without seeing personal data.",
+          "Security events on attacks against the public entry points, such as too many attempts or an invalid link.",
+          "One shape for every log line (JSON) with a register of every event; forwarding to your own log platform.",
+          "Showing a participant's contact details in the portal is logged too."
+        ],
+        "tested": [
+          {
+            "text": "Every event the code logs is in the register; an unknown one fails:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_log_events_scan.py",
+            "link": "tests/test_log_events_scan.py"
+          },
+          {
+            "text": "No personal data in a log line:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/tests/test_logging.py",
+            "link": "tests/test_logging.py"
+          }
+        ],
+        "open": [
+          "How long your log platform keeps the lines and who reads them is up to your organisation."
+        ],
+        "sources": [
+          {
+            "label": "ADR 0034",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0034-audit-events-to-an-external-log-platform.md"
+          },
+          {
+            "label": "ADR 0053",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0053-security-events-for-attacks-on-public-entry-points.md"
+          },
+          {
+            "label": "docs/dataflow.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md"
+          }
+        ]
+      },
+      {
+        "id": "supply-chain",
+        "title": "Supply chain",
+        "summary": "You can check what is inside an image and that the image comes from this repository.",
+        "built": [
+          "Dependencies pinned with hashes; only actively maintained packages with a licence from a fixed list; every choice described.",
+          "Renovate keeps dependencies current weekly, security updates at once; a weekly check fails when that stalls.",
+          "Every image is signed keyless with cosign; every release carries CycloneDX SBOMs of the app image and the proxy image.",
+          "The image runs as an ordinary user with a read-only file system.",
+          "A pull request from another repository never merges by itself: the product owner reads it first."
+        ],
+        "tested": [
+          {
+            "text": "On every pull request pip-audit, licence check, gitleaks, bandit and semgrep; before every merge also hadolint, trivy on the image and grype on the SBOM. The list is in",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
+            "link": "SECURITY.md"
+          },
+          {
+            "text": "Signing and the SBOM attestation in the pipeline:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/main.yml",
+            "link": ".github/workflows/main.yml"
+          },
+          {
+            "text": "Every dependency with purpose, licence and maintenance check:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dependencies.md",
+            "link": "docs/dependencies.md"
+          }
+        ],
+        "open": [],
+        "sources": [
+          {
+            "label": "ADR 0006",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0006-ci-tooling-and-image-signing.md"
+          },
+          {
+            "label": "ADR 0108",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0108-public-images-for-minor-and-major-releases.md"
+          },
+          {
+            "label": "SBOMs of the latest release",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/releases/latest"
+          }
+        ]
+      },
+      {
+        "id": "reporting",
+        "title": "Reporting a vulnerability",
+        "summary": "You report a vulnerability privately, and a fix is released on the day it is merged.",
+        "built": [
+          "Private reporting through GitHub (Security, Report a vulnerability); only the maintainers see the report. Acknowledgement within 5 working days.",
+          "Until version 1.0 only the newest version receives security fixes; from 1.0 the newest minor and the one before. Security fixes are free for everyone."
+        ],
+        "tested": [
+          {
+            "text": "The policy, the supported versions and what CI checks:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md",
+            "link": "SECURITY.md"
+          }
+        ],
+        "open": [
+          "A security.txt on the installation itself is not built yet.",
+          "The security contact of the organisation that runs an installation is for that organisation to publish."
+        ],
+        "sources": [
+          {
+            "label": "SECURITY.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/SECURITY.md"
+          },
+          {
+            "label": "ADR 0150",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/adr/0150-a-pull-request-from-another-repository-is-a-decision.md"
+          }
+        ]
+      },
+      {
+        "id": "pentest",
+        "title": "Penetration test",
+        "summary": "An external penetration test has not been done yet. What does run until then is listed below.",
+        "built": [
+          "A threat model per flow (STRIDE) with the abuse cases of every public entry point, such as bots taking all places, guessing links or moving a booking into another group.",
+          "A list of what the penetration tester must reach, for whoever commissions the test."
+        ],
+        "tested": [
+          {
+            "text": "Every abuse case is a test; the threat model names them:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/threat-model.md",
+            "link": "docs/threat-model.md"
+          },
+          {
+            "text": "schemathesis attacks the API from its OpenAPI specification before every merge:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/ci.yml",
+            "link": ".github/workflows/ci.yml"
+          },
+          {
+            "text": "OWASP ZAP baseline against the started container after every merge:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/.github/workflows/main.yml",
+            "link": ".github/workflows/main.yml"
+          },
+          {
+            "text": "A review against OWASP ASVS 5.0.0 level 2 (1 November 2026, AI-assisted, not an independent assessment and not a certificate); per finding where the measure sits now:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/asvs.md",
+            "link": "docs/asvs.md"
+          }
+        ],
+        "open": [
+          "An external penetration test has not been done yet. It belongs before an installation goes into use, and yearly after that."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/pentest-scope.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/pentest-scope.md"
+          },
+          {
+            "label": "docs/threat-model.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/threat-model.md"
+          }
+        ]
+      },
+      {
+        "id": "hosting",
+        "title": "Hosting",
+        "summary": "OpenPlanner runs where you put it. We host no installations; this website is hosted by TransIP in the Netherlands.",
+        "built": [
+          "Docker Compose on your own server, with containers for web, worker and the proxy; a Helm chart for Kubernetes as a trial.",
+          "HTTPS by default, with your own certificate or ACME. Connections that leave the host and carry personal data are encrypted, except where the host's administrator chooses otherwise; an overview lists the protocol and encryption of each connection.",
+          "A report for an audit with one command on the installation: version, image, address and certificate checks, log destinations, retention counts and settings."
+        ],
+        "tested": [
+          {
+            "text": "Every outbound connection with protocol and encryption, in",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/dataflow.md",
+            "link": "docs/dataflow.md"
+          },
+          {
+            "text": "The report and checking the image's signature:",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/runbook.md",
+            "link": "docs/runbook.md"
+          }
+        ],
+        "open": [
+          "Inside one host a few connections are not encrypted: from the proxy to web, from the proxy, web and worker to the bundled identity provider, and from that provider to its database. They are recorded exceptions. With your own proxy on another machine, it reaches web over HTTP as long as web has no certificate of its own; System status warns about that. Mail to a relay without TLS is possible only when the host's administrator switches it on.",
+          "Network, disk encryption, backups and access to the host are outside what the software can see; the hosting party shows them, with the checklist.",
+          "Kubernetes is still a trial: the chart is tested by rendering it, not yet on a real cluster."
+        ],
+        "sources": [
+          {
+            "label": "docs/assurance/hosting.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/assurance/hosting.md"
+          },
+          {
+            "label": "docs/install.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/install.md"
+          },
+          {
+            "label": "docs/kubernetes.md",
+            "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/kubernetes.md"
+          }
+        ]
+      }
+    ],
+    "verify": {
+      "title": "Check it yourself",
+      "lead": "You need not take our word for it. This is how you check it yourself:",
+      "steps": [
+        {
+          "text": "Read the code and the decisions; everything is public in the repository.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/adr",
+          "link": "docs/adr"
+        },
+        {
+          "text": "Download the SBOMs of a release and scan them with your own scanner.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/releases/latest",
+          "link": "GitHub Releases"
+        },
+        {
+          "text": "Verify the image's signature with cosign, as the runbook describes.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/blob/main/docs/runbook.md",
+          "link": "docs/runbook.md"
+        },
+        {
+          "text": "Have your installation make the report for an audit and compare it with the checklists.",
+          "href": "https://github.com/3Corners-Labs/OpenPlanner/tree/main/docs/assurance",
+          "link": "docs/assurance"
+        }
+      ]
+    },
+    "stamp": "This page was built on {date} from the repository; the links point to the current state of main.",
+    "back": "Back to the home page"
   }
 }

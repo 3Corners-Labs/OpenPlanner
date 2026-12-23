@@ -26,11 +26,13 @@ Where each measure behind the ASVS 5.0.0 level 2 audit of 1 November 2026 sits, 
 
 Every pull request: ruff (incl. bandit rules), mypy `--strict`, import-linter, bandit,
 semgrep (`p/python`, `p/owasp-top-ten`, `p/secrets` and repo rules), pip-audit,
-license allow-list, gitleaks, shellcheck (host scripts), hadolint, trivy (image CVEs and misconfiguration), schemathesis
-against the OpenAPI spec, CycloneDX SBOM scanned with grype, Alembic up/down.
+license allow-list, gitleaks, shellcheck (host scripts), Alembic up/down, copy-paste
+detection (jscpd) and `npm audit` on the test tooling.
 
-Also on every pull request: copy-paste detection (jscpd), `npm audit` on the test tooling,
-Playwright + axe-core (WCAG 2.2 AA) + Lighthouse on every public page.
+Before every merge, in the merge queue (ADR 0058; on a pull request only with the label
+`ci:full` or into a maintenance line `release/X.Y`): hadolint, trivy (image CVEs and misconfiguration), schemathesis against the
+OpenAPI spec, CycloneDX SBOM scanned with grype, the authorisation matrix sweeps, and
+Playwright with axe-core (the WCAG 2.2 A and AA rules) and Lighthouse on every public page.
 
 On merge to `main`: OWASP ZAP baseline scan, mutation testing of the modules that
 guard rights, personal data, capacity and deadlines (each ≥ 90%, ADR 0152), image

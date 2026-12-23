@@ -20,10 +20,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { expectNoAxeViolations, tabTo } from '../helpers';
-import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL, siteBuilt, type SitePage } from '../site';
+import { tabTo } from '../helpers';
+import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL } from '../site';
+import { GITHUB_API, expectNoAxeViolationsAtRest, open, requireSiteBuild, stubGitHub } from '../site-steps';
 
-const GITHUB_API = 'https://api.github.com';
 
 /**
  * What GitHub's release list answers: one stable release and a newer candidate. Deliberately not the
@@ -75,46 +75,9 @@ const RELEASES = [
 // A page of this size under three browsers and axe is slow on a loaded machine; the walks press real keys.
 test.describe.configure({ timeout: 120_000 });
 
-test.beforeAll(() => {
-  if (!siteBuilt()) {
-    if (process.env.CI) throw new Error('site/dist is missing: build the site first');
-    test.skip(true, 'site/dist is missing: see the header of this file');
-  }
-});
-
-test.beforeEach(async ({ page }) => {
-  // The page asks GitHub in the visitor's browser (ADR 0110); here the answer is fixed.
-  await page.route(`${GITHUB_API}/**`, (route) => {
-    const latest = route.request().url().includes('/releases/latest');
-    return route.fulfill({
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify(latest ? RELEASES[1] : RELEASES),
-    });
-  });
-});
-
-/** Open the page and wait until its script has run (it marks the document `is-js`). */
-async function open(page: Page, site: SitePage): Promise<void> {
-  await page.goto(`${SITE_URL}${site.path}`, { waitUntil: 'networkidle' });
-  await expect(page.locator('html.is-js')).toHaveCount(1);
-}
-
-/**
- * axe on the page in its final state. The page reveals sections as they scroll into view and fades the
- * confirmation's list in, and a scan in the middle of an animation reads a colour that is only on its way
- * (a dark band half transparent over a light page). Under `prefers-reduced-motion` the page has no animation
- * and shows every section as it ends up (`site.css`), so the scan runs there and the setting is put back.
- * The animated states are not skipped: the same colours are what the animation ends on.
- */
-async function expectNoAxeViolationsAtRest(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  try {
-    await expectNoAxeViolations(page);
-  } finally {
-    await page.emulateMedia({ reducedMotion: null });
-  }
-}
+requireSiteBuild();
+// The release list: the latest stable release for `/releases/latest`, the whole list otherwise.
+stubGitHub((url) => (url.includes('/releases/latest') ? RELEASES[1] : RELEASES));
 
 /** The demo's day buttons that can be chosen (a closed or full day is disabled). */
 const freeDay = (page: Page) => page.locator('[data-demo-panel] .demo__day:not([disabled])');

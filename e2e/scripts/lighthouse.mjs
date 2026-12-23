@@ -9,7 +9,7 @@ import * as chromeLauncher from 'chrome-launcher';
 import lighthouse from 'lighthouse';
 
 import { pageVariants } from '../pages.ts';
-import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL, siteBuilt } from '../site.ts';
+import { SITE_NOTES_PAGES, SITE_PAGES, SITE_TRUST_PAGES, SITE_URL, siteBuilt } from '../site.ts';
 
 const MIN_SCORE = 95;
 const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:8000';
@@ -19,7 +19,7 @@ if (!siteBuilt() && process.env.CI) {
   console.error('FAIL site/dist is missing: build the site first');
   process.exit(1);
 }
-const sitePages = siteBuilt() ? [...SITE_PAGES, ...SITE_NOTES_PAGES] : [];
+const sitePages = siteBuilt() ? [...SITE_PAGES, ...SITE_NOTES_PAGES, ...SITE_TRUST_PAGES] : [];
 if (sitePages.length === 0) console.log('No site build in site/dist; the website is left out.');
 const variants = [
   ...pageVariants(),

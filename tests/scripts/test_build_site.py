@@ -64,6 +64,14 @@ RAW_RELEASES = [
 ]
 
 
+POLICY = (
+    "content=\"default-src 'self';{connect} img-src 'self' data:; media-src 'self'; "
+    "style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'\""
+)
+"""The whole policy of every page (ADR 0087 point 3); only the one origin it may ask differs."""
+
+
 class _Page(HTMLParser):
     """Collects what the checks below need: tags with attributes, headings, scripts."""
 
@@ -282,14 +290,14 @@ def _built_adrs() -> set[str]:
 
 @pytest.mark.parametrize("locale", LOCALES)
 def test_roadmap_items_are_not_built_and_the_page_shows_no_adr_number(
-    locale: str, tmp_path: Path
+    locale: str, site_dist: Path
 ) -> None:
     items = load_content(locale)["roadmap"]["items"]
     assert items
     assert {item["adr"] for item in items}.isdisjoint(_built_adrs())
-    out = tmp_path / "out"
-    build(out, None, "")
-    html = (out / ("index.html" if locale == "nl" else "en/index.html")).read_text(encoding="utf-8")
+    html = (site_dist / ("index.html" if locale == "nl" else "en/index.html")).read_text(
+        encoding="utf-8"
+    )
     body = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.S)
     text = re.sub(r"<[^>]+>", " ", body)
     assert not re.search(r"\bADR'?s?\b", text), "the main page lists no ADRs"
@@ -297,11 +305,9 @@ def test_roadmap_items_are_not_built_and_the_page_shows_no_adr_number(
         assert item["title"] in html
 
 
-def test_roadmap_is_in_llms_txt(tmp_path: Path) -> None:
-    out = tmp_path / "out"
-    build(out, None, "")
+def test_roadmap_is_in_llms_txt(site_dist: Path) -> None:
     first = load_content("en")["roadmap"]["items"][0]["title"]
-    assert f"- {first}:" in (out / "llms.txt").read_text()
+    assert f"- {first}:" in (site_dist / "llms.txt").read_text()
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -355,6 +361,10 @@ def test_the_site_shows_the_applications_own_mark(dist: Path) -> None:
 def test_the_web_root_gets_its_server_configuration(dist: Path) -> None:
     htaccess = (dist / ".htaccess").read_text()
     assert "Content-Security-Policy" in htaccess
+    # A browser ignores frame-ancestors in the page's meta policy; only this header stops framing.
+    csp = re.findall(r'Header always set Content-Security-Policy "([^"]+)"', htaccess)
+    assert len(csp) == 1
+    assert "frame-ancestors 'none'" in csp[0]
     hsts = re.findall(r'Header always set Strict-Transport-Security "([^"]+)"', htaccess)
     assert len(hsts) == 1, "HSTS is on now that HTTPS works (ADR 0113 step 4b)"
     max_age = int(re.search(r"max-age=(\d+)", hsts[0]).group(1))  # type: ignore[union-attr]
@@ -536,14 +546,13 @@ def test_the_entries_of_the_page_carry_the_locales_text_and_their_links() -> Non
 def test_a_preview_from_a_sub_path_finds_its_assets_from_every_page(tmp_path: Path) -> None:
     build(tmp_path, None, "", base="./", notes=NOTES)
 
-    for path, root in (
-        ("", "./"),
-        ("en", "../"),
-        ("release-notes", "../"),
-        ("en/release-notes", "../../"),
-    ):
-        html = (tmp_path / path / "index.html").read_text(encoding="utf-8")
-        assert f'href="{root}static/site.css"' in html, path
+    pages = sorted(tmp_path.rglob("index.html"))
+    assert len(pages) == len(LOCALES) * (1 + len(build_site.PAGES))
+    for page in pages:
+        depth = len(page.parent.relative_to(tmp_path).parts)
+        root = "../" * depth if depth else "./"
+        html = page.read_text(encoding="utf-8")
+        assert f'href="{root}static/site.css"' in html, page
 
 
 def test_the_kinds_have_one_list() -> None:
@@ -589,21 +598,36 @@ def test_the_release_notes_page_lists_every_version_in_its_locale(
     assert "data-notes data-labels='{" in html
 
 
-@pytest.mark.parametrize("path", ["release-notes", "en/release-notes"])
-def test_the_release_notes_page_keeps_the_sites_rules(noted: Path, path: str) -> None:
-    html = (noted / path / "index.html").read_text(encoding="utf-8")
+def test_every_page_keeps_the_sites_rules(site_dist: Path) -> None:
+    """Every page the build writes: one h1, no inline style, nothing from another origin, and a
+    policy that lets only the main page and the release notes ask GitHub (ADR 0087 point 3,
+    ADR 0110)."""
+    pages = sorted(site_dist.rglob("index.html"))
+    # Written out, not read from the register: only these pages carry a script hook.
+    github = "https://api.github.com"
+    connect = dict.fromkeys(("/", "/en/", "/release-notes/", "/en/release-notes/"), github)
 
-    assert "connect-src https://api.github.com;" in html
-    assert "<style" not in html
-    assert " style=" not in html
-    assert (
-        re.findall(
-            r'(?:src|href)="(?:https?:)?//(?!github\.com/|openplanner\.nl/|3corners\.nl")[^"]*"',
-            html,
-        )
-        == []
-    )
-    assert html.count("<h1") == 1
+    assert len(pages) == len(LOCALES) * (1 + len(build_site.PAGES))
+    for page in pages:
+        html = page.read_text(encoding="utf-8")
+        folder = page.parent.relative_to(site_dist).as_posix()
+        address = "/" if folder == "." else f"/{folder}/"
+        assert html.count("<h1") == 1, address
+        assert "<style" not in html, address
+        assert " style=" not in html, address
+        allowed = f" connect-src {connect[address]};" if address in connect else ""
+        assert POLICY.format(connect=allowed) in html, address
+        assert (
+            re.findall(
+                r'(?:src|href)="(?:https?:)?//(?!github\.com/|openplanner\.nl/|3corners\.nl")[^"]*"',
+                html,
+            )
+            == []
+        ), address
+        # Every file and page the page links on this site is in the build.
+        for link in re.findall(r'(?:src|href)="(/[^"#?]*)', html):
+            target = site_dist / link.lstrip("/")
+            assert target.is_file() or (target / "index.html").is_file(), (address, link)
 
 
 def test_a_site_without_notes_says_so(tmp_path: Path) -> None:
