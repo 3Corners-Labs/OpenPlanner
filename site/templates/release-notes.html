@@ -2,16 +2,8 @@
     scripts/build_site.py with `c` (the locale's content), `p` (its release notes texts),
     `entries` (one per release or release candidate, newest first), `commit` and `base`.
     The script adds what was published after this build, from the releases on GitHub. -#}
-{% include "_page_head.html" %}
-<body>
-<a class="skip" href="#main">{{ c.skip }}</a>
-
-{% include "_sprite.html" %}
-
-{% set home = c.path %}{% set other_path = paths[c.other.lang] %}
-{% include "_header.html" %}
-
-<main id="main">
+{% extends "_page.html" %}
+{% block main %}
 <section class="section notes" aria-labelledby="notes-title">
   <div class="wrap">
     <h1 id="notes-title" class="notes__title">{{ p.title }}</h1>
@@ -53,8 +45,4 @@
     </p>
   </div>
 </section>
-</main>
-
-{% include "_footer.html" %}
-</body>
-</html>
+{% endblock %}

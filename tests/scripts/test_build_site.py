@@ -598,11 +598,9 @@ def test_every_page_keeps_the_sites_rules(site_dist: Path) -> None:
     """Every page the build writes: one h1, no inline style, nothing from another origin, and a
     policy that lets only the release notes ask GitHub (ADR 0087 point 3, ADR 0110)."""
     pages = sorted(site_dist.rglob("index.html"))
-    contents = [load_content(locale) for locale in LOCALES]
-    # The register says what each page may ask; the main page reads the live release list.
-    connect = {c["path"]: build_site.MAIN_CONNECT for c in contents} | {
-        c[page.key]["path"]: page.connect for page in build_site.PAGES for c in contents
-    }
+    # Written out, not read from the register: only these pages carry a script hook.
+    github = "https://api.github.com"
+    connect = dict.fromkeys(("/", "/en/", "/release-notes/", "/en/release-notes/"), github)
 
     assert len(pages) == len(LOCALES) * (1 + len(build_site.PAGES))
     for page in pages:
@@ -612,7 +610,7 @@ def test_every_page_keeps_the_sites_rules(site_dist: Path) -> None:
         assert html.count("<h1") == 1, address
         assert "<style" not in html, address
         assert " style=" not in html, address
-        allowed = f" connect-src {connect[address]};" if connect[address] else ""
+        allowed = f" connect-src {connect[address]};" if address in connect else ""
         assert POLICY.format(connect=allowed) in html, address
         assert (
             re.findall(

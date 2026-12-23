@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import build_site
 from scripts.build_site import LOCALES, load_content
 
 TOPICS = (
@@ -23,7 +24,7 @@ TOPICS = (
 )
 """The topics ADR 0087 point 12 asks for, in order, by a word of their anchor in either language."""
 
-REPOSITORY = "https://github.com/3Corners-Labs/OpenPlanner/"
+REPOSITORY = f"{build_site.REPOSITORY}/"
 
 CONFORMITY = re.compile(
     r"\b(?:voldoe[nt]?\s+aan|voldeed|conform(?:eert|iteit|e)?|compliant|compliance|complies"

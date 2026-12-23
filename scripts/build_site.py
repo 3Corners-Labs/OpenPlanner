@@ -442,9 +442,6 @@ class Page:
 GITHUB_API = "https://api.github.com"
 """The one origin a page's script may ask: the live release list (ADR 0110) and the notes."""
 
-MAIN_CONNECT = GITHUB_API
-"""What the main page's script may ask: the live release list (ADR 0110)."""
-
 PAGES = (
     # ADR 0144: the release notes; the script adds what GitHub published after the build.
     Page("notes", "release-notes.html", connect=GITHUB_API),
@@ -524,7 +521,7 @@ def build(
                     "description": content["meta"]["description"],
                 },
                 paths=homes,
-                connect=MAIN_CONNECT,
+                connect=GITHUB_API,
                 robots="index, follow, max-image-preview:large",
                 llms=True,
                 structured_data=structured_data(content, releases),

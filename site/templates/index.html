@@ -1,16 +1,8 @@
 {#- The one page of openplanner.nl (ADR 0087). Rendered once per locale by scripts/build_site.py
     with `c` (the locale's content), `releases`, `commit`, `version` and `base` (the asset root),
     and for the shared head `p`, `paths`, `connect`, `robots`, `llms` and `structured_data`. -#}
-{% include "_page_head.html" %}
-<body>
-<a class="skip" href="#main">{{ c.skip }}</a>
-
-{% include "_sprite.html" %}
-
-{% set home = "" %}{% set other_path = paths[c.other.lang] %}
-{% include "_header.html" %}
-
-<main id="main">
+{% extends "_page.html" %}
+{% block main %}
 
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero__grid">
@@ -548,9 +540,4 @@
     </ul>
   </div>
 </section>
-
-</main>
-
-{% include "_footer.html" %}
-</body>
-</html>
+{% endblock %}

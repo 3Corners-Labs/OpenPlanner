@@ -3,16 +3,8 @@
     `paths` (the page per locale), `commit`, `built` and `base`. Per topic: what is built,
     how it is tested, what is not done yet, and the sources. It claims no conformity to any
     norm; the reader judges the fit with their own framework. -#}
-{% include "_page_head.html" %}
-<body>
-<a class="skip" href="#main">{{ c.skip }}</a>
-
-{% include "_sprite.html" %}
-
-{% set home = c.path %}{% set other_path = paths[c.other.lang] %}
-{% include "_header.html" %}
-
-<main id="main">
+{% extends "_page.html" %}
+{% block main %}
 <section class="section trust" aria-labelledby="trust-title">
   <div class="wrap">
     <p class="eyebrow">{{ p.eyebrow }}</p>
@@ -73,13 +65,9 @@
     </div>
     <p class="small">{{ p.stamp.replace("{date}", built) }}{% if commit %} {{ c.releases.built.replace("{commit}", commit[:12]) }}{% endif %}</p>
     <p class="actions">
-      <a class="btn" href="https://github.com/3Corners-Labs/OpenPlanner">{{ c.nav_github }}</a>
+      <a class="btn" href="{{ repository }}">{{ c.nav_github }}</a>
       <a class="btn btn--ghost" href="{{ c.path }}">{{ p.back }}</a>
     </p>
   </div>
 </section>
-</main>
-
-{% include "_footer.html" %}
-</body>
-</html>
+{% endblock %}
