@@ -78,10 +78,11 @@ code, pre { font-family: var(--mono); }
 .wrap { width: min(var(--wrap), 100% - 2 * var(--gutter)); margin-inline: auto; }
 .lead { font-size: clamp(1.1rem, 1.5vw, 1.25rem); line-height: 1.55; color: var(--muted); max-width: 44rem; }
 .eyebrow {
-  display: inline-flex; align-items: center; gap: .6rem; margin: 0 0 1.25rem;
+  display: inline-flex; align-items: baseline; gap: .6rem; margin: 0 0 1.25rem;
   font-size: .8125rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent);
 }
-.eyebrow::before { content: ""; width: 1.5rem; height: 2px; background: currentColor; }
+/* The rule sits on the first line, also when the label wraps on a phone. */
+.eyebrow::before { content: ""; flex: none; width: 1.5rem; height: 2px; background: currentColor; transform: translateY(-.3em); }
 .accent { color: var(--accent); }
 .tag {
   display: inline-block; margin: 0 0 .5rem; font-size: .75rem; font-weight: 600;
@@ -130,6 +131,19 @@ code, pre { font-family: var(--mono); }
   .top__nav { order: 3; flex-basis: 100%; margin: 0 0 0 -.7rem; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .top__nav ul { width: max-content; }
   .top__tools { margin-left: auto; }
+}
+/* A phone: the logo and the language on one row, every menu item visible on the rows below (no
+   hidden items to scroll to), and a header that scrolls away, so it never covers the focused
+   element (2.4.11). The header's call to action is the hero's first button on this width. */
+@media (max-width: 40rem) {
+  .top { position: static; }
+  .top__row { gap: .5rem 1rem; }
+  .top__tools .btn--primary { display: none; }
+  .top__nav { overflow: visible; }
+  .top__nav ul { width: auto; flex-wrap: wrap; }
+  .top__nav a { padding: .3rem .7rem; }
+  .hero .actions { flex-direction: column; align-items: stretch; }
+  .hero .actions .btn { justify-content: center; }
 }
 
 /* Sections */
@@ -180,7 +194,7 @@ code, pre { font-family: var(--mono); }
 .demo__frame { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; box-shadow: var(--shadow-l); }
 .demo__chrome { display: flex; align-items: center; gap: .4rem; padding: .65rem .9rem; background: var(--tint); border-bottom: 1px solid var(--line); font-size: .8125rem; color: var(--muted); }
 .demo__chrome span { width: .65rem; height: .65rem; border-radius: 50%; background: #c9d1da; }
-.demo__chrome em { flex: 1; margin-left: .75rem; padding: .2rem .7rem; font-style: normal; font-family: var(--mono); font-size: .78rem; background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
+.demo__chrome em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: .75rem; padding: .2rem .7rem; font-style: normal; font-family: var(--mono); font-size: .78rem; background: var(--page); border: 1px solid var(--line); border-radius: 6px; }
 .demo__body { padding: 1.25rem; }
 .demo__steps { display: flex; gap: .5rem; list-style: none; margin-bottom: 1.25rem; font-size: .8125rem; }
 .demo__steps li { flex: 1; padding: .35rem .1rem; border-bottom: 2px solid var(--line); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -400,6 +414,8 @@ code, pre { font-family: var(--mono); }
 .notes__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; max-width: 46rem; }
 /* A note may name a setting or an address: one long word that must break on a narrow screen. */
 .entry { scroll-margin-top: 6.5rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+/* The header scrolls away on a phone (see Header), so a jump target needs no room for it. */
+@media (max-width: 40rem) { .section, .entry { scroll-margin-top: 1rem; } }
 .entry h2 { display: flex; flex-wrap: wrap; gap: .75rem; align-items: baseline; font-family: var(--mono); font-size: 1.5rem; letter-spacing: -0.02em; margin-bottom: .2em; }
 .entry h2 a { color: inherit; text-decoration: none; }
 .entry h2 a:hover { text-decoration: underline; }
@@ -466,6 +482,18 @@ code, pre { font-family: var(--mono); }
 .status--planned { color: var(--muted); }
 .status--planned .status__dot { background: transparent; border: 2px solid currentColor; }
 .status--partly .status__dot { background: linear-gradient(90deg, currentColor 50%, transparent 50%); border: 1px solid currentColor; }
+/* Narrower than the table: each row becomes a card, so nothing scrolls sideways. The explicit
+   roles in the markup keep it a table for a screen reader, whatever display the cells get. */
+@media (max-width: 44rem) {
+  .table-scroll { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .standards { min-width: 0; }
+  .standards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .standards, .standards tbody, .standards tr, .standards th, .standards td { display: block; }
+  .standards tbody tr { margin-bottom: .75rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .standards th, .standards td, .standards tbody tr:last-child th, .standards tbody tr:last-child td { padding: .2rem 0; border: 0; }
+  .standards tbody th { width: auto; }
+  .standards td:nth-child(3) { white-space: normal; padding-block: .5rem; }
+}
 .twocol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; margin-top: 3rem; }
 @media (max-width: 48rem) { .twocol { grid-template-columns: 1fr; } }
 .ticks { list-style: none; display: grid; gap: .6rem; }

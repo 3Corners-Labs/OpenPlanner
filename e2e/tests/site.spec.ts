@@ -206,6 +206,22 @@ for (const site of SITE_PAGES) {
       await expectNoAxeViolationsAtRest(page);
     });
 
+    test('a phone: every menu item and table row is in view, nothing scrolls sideways (1.4.10)', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await open(page, site);
+      // A region that scrolls sideways hides content behind its edge; on a phone the layout adapts instead.
+      const sideways = await page.evaluate(() =>
+        [...document.querySelectorAll('body *')]
+          .filter((e) => e.scrollWidth > e.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowX))
+          .map((e) => e.className),
+      );
+      expect(sideways).toEqual([]);
+      for (const link of await page.locator('.top__nav a').all()) {
+        const box = await link.boundingBox();
+        expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
+      }
+    });
+
     test('privacy: no cookie, no storage, no request beyond the page and GitHub', async ({ page, context }) => {
       const origins = new Set<string>();
       page.on('request', (request) => {
