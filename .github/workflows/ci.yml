@@ -36,7 +36,7 @@ env:
   # renovate: datasource=docker depName=fsfe/reuse
   REUSE_VERSION: "6.3.0"
   # renovate: datasource=docker depName=publiccodeyml/libpubliccode
-  PUBLICCODE_PARSER_VERSION: "v5.5.1"
+  PUBLICCODE_PARSER_VERSION: "v5.6.0"
   # renovate: datasource=docker depName=anchore/syft
   SYFT_VERSION: "v1.54.0"
   # renovate: datasource=docker depName=anchore/grype
