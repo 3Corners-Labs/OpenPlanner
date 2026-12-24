@@ -18,7 +18,16 @@ tmp="${RUNNER_TEMP:?RUNNER_TEMP is not set}"
 # its own so it is on the page however many candidates came after it. The page's script
 # refreshes the list from GitHub in the browser (ADR 0110); this is its fallback.
 gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$tmp/all.json"
-gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$tmp/latest.json" || echo '{}' > "$tmp/latest.json"
+# No stable release yet is a 404 and leaves the list as it is; any other failure (a rate limit,
+# the network) stops the build, so the page never quietly lacks its latest release.
+if ! gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$tmp/latest.json" 2> "$tmp/latest.err"; then
+  if grep -q "HTTP 404" "$tmp/latest.err"; then
+    echo '{}' > "$tmp/latest.json"
+  else
+    cat "$tmp/latest.err" >&2
+    exit 1
+  fi
+fi
 jq -s '.[0] + (if .[1].tag_name then [.[1]] else [] end)' "$tmp/all.json" "$tmp/latest.json" > "$tmp/releases.json"
 
 # The newest release that carries the recorded walkthrough (tour.yml).
