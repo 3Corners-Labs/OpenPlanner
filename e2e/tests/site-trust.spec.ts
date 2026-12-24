@@ -76,6 +76,15 @@ for (const site of SITE_TRUST_PAGES) {
       await expectNoAxeViolationsAtRest(page);
     });
 
+    test('a phone: the header keeps its button, below the menu, inside the screen', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await open(page, site);
+      const button = page.locator('.top__tools .btn--primary');
+      await expect(button).toBeVisible();
+      const [nav, box] = [await page.locator('.top__nav').boundingBox(), await button.boundingBox()];
+      expect(box && nav && box.y >= nav.y + nav.height - 1 && box.x + box.width <= 375).toBe(true);
+    });
+
     test('privacy: no cookie, no storage, no request beyond the page itself', async ({ page, context }) => {
       const origins = new Set<string>();
       page.on('request', (request) => {
