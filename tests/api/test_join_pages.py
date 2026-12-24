@@ -202,3 +202,143 @@ async def test_the_click_says_which_page_the_participant_was_sent_to(
     # the click was a redirect to the web app, and the event says so.
     sent = JoinClient.BROWSER if client is JoinClient.EMBEDDED else client
     assert await _details(settings.database_url, booking_id, EventKind.JOIN_CLICKED) == [sent.value]
+
+
+async def _end(database_url: str, booking_id: int) -> datetime:
+    engine = create_engine(database_url)
+    async with SqlUnitOfWork(engine).read() as tx:
+        booking = await tx.get_booking(booking_id)
+    await engine.dispose()
+    assert booking is not None
+    return booking.end
+
+
+async def test_the_page_polls_until_the_meeting_is_ready(
+    booked: tuple[str, int, Settings],
+) -> None:
+    """The participant no longer presses Refresh: the fragment brings the button (ADR 0072)."""
+    token, booking_id, settings = booked
+    await _wire(settings.database_url)  # no meeting yet
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        unchanged = await client.get(poll)
+        await _wire(settings.database_url, booking_id)
+        changed = await client.get(poll)
+
+    assert poll.startswith(f"{base}/join/status?seen=")
+    assert "live-region.js" in page
+    assert "wordt klaargezet" in page
+    assert unchanged.status_code == 204
+    assert changed.status_code == 200
+    assert f'href="{base}/join/go"' in changed.text
+    assert "data-poll=" not in changed.text  # the state is final: the poller stops
+    assert "Het videogesprek staat klaar" in changed.text
+    assert await _events(settings.database_url, booking_id) == [EventKind.JOIN_PAGE_OPENED]
+
+
+async def test_an_open_page_does_not_poll(booked: tuple[str, int, Settings]) -> None:
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+
+    assert "data-poll=" not in page
+    assert "live-region.js" not in page
+
+
+@pytest.mark.parametrize(
+    ("minutes", "after", "open_"), [(5, 5, True), (5, 6, False), (0, 1, False)]
+)
+async def test_the_links_close_the_set_minutes_after_the_end(
+    booked: tuple[str, int, Settings], minutes: int, after: int, open_: bool
+) -> None:
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+    end = await _end(settings.database_url, booking_id)
+    current = settings.model_copy(update={"join_closes_after_minutes": minutes})
+
+    async with app_client(current, FixedClock(end + timedelta(minutes=after))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        go = await client.get(f"{base}/join/go")
+
+    assert ("Dit gesprek is voorbij" in page) is not open_
+    assert (go.headers["location"] == BROWSER_LINK) is open_
+
+
+async def test_the_status_fragment_needs_the_participants_session(demo_settings: Settings) -> None:
+    async with app_client(demo_settings, FixedClock(NOW)) as client:
+        assert (await client.get("/b/m/not-a-reference/join/status")).status_code == 403
+
+
+async def test_the_swapped_fragment_keeps_the_organisations_words(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fragment is rendered in the organisation's wording, as the page around it is."""
+    monkeypatch.setattr("app.adapters.db.text_overrides.REFRESH_SECONDS", 0.0)
+    token, booking_id, settings = booked
+    await _wire(settings.database_url)
+    engine = create_engine(settings.database_url)
+    async with SqlUnitOfWork(engine).locked() as tx:
+        group = await tx.get_group("demo")
+        assert group is not None
+        await tx.save_organisation_text(group.organisation_id, "nl", "term.agent", "behandelaar")
+    await engine.dispose()
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        await _wire(settings.database_url, booking_id)
+        fragment = (await client.get(poll)).text
+
+    assert "Uw behandelaar laat u binnen" in fragment
+
+
+async def test_a_poll_of_a_page_that_shows_the_open_call_records_nothing(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A repeated or late poll answers 204 and adds no second "page opened" to the timeline."""
+    token, booking_id, settings = booked
+    await _wire(settings.database_url, booking_id)
+    monkeypatch.setattr("app.api.join_pages.key", lambda *_: "shown")  # the page's key, known
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = await client.get(f"{base}/join")
+        again = await client.get(f"{base}/join/status?seen=shown")
+
+    assert page.status_code == 200
+    assert again.status_code == 204
+    assert await _events(settings.database_url, booking_id) == [EventKind.JOIN_PAGE_OPENED]
+
+
+async def test_a_waiting_page_gets_the_organisations_new_words_by_polling(
+    booked: tuple[str, int, Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A changed sentence changes the key, so an open page polls it in without a reload."""
+    monkeypatch.setattr("app.adapters.db.text_overrides.REFRESH_SECONDS", 0.0)
+    token, _, settings = booked
+    await _wire(settings.database_url)  # no meeting yet: the page polls
+
+    async with app_client(settings, FixedClock(START - timedelta(minutes=5))) as client:
+        base = await open_link(client, token)
+        page = (await client.get(f"{base}/join")).text
+        poll = page.split('data-poll="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        engine = create_engine(settings.database_url)
+        async with SqlUnitOfWork(engine).locked() as tx:
+            group = await tx.get_group("demo")
+            assert group is not None
+            await tx.save_organisation_text(
+                group.organisation_id, "nl", "join.preparing", "Even geduld, het gesprek komt."
+            )
+        await engine.dispose()
+        changed = await client.get(poll)
+
+    assert changed.status_code == 200
+    assert "Even geduld, het gesprek komt." in changed.text

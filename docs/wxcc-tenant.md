@@ -350,7 +350,9 @@ policy (5000 characters, no attachments). They are constants in
   with `manuallyAssignable`, which the reference calls optional; it refused
   `checkAgentAvailability` and `maxActiveContacts` on a work item queue, which the reference
   requires, and wanted `imiOrgType` on a custom messaging queue, which the reference names for
-  an entry point only (`MIXED_MODE` was accepted). No other kind has been written
+  an entry point only (`MIXED_MODE` was accepted). On 2026-12-22 the same tenant refused
+  `imiOrgType` on a custom messaging entry point (`unsupported property`): only the queue
+  carries it. No other kind has been written
   and nothing has been removed yet: those calls and bodies come from Cisco's pages, not from a
   run, and the MCP server has not been used at all.
   The executor is tested against a tenant in memory (`tests/fakes/wxcc_config_api.py`) that

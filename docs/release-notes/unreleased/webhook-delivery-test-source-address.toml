@@ -1,4 +1,0 @@
-[[note]]
-kind = "new"
-nl = "De aflevertest van de webhooks toont het adres waarvan de applicatie de aanroep zag komen en vraagt, als de webhooks een eigen naam hebben, ook of de naam van de portal ze nog aanneemt. Het runbook beschrijft wat een eigen proxy of ingress voor webhooks moet doen."
-en = "The webhook delivery test shows the address the application saw the call come from and, when the webhooks have a name of their own, also asks whether the portal's name still takes them. The runbook describes what a proxy or ingress of your own must do for webhooks."

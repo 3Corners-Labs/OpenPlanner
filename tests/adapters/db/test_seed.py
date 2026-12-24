@@ -155,7 +155,7 @@ async def test_the_journey_has_two_confirmed_bookings_per_browser(engine: AsyncE
             assert trial_state(trial, group, NOW) is TrialState.AVAILABLE
             assert trial.start > NOW + timedelta(days=1)
             assert call.start == NOW + JOURNEY_CALL_IN
-            assert join_state(call, NOW) is JoinState.NO_MEETING
+            assert join_state(call, NOW, closes_after_minutes=5) is JoinState.NO_MEETING
     assert all(b.status is BookingStatus.CONFIRMED and b.group_id == group.id for b in bookings)
     assert len({b.contact.email for b in bookings if b.contact}) == len(bookings)
 

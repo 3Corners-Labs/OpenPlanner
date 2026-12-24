@@ -65,17 +65,29 @@ its own groups, branding, texts and administrators.
   with CSV export, an API, an email digest and a live wallboard.
 - Subjects and routing attributes per group, contact-center health checks with alerts to
   email and Webex spaces, and a rebooking assistant that proposes new times.
+- Each organisation can keep its own Webex connection, with its own webhook address, secret and
+  checks, on its *Integrations* tab; its contact-center setup page compares what the groups
+  need with the contact center and, when the host switches it on, creates or removes those
+  objects.
+- Services can offer named flows on OpenPlanner's own queue, with skills and shared capacity
+  pools: the participant picks the kind of appointment, staff see what they may pick up and
+  why, and each pool shows its utilisation.
+- The bundled proxy carries a WAF (OWASP Coraza with the Core Rule Set, detect by default), reads
+  the visitor's address behind a load balancer, and can give the webhooks a host of their own.
+  The Helm chart runs under OpenShift's restricted-v2; an installation without a route to
+  GitHub updates from a signed offline bundle.
 
-On the roadmap: services, named flows, skills and shared capacity pools (ADR 0121, ADR 0122;
-built and shipped dark behind a rollback gate until the checks of
-`docs/service-flows-gate-checklist.md` are done), the participant's call in our own page
-(ADR 0123, switched off by default), other contact-center platforms on the same adapter layer
+On the roadmap: flows that hand work to the contact center (built, refused until the last check
+of `docs/service-flows-gate-checklist.md` is done on a real tenant), the participant's call in our
+own page (ADR 0123; built, off in production until the host allows it, and not yet run in a real
+meeting), an external PostgreSQL database in production and integration secrets in an external
+secret store (planned for 0.8), other contact-center platforms on the same adapter layer
 (ADR 0032) and staff provisioning through SCIM (ADR 0046). What is built of every decision is
 in `docs/adr-status.md`.
 
 ## Status
 
-This README describes version 0.6.0. What is built of each decision is in `docs/adr-status.md`;
+This README describes version 0.7.0. What is built of each decision is in `docs/adr-status.md`;
 the release notes are in `CHANGELOG.md` and on the GitHub releases page.
 
 ## Editions and support
@@ -186,7 +198,7 @@ make check
 - `docs/agent-api.md` — connecting a contact-center bot to the machine API.
 - `docs/authentication.md` — how admins, bots and participants prove who they are, and how that is withdrawn.
 - `docs/install.md` — installing and repairing a host with `scripts/install.sh`.
-- `site/` — the public website, openplanner.nl, built from the repository and published to GitHub Pages at every minor or major release (ADR 0087, ADR 0111).
+- `site/` — the public website, openplanner.nl, built from the repository and published to TransIP at every minor or major release, or by hand from `main` (ADR 0087, ADR 0113, ADR 0154).
 - `docs/runbook.md` — operating the service.
 - `docs/release-scenarios.md` — the functional scenarios that run against the test cluster after an update, and how to set them up (ADR 0147).
 - `docs/asvs.md` — for each requirement of the ASVS 5.0.0 level 2 audit that was not fully accepted: where the measure is now, and whether the gap is closed, accepted on purpose or open.

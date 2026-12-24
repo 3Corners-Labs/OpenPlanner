@@ -41,7 +41,11 @@ stores the tokens encrypted (ADR 0008). Scopes:
 }
 ```
 
-The title never contains the participant's name. OpenPlanner keeps `id` (as `video_room_id`) and
+The title never contains the participant's name. `start` is the slot's start, or the moment the
+meeting is made for a direct call; `end` is the slot's end but at least ten minutes after `start`,
+because Webex refuses a shorter meeting ("Duration between 'start' and 'end' is less than 10
+minutes"). Only the meeting's planned end moves: the appointment keeps the slot's length, and the
+call ends when its people leave. OpenPlanner keeps `id` (as `video_room_id`) and
 `webLink` (as `guest_join_url` and `host_join_url`; one link, the role follows the signed-in
 account). Cancelling deletes the meeting: `DELETE /v1/meetings/{id}?hostEmail=…`.
 

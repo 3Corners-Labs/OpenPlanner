@@ -29,6 +29,7 @@ import {
   timesSaid,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations } from '../helpers';
 
@@ -429,7 +430,10 @@ test('the request goes to our own origin only, with no body, and nothing is kept
 });
 
 for (const [name, stop] of [
-  ['the call is left', async (page: Page) => leave(page).click()],
+  ['the call is left', async (page: Page) => {
+    await leave(page).click();
+    await leaveYes(page).click();
+  }],
   ['the call ends', async (page: Page) => control(page, 'end')],
   ['the call fails', async (page: Page) => reconnection(page, 'fail')],
 ] as const) {

@@ -16,7 +16,22 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { displayLog, displayMode, endDisplay, releaseDisplay, said, spy, statuses, stubDisplay, type DisplayMode } from '../call-page';
+import {
+  displayLog,
+  displayMode,
+  endDisplay,
+  expectTheCallRoom,
+  layoutOf,
+  releaseDisplay,
+  ROOM_SIZES,
+  roomOf,
+  said,
+  spy,
+  statuses,
+  stubDisplay,
+  type DisplayMode,
+  type Layout,
+} from '../call-page';
 import {
   callsOf,
   caption,
@@ -40,6 +55,7 @@ import {
   timesSaid,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 import { fixture } from '../pages';
@@ -229,6 +245,7 @@ test('leaving, the meeting ending and the connection failing each stop a share t
   await inCall(page);
   await shareNow(page);
   await leave(page).click();
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect.poll(async () => (await displayLog(page)).stops).toBeGreaterThan(0);
 
@@ -542,7 +559,10 @@ for (const how of ['off', 'left', 'ended', 'failed'] as const) {
     await expect.poll(async () => (await captioning(page)).on).toBe(true);
     expect(await callsOf(page, 'stopTranscription')).toBe(0);
     if (how === 'off') await captionsToggle(page).click();
-    else if (how === 'left') await leave(page).click();
+    else if (how === 'left') {
+      await leave(page).click();
+      await leaveYes(page).click();
+    }
     else if (how === 'ended') await control(page, 'end');
     else await reconnection(page, 'fail');
     await expect.poll(async () => callsOf(page, 'stopTranscription')).toBe(1);
@@ -721,6 +741,8 @@ test('captions live in the page\'s memory only: in no storage, in no request, an
   expect(kept).toEqual({ local: 0, session: 0, cookie: false, databases: 0 });
 
   await leave(page).click();
+
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect(page.locator('body')).not.toContainText('Secret words');
   expect(await captionBox(page).evaluate((el) => el.childElementCount)).toBe(0);
@@ -772,8 +794,9 @@ test('axe finds nothing in the new states: sharing, their screen shared, caption
 
 /** The row of buttons: from the top of the highest to the bottom of the lowest of the bar's buttons. */
 async function rowOf(page: Page): Promise<{ top: number; bottom: number; count: number }> {
+  // The row's own buttons: the switch inside the open panel of devices (step 5e) is not one of them.
   const boxes = await page.locator('.call-controls button:visible').evaluateAll((els) =>
-    els.map((el) => {
+    els.filter((el) => !el.closest('[data-call-devices-panel]')).map((el) => {
       const r = el.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, width: r.width, height: r.height };
     }),
@@ -868,31 +891,6 @@ for (const size of SIZES) {
 // the whole captions box is above the bar, the picture is at least 8 rem high and the captions follow it.
 // The numbers are in the message of each assertion.
 
-/** The boxes of the call at scroll 0, rounded; the tiles are those inside the stage. */
-async function layoutOf(page: Page) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  return page.evaluate(() => {
-    const box = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect();
-    const stage = box('[data-call-stage]');
-    const captions = box('[data-call-captions]');
-    const bar = box('[data-call-controls]');
-    const minimum = Number.parseFloat(getComputedStyle(document.querySelector('[data-call-stage]') as HTMLElement).minHeight);
-    const rect = (r: DOMRect) => ({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) });
-    return {
-      scrollY: window.scrollY,
-      stage: rect(stage),
-      stageMinimum: Math.round(minimum),
-      captionsTop: Math.round(captions.top),
-      captionsFoot: Math.round(captions.bottom),
-      barTop: Math.round(bar.top),
-      gap: Math.round(captions.top - stage.bottom),
-      self: rect(box('.call-self')),
-      remote: rect(box('[data-call-remote]')),
-      share: rect(box('[data-call-share-view]')),
-    };
-  });
-}
-type Layout = Awaited<ReturnType<typeof layoutOf>>;
 
 function expectAboveTheBar(m: Layout, label: string): void {
   const said_ = `${label}: ${JSON.stringify(m)}`;
@@ -929,11 +927,28 @@ for (const size of [
       expect(m.self.h, JSON.stringify(m)).toBeLessThanOrEqual(m.stage.h);
       expect(m.self.y, JSON.stringify(m)).toBeGreaterThanOrEqual(m.stage.y);
       if (size.width === 1920 && state_ === 'captions only') {
-        // The cap holds: 16 by 9 of the column's width, within a pixel.
-        expect(Math.abs(m.stage.h - (m.stage.w * 9) / 16), JSON.stringify(m)).toBeLessThanOrEqual(1);
+        // The cap holds: never higher than 16 by 9 of the column's width, within a pixel. Below the cap the
+        // picture takes all the height its column has: in the room of 120 rem (ADR 0123 point 20) the height of
+        // the window is what stops it here, and nothing is left free under the captions.
+        expect(m.stage.h, JSON.stringify(m)).toBeLessThanOrEqual(m.cap + 1);
+        expect(m.stage.h >= m.cap - 1 || m.mediaFree <= 1, `picture neither at its cap nor filling its column: ${JSON.stringify(m)}`).toBe(true);
+        expect(m.stage.h, `picture is a strip: ${JSON.stringify(m)}`).toBeGreaterThan(m.stageMinimum * 2);
       }
     });
   }
+}
+
+// Without the chat the call room is as wide (ADR 0123 point 20); the device check before it is not.
+for (const size of ROOM_SIZES) {
+  test(`the call room without the chat is 120 rem wide from an 80 rem window, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await stubToken(page, granted());
+    await open(page);
+    const before = (await roomOf(page)).main;
+    await join(page);
+    await expect(heading(page, IN_CALL)).toBeFocused();
+    await expectTheCallRoom(page, before);
+  });
 }
 
 test('the staff member\'s screen and both tiles lie inside the stage, with the captions above the bar, 1366 by 650', async ({ page }) => {

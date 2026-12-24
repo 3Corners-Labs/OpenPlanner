@@ -4,13 +4,15 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from markupsafe import escape
 
 from app.adapters.db.text_overrides import CachedTextOverrides
-from app.domain.booking import Booking, BookingStatus, ChangeReason, Contact
+from app.domain.booking import Booking, BookingStatus, ChangeReason, Contact, MeetingRef
 from app.domain.change_requests import ChangeRequest, derive_code, format_code
 from app.domain.channels import ChannelKind
 from app.domain.closure import Closure
 from app.domain.contacts import ContactBlock, ContactKind, ContactOption
+from app.domain.form_fields import Answers
 from app.domain.job_plan import JobType
 from app.domain.reschedule_proposal import HeldProposal
 from app.domain.scheduling import DispatchKind, PhoneMode
@@ -567,23 +569,59 @@ PENDING = replace(
 )
 
 
+PENDING_IN_FULL = replace(
+    PENDING,
+    contact=Contact.create(
+        first_name="Ada",
+        last_name="Lovelace",
+        email="ada@example.org",
+        phone="+31612345678",
+        phone_mode=PhoneMode.OPTIONAL,
+        answers=Answers(1, {"onderwerp": "antwoord-marker"}, frozenset()),
+    ),
+    meeting=MeetingRef("room-marker", "https://video.example.nl/join-marker"),
+)
+"""A pending booking with every personal detail and a meeting, to show none reaches the mail."""
+
+
 @pytest.mark.parametrize("job_type", [JobType.SEND_CONFIRM_REQUEST, JobType.SEND_CONFIRM_REMINDER])
 def test_a_request_to_confirm_links_the_confirm_page_and_names_nobody(
     composer: MessageComposer, job_type: JobType
 ) -> None:
     message = composer.compose(
-        job_type, PENDING, replace(GROUP, video_host_email="host@example.nl"), NOW
+        job_type, PENDING_IN_FULL, replace(GROUP, video_host_email="host@example.nl"), NOW
     )
     confirm = f"https://afspraak.example.nl/b/{derive_token(TEST_TOKEN_KEY, SALT)}/confirm"
 
-    # ADR 0056 §7: the address is not verified yet, so no name, join link or calendar file.
-    assert "Ada" not in message.text
+    # ADR 0056 §7: the address is not verified yet, so the mail says only when and with whom:
+    # no name, phone, form answers, join link, meeting or calendar file.
     assert "Goedendag," in message.text
     assert confirm in message.text
     assert f'href="{confirm}"' in (message.html or "")
-    assert "/join" not in message.text
+    for part in (message.text, message.html or ""):
+        for marker in ("Ada", "Lovelace", "612345678", "antwoord-marker", "join-marker"):
+            assert marker not in part
+        for path in ("/join", "/test", "room-marker"):
+            assert path not in part
     assert message.attachments == ()
     assert "uiterlijk vrijdag 2 januari 2026, 09:00" in message.text
+
+
+def test_cancelling_an_unconfirmed_booking_names_nobody_and_has_no_calendar_file(
+    composer: MessageComposer,
+) -> None:
+    cancelled = PENDING_IN_FULL.cancel(NOW)
+
+    message = composer.compose(JobType.SEND_CANCELLATION, cancelled, GROUP, NOW)
+
+    # ADR 0056 §7: the address never confirmed the booking, so the mail sends none of the
+    # typed details back to it, nor a calendar change for an event it never received.
+    assert "geannuleerd" in message.subject
+    assert "Goedendag," in message.text
+    for part in (message.text, message.html or ""):
+        for marker in ("Ada", "Lovelace", "612345678", "antwoord-marker", "join-marker"):
+            assert marker not in part
+    assert message.attachments == ()
 
 
 def test_the_request_to_confirm_in_english(composer: MessageComposer) -> None:
@@ -593,6 +631,46 @@ def test_the_request_to_confirm_in_english(composer: MessageComposer) -> None:
 
     assert message.subject == "Confirm your appointment with Balie <Dienstverlening>"
     assert "Hello," in message.text
+
+
+@pytest.mark.parametrize(
+    ("locale", "question", "link"),
+    [
+        ("nl", "Heeft u deze afspraak niet zelf gemaakt?", "Dit was ik niet"),
+        ("en", "Did you not make this appointment yourself?", "This wasn't me"),
+    ],
+)
+def test_the_request_to_confirm_offers_its_own_not_me_action(
+    composer: MessageComposer, locale: str, question: str, link: str
+) -> None:
+    message = composer.compose(
+        JobType.SEND_CONFIRM_REQUEST, replace(PENDING, locale=locale), GROUP, NOW
+    )
+    base = f"https://afspraak.example.nl/b/{derive_token(TEST_TOKEN_KEY, SALT)}"
+    html = message.html or ""
+
+    # A second action next to confirming: the cancel page, which acts only on its POST.
+    assert f"{question}\n{link}: {base}/cancel" in message.text
+    assert f"{base}/confirm" in message.text
+    assert f"<p>{question}</p>" in html
+    assert f'<a href="{base}/cancel">{escape(link)}</a>' in html
+    assert f'href="{base}/confirm"' in html
+    assert html.index(f"{base}/confirm") < html.index(f"{base}/cancel")
+
+
+@pytest.mark.parametrize(
+    "job_type",
+    [JobType.SEND_CONFIRM_REMINDER, JobType.SEND_CONFIRMATION, JobType.SEND_REMINDER],
+)
+def test_only_the_first_request_to_confirm_has_the_not_me_action(
+    composer: MessageComposer, job_type: JobType
+) -> None:
+    booking = PENDING if job_type is JobType.SEND_CONFIRM_REMINDER else BOOKING
+    message = composer.compose(job_type, booking, GROUP, NOW)
+
+    assert "/cancel" not in message.text
+    assert "Dit was ik niet" not in message.text
+    assert "/cancel" not in (message.html or "")
 
 
 def test_a_lapsed_booking_links_the_group_page_to_book_again(composer: MessageComposer) -> None:

@@ -285,14 +285,58 @@ def test_join_window_opens_fifteen_minutes_before_and_closes_after_the_end() -> 
 
     booking = make_booking(meeting=MeetingRef("m", "https://site.webex.com/m"))
     start, end = booking.start, booking.end
+    five = timedelta(minutes=5)
+    m = 5
 
-    assert join_state(booking, start - timedelta(minutes=16)) is JoinState.TOO_EARLY
-    assert join_state(booking, start - timedelta(minutes=15)) is JoinState.OPEN
-    assert join_state(booking, end + timedelta(minutes=30)) is JoinState.OPEN
-    assert join_state(booking, end + timedelta(minutes=31)) is JoinState.CLOSED
-    assert join_state(replace(booking, meeting=None), start) is JoinState.NO_MEETING
+    assert join_state(booking, start - timedelta(minutes=16), closes_after_minutes=m) is (
+        JoinState.TOO_EARLY
+    )
+    assert (
+        join_state(booking, start - timedelta(minutes=15), closes_after_minutes=m) is JoinState.OPEN
+    )
+    assert join_state(booking, end + five, closes_after_minutes=m) is JoinState.OPEN
+    assert (
+        join_state(booking, end + timedelta(minutes=6), closes_after_minutes=m) is JoinState.CLOSED
+    )
+    no_meeting = replace(booking, meeting=None)
+    assert join_state(no_meeting, start, closes_after_minutes=m) is JoinState.NO_MEETING
     cancelled = replace(booking, status=BookingStatus.CANCELLED)
-    assert join_state(cancelled, start) is JoinState.INACTIVE
+    assert join_state(cancelled, start, closes_after_minutes=m) is JoinState.INACTIVE
+
+
+def test_an_appointment_closes_at_once_with_zero() -> None:
+    from app.domain.calls import JoinState, join_state
+
+    booking = make_booking(meeting=MeetingRef("m", "https://site.webex.com/m"))
+    end = booking.end
+    second = timedelta(seconds=1)
+
+    assert join_state(booking, end, closes_after_minutes=0) is JoinState.OPEN
+    assert join_state(booking, end + second, closes_after_minutes=0) is JoinState.CLOSED
+
+
+def test_the_setting_is_bounded_by_the_window_a_call_still_runs_in() -> None:
+    from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
+    from app.domain.settings_registry import lookup
+
+    found = lookup("join_closes_after_minutes")
+    assert found is not None
+    assert found.maximum == JOIN_CLOSES_AFTER_MINUTES
+
+
+def test_a_direct_call_keeps_its_own_window_whatever_the_setting() -> None:
+    from app.domain.booking import BookingKind
+    from app.domain.calls import JOIN_CLOSES_AFTER, JoinState, join_state
+
+    direct = make_booking(
+        meeting=MeetingRef("m", "https://site.webex.com/m"), kind=BookingKind.DIRECT
+    )
+
+    assert (
+        join_state(direct, direct.end + JOIN_CLOSES_AFTER, closes_after_minutes=0) is JoinState.OPEN
+    )
+    late = direct.end + JOIN_CLOSES_AFTER + timedelta(seconds=1)
+    assert join_state(direct, late, closes_after_minutes=0) is JoinState.CLOSED
 
 
 async def test_status_of_a_booking_for_the_waiting_page(service: IntegrationService) -> None:

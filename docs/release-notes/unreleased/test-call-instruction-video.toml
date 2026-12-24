@@ -1,9 +1,0 @@
-[[note]]
-kind = "new"
-nl = "Een organisatie kan per taal een instructievideo met ondertiteling en transcript uploaden voor het proefgesprek (Deelnemers, Instructie). Zonder alle drie de bestanden blijft de tekstinstructie staan."
-en = "An organisation can upload an instruction video with captions and a transcript per language for the test call (Participants, Instruction). Without all three files the text instruction stays."
-
-[[note]]
-kind = "upgrade"
-nl = "De migratie voegt een tabel voor de instructiebestanden toe. De instelling 'Grootste instructievideo' (platform, standaard 20 MB) begrenst de uploads; de bestanden gaan mee in het configuratiepakket."
-en = "The migration adds a table for the instruction files. The setting 'Largest instruction video' (platform, default 20 MB) limits uploads; the files travel with the configuration package."

@@ -133,23 +133,54 @@ def test_the_named_branch_is_pushed_even_when_the_repository_has_another(
     assert "site: to main" in git("--git-dir", str(remote), "log", "-1", "--format=%s", "main")
 
 
-def _workflow() -> dict[str, Any]:
+def _workflow(name: str = "main.yml") -> dict[str, Any]:
     import yaml
 
     root = Path(__file__).resolve().parents[2]
-    return yaml.safe_load((root / ".github" / "workflows" / "main.yml").read_text())["jobs"]
+    return yaml.safe_load((root / ".github" / "workflows" / name).read_text())["jobs"]
 
 
-def test_only_a_minor_release_job_holds_the_website_environment() -> None:
-    """The deploy key is reachable by `deploy-site` alone, and only for `vX.Y.0` (ADR 0113)."""
+def test_only_the_two_deploy_jobs_hold_the_website_environment() -> None:
+    """The deploy key is reachable by `deploy-site` for `vX.Y.0` and by the hand publish (ADR 0154).
+
+    The environment accepts `main`, so any workflow on main that names it would get the key: every
+    workflow file is read, and the holders are exactly these two jobs.
+    """
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    holders = set()
+    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        jobs = yaml.safe_load(path.read_text()).get("jobs", {})
+        for name, job in jobs.items():
+            if "website" in str(job.get("environment", "")):
+                holders.add(f"{path.name}:{name}")
+    assert holders == {"main.yml:deploy-site", "site.yml:deploy"}
     jobs = _workflow()
-    holders = [name for name, job in jobs.items() if "website" in str(job.get("environment", ""))]
-    assert holders == ["deploy-site"]
     assert "publish == 'true'" in jobs["deploy-site"]["if"]
     assert "pages" not in jobs
+    for job in (jobs["deploy-site"], _workflow("site.yml")["deploy"]):
+        assert job["concurrency"]["group"] == "publish-website"
+        assert any(step.get("uses") == "./.github/actions/deploy-site" for step in job["steps"])
 
 
-def test_the_guardrail_baseline_limits_the_website_environment_to_release_tags() -> None:
+def test_the_hand_publish_runs_from_main_only_and_builds_as_the_release_does() -> None:
+    """Every job of site.yml refuses another branch; both workflows build with one script."""
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "site.yml").read_text())
+    triggers = workflow[True] if True in workflow else workflow["on"]  # YAML 1.1 reads `on` as true
+    assert set(triggers) == {"workflow_dispatch"}
+    for job in workflow["jobs"].values():
+        assert job["if"] == "github.ref == 'refs/heads/main'"
+    for name in ("main.yml", "site.yml"):
+        text = (root / ".github" / "workflows" / name).read_text()
+        assert "scripts/site-ci-build.sh site/dist" in text, name
+        assert "scripts.build_site" not in text, name
+
+
+def test_the_guardrail_baseline_limits_the_website_environment_to_main_and_release_tags() -> None:
     import json
 
     root = Path(__file__).resolve().parents[2]
@@ -157,4 +188,4 @@ def test_the_guardrail_baseline_limits_the_website_environment_to_release_tags()
     environments = baseline["environments"] if "environments" in baseline else baseline
     text = json.dumps(environments)
     assert "github-pages" not in text
-    assert '"website": {"branches": ["tag:v*.*.*"]' in text
+    assert '"website": {"branches": ["branch:main", "tag:v*.*.*"]' in text

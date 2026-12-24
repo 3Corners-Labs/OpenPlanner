@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.adapters.crypto import SecretBox
 from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
 from app.adapters.db.admin_sessions import AdminSessionQueries
+from app.adapters.db.agenda_queries import AgendaQueries, acceptance_from_row
 from app.adapters.db.alert_targets import AlertTargetQueries
 from app.adapters.db.api_clients import ApiClientQueries
 from app.adapters.db.call_messages import CallMessageQueries
@@ -47,6 +48,7 @@ from app.adapters.db.call_status_rows import call_status_of
 from app.adapters.db.capacity_pools import CapacityPoolQueries
 from app.adapters.db.certificate import CertificateQueries
 from app.adapters.db.change_requests import ChangeRequestQueries
+from app.adapters.db.closure_rows import closure_from_row
 from app.adapters.db.configuration_document import ConfigurationDocumentQueries
 from app.adapters.db.contact_center_objects import ContactCenterObjectQueries
 from app.adapters.db.contact_center_rows import (
@@ -135,10 +137,9 @@ from app.adapters.db.routing_json import (
     routing_from_json,
     routing_json,
     subjects_column,
-    subjects_from_column,
 )
 from app.adapters.db.scenarios import ScenarioQueries
-from app.adapters.db.schedule_rules import rule_from_row
+from app.adapters.db.schedule_rules import override_from_row, rule_from_row
 from app.adapters.db.scope import scope_filter
 from app.adapters.db.secret_sightings import SecretSightingQueries
 from app.adapters.db.service_flows import ServiceFlowQueries
@@ -218,7 +219,6 @@ from app.domain.embedding import AllowedOrigins
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.flow_resolution import FlowRef
 from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar, HolidaySource
-from app.domain.images import PageImage
 from app.domain.job_plan import (
     OUTLIVES_PURGE,
     JobCounts,
@@ -244,7 +244,6 @@ from app.domain.scheduling import (
     PhoneMode,
     ScheduleOverride,
     ScheduleRule,
-    TimeWindow,
 )
 from app.domain.staff import StaffStatus
 from app.domain.tasks import ActiveJob, ActiveJobs, JobState
@@ -338,24 +337,6 @@ def _group(row: GroupRow, center: GroupContactCenterRow | None) -> Group:
         idp_key=row.idp_key or row.slug,
         archived_at=row.archived_at,
         routing=routing_from_json(row.routing),
-    )
-
-
-def _override(row: ScheduleOverrideRow) -> ScheduleOverride:
-    """Map an override row; NULL window columns mean a closed day."""
-    if row.opens is None or row.closes is None or row.capacity is None:
-        return ScheduleOverride(day=row.day, window=None, id=row.id)
-    return ScheduleOverride(
-        day=row.day,
-        window=TimeWindow(
-            row.opens,
-            row.closes,
-            row.capacity,
-            row.label,
-            Offer(row.offer),
-            subjects_from_column(row.subjects),
-        ),
-        id=row.id,
     )
 
 
@@ -491,23 +472,8 @@ def _booking(row: BookingRow, slot: SlotRow) -> Booking:
         if row.flow_id is not None and row.flow_revision is not None
         else None,
         guest_minted_at=row.guest_minted_at,
-    )
-
-
-def _closure(
-    row: ClosureRow, notices: Sequence[ClosureNoticeRow], image: PageImage | None
-) -> Closure:
-    """Map a closure row with its notices, headings, copy of the contact block and image."""
-    return Closure(
-        id=row.id,
-        group_id=row.group_id,
-        starts_at=row.starts_at,
-        ends_at=row.ends_at,
-        notices={n.locale: n.text for n in notices},
-        created_at=row.created_at,
-        headings={n.locale: n.heading for n in notices if n.heading},
-        contacts=contacts_block(row.contacts) if row.contacts else None,
-        image=image,
+        calendar_origin_id=row.calendar_origin_id,
+        calendar_sequence=row.calendar_sequence,
     )
 
 
@@ -526,6 +492,7 @@ def _channel_config(channel: ChannelKind, settings: str) -> ChannelConfig:
 
 class SqlTransaction(
     AdminSessionQueries,
+    AgendaQueries,
     ProposalQueries,
     ChangeRequestQueries,
     SkillQueries,
@@ -838,7 +805,7 @@ class SqlTransaction(
                 ScheduleOverrideRow.day.between(first_day, last_day),
             )
         )
-        return [rule_from_row(r) for r in rules], [_override(o) for o in overrides]
+        return [rule_from_row(r) for r in rules], [override_from_row(o) for o in overrides]
 
     async def list_organisations(self, scope: Scope) -> list[Organisation]:
         """Return the organisations inside ``scope`` (organisation scope only), by slug."""
@@ -1247,7 +1214,7 @@ class SqlTransaction(
         overrides = await self._session.scalars(
             query.order_by(ScheduleOverrideRow.day, ScheduleOverrideRow.opens)
         )
-        return [rule_from_row(r) for r in rules], [_override(o) for o in overrides]
+        return [rule_from_row(r) for r in rules], [override_from_row(o) for o in overrides]
 
     async def add_schedule_rule(self, group_id: int, rule: ScheduleRule) -> int:
         """Insert a weekly rule and return its ID; a rule that offers direct calls adds the flow."""
@@ -2040,6 +2007,8 @@ class SqlTransaction(
             routing_answers=choice_json(booking.routing),
             flow_id=booking.flow.flow_id if booking.flow else None,
             flow_revision=booking.flow.revision if booking.flow else None,
+            calendar_origin_id=booking.calendar_origin_id,
+            calendar_sequence=booking.calendar_sequence,
         )
         self._session.add(row)
         await self._session.flush()
@@ -2307,10 +2276,7 @@ class SqlTransaction(
             )
             .order_by(ShortfallAcceptanceRow.start)
         )
-        return [
-            ShortfallAcceptance(r.group_id, r.start, r.agents, r.booked, r.accepted_at, r.actor)
-            for r in rows
-        ]
+        return [acceptance_from_row(r) for r in rows]
 
     async def save_shortfall_acceptance(self, acceptance: ShortfallAcceptance) -> None:
         """Store a planner's acceptance; it replaces an earlier one for the same slot."""
@@ -2508,7 +2474,7 @@ class SqlTransaction(
         notices = await self._session.scalars(
             select(ClosureNoticeRow).where(ClosureNoticeRow.closure_id == row.id)
         )
-        return _closure(row, list(notices), await page_image(self._session, row.image_id))
+        return closure_from_row(row, list(notices), await page_image(self._session, row.image_id))
 
     async def _save_notices(self, closure_id: int, closure: Closure) -> None:
         """Replace the notices and headings of ``closure_id`` with those of ``closure``."""

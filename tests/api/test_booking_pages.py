@@ -6,7 +6,7 @@ Calendar: "now" is Thursday 1 January 2026 08:00 UTC; the demo group is open on 
 
 import re
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 import pytest
@@ -539,8 +539,7 @@ async def test_opening_the_confirm_link_never_confirms(site: httpx.AsyncClient) 
 
     # Mail scanners open links in advance (ADR 0056 §8): only the page's POST confirms.
     for _ in range(2):
-        opened = await site.get(f"/b/{token}/confirm")
-        base = opened.headers["location"].removesuffix("/confirm")
+        base = (await open_link(site, token, "/confirm")).removesuffix("/confirm")
         page = await site.get(f"{base}/confirm")
         assert page.status_code == 200
         assert f'<form method="post" action="{base}/confirm">' in page.text
@@ -600,6 +599,54 @@ async def test_this_was_not_me_cancels_an_unconfirmed_booking(site: httpx.AsyncC
     assert friday.text.count(f'value="{FRIDAY_0900}"') == 1  # the place is free again
 
 
+async def test_opening_the_not_me_link_changes_nothing(site: httpx.AsyncClient) -> None:
+    await book(site)
+    token = await emailed_token(site)
+
+    # A mail scanner may open the link in advance, and more than once: only the POST cancels.
+    for _ in range(2):
+        cancel = await open_link(site, token, "/cancel")
+        page = await site.get(cancel)
+        assert page.status_code == 200
+        assert f'<form method="post" action="{cancel}">' in page.text
+    base = await open_link(site, token)
+    assert "Niet bevestigd" in (await site.get(base)).text
+    confirmed = await confirm_by_link(site, token)  # the confirm link still works
+    assert confirmed.headers["location"] == f"{base}?status=confirmed"
+
+
+async def test_a_lapsed_not_me_link_shows_the_lapsed_booking(demo_settings: Settings) -> None:
+    async with app_client(demo_settings, FixedClock(NOW)) as early:
+        await book(early)
+        token = await emailed_token(early)
+    late_clock = FixedClock(NOW + timedelta(hours=23))  # past confirm_by (start − 2 h)
+
+    async with app_client(demo_settings, late_clock) as late:
+        await confirm_by_link(late, token)  # too late: the booking lapses (ADR 0056)
+        page = await late.get(await open_link(late, token, "/cancel"))
+        shown = await late.get(page.headers["location"])
+
+    # Nothing left to cancel: the booking page says it lapsed and offers a new appointment.
+    assert page.status_code == 303
+    assert shown.status_code == 200
+    assert "Nieuwe afspraak maken" in shown.text
+    assert 'href="/g/demo"' in shown.text
+    assert 'method="post"' not in shown.text
+
+
+async def test_the_not_me_link_of_a_confirmed_booking_still_asks_first(
+    site: httpx.AsyncClient,
+) -> None:
+    token = await booked(site)  # confirmed by its link
+    base = await open_link(site, token)
+
+    page = await site.get(await open_link(site, token, "/cancel"))
+
+    assert page.status_code == 200
+    assert f'<form method="post" action="{base}/cancel">' in page.text
+    assert "Niet bevestigd" not in (await site.get(base)).text
+
+
 @pytest.mark.parametrize(
     ("query", "text", "slot"),
     [
@@ -616,3 +663,130 @@ async def test_the_check_your_email_page(
     assert page.status_code == 200
     assert text in page.text
     assert (slot in page.text) if slot else ("<dl" not in page.text)
+
+
+async def test_the_check_your_email_page_says_nothing_of_a_time_that_is_over(
+    demo_settings: Settings,
+) -> None:
+    """An old address, or a guessed one, repeats no time that has passed (it knows no booking)."""
+    later = datetime.fromisoformat(FRIDAY_0900.replace("Z", "+00:00")) + timedelta(hours=1)
+    async with app_client(demo_settings, FixedClock(later)) as client:
+        page = await client.get("/g/demo/booked", params={"start": FRIDAY_0900})
+
+    assert page.status_code == 200
+    assert "<dl" not in page.text
+
+
+# ADR 0056: the progress indicator says "confirmed" only when the booking is. Each case below
+# is checked in both required locales; a page with an indicator marks exactly one step current.
+STEP_LABELS = {
+    "nl": {"wait": "Controleer uw e-mail", "pending": "Bevestigen", "done": "Bevestigd"},
+    "en": {"wait": "Check your email", "pending": "Confirm", "done": "Confirmed"},
+}
+"""The last step's label per locale: on the wait page, before and after confirming."""
+
+
+def progress(html: str) -> list[tuple[str, bool]] | None:
+    """Return the indicator's steps as (visible label, current), or ``None`` if it is absent."""
+    found = re.search(r'<ol class="steps"[^>]*>(.*?)</ol>', html, re.S)
+    if found is None:
+        return None
+    items = re.findall(r"<li([^>]*)>(.*?)</li>", found.group(1), re.S)
+    return [
+        (re.sub(r"<[^>]+>", "", body).split(": ")[-1].strip(), 'aria-current="step"' in attrs)
+        for attrs, body in items
+    ]
+
+
+def current_step(html: str) -> str:
+    """Return the label of the one current step of the page's indicator, which must be last."""
+    steps = progress(html)
+    assert steps is not None
+    assert len(steps) == 3, steps
+    current = [label for label, is_current in steps if is_current]
+    assert current == [steps[-1][0]], steps
+    return current[0]
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+async def test_the_wait_page_asks_to_check_the_email_not_confirmed(
+    site: httpx.AsyncClient, lang: str
+) -> None:
+    response = await book(site)
+    page = await site.get(response.headers["location"], params={"lang": lang})
+
+    assert current_step(page.text) == STEP_LABELS[lang]["wait"]
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+async def test_a_refused_booking_gets_the_same_truthful_wait_page(
+    site: httpx.AsyncClient, lang: str
+) -> None:
+    await book(site)
+    second = await book(site)  # the same slot again: refused (ADR 0066 step 8)
+    page = await site.get(second.headers["location"], params={"lang": lang})
+
+    assert current_step(page.text) == STEP_LABELS[lang]["wait"]
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize("status", [None, "confirmed", "details"])
+async def test_an_unconfirmed_booking_never_shows_confirmed(
+    site: httpx.AsyncClient, lang: str, status: str | None
+) -> None:
+    """A status in the address is a notice, never the source of the booking's state."""
+    await book(site)
+    base = await open_link(site, await emailed_token(site))
+    params = {"lang": lang} | ({"status": status} if status else {})
+
+    page = (await site.get(base, params=params)).text
+
+    assert current_step(page) == STEP_LABELS[lang]["pending"]
+    assert "brand-mark--settle" not in page
+    assert "Uw afspraak is bevestigd" not in page
+    assert "Your appointment is confirmed" not in page
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+async def test_a_confirmed_booking_shows_confirmed_also_when_reopened(
+    site: httpx.AsyncClient, lang: str
+) -> None:
+    await book(site)
+    token = await emailed_token(site)
+    confirmed = await confirm_by_link(site, token)
+    base = page_of(confirmed)
+
+    just = (await site.get(confirmed.headers["location"], params={"lang": lang})).text
+    reopened = (await site.get(base, params={"lang": lang})).text
+
+    assert current_step(just) == STEP_LABELS[lang]["done"]
+    assert current_step(reopened) == STEP_LABELS[lang]["done"]
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize("status", [None, "cancelled", "confirmed"])
+async def test_a_cancelled_booking_shows_no_progress(
+    site: httpx.AsyncClient, lang: str, status: str | None
+) -> None:
+    base = await open_link(site, await booked(site))
+    await site.post(f"{base}/cancel", headers=SAME_ORIGIN)
+    params = {"lang": lang} | ({"status": status} if status else {})
+
+    page = (await site.get(base, params=params)).text
+
+    assert progress(page) is None
+    assert "brand-mark--settle" not in page
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+async def test_a_lapsed_booking_shows_no_progress(demo_settings: Settings, lang: str) -> None:
+    async with app_client(demo_settings, FixedClock(NOW)) as early:
+        await book(early)
+        token = await emailed_token(early)
+
+    async with app_client(demo_settings, FixedClock(NOW + timedelta(hours=23))) as late:
+        response = await confirm_by_link(late, token)
+        page = (await late.get(response.headers["location"], params={"lang": lang})).text
+
+    assert response.headers["location"].endswith("?status=lapsed")
+    assert progress(page) is None

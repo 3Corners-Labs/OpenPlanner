@@ -31,6 +31,7 @@ import {
   timesSaid,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 import { fixture } from '../pages';
@@ -258,6 +259,7 @@ test('a speaker choice that settles after the call ended says nothing', async ({
   await sinkDelay(page, 800);
   await pick(page, 'speaker').selectOption('spk-2');
   await leave(page).click();
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect.poll(() => sinks(page)).toContain('spk-2'); // the late answer has come
   await frames(page);
@@ -391,6 +393,7 @@ test('the ended state thanks for the call, says that the data is deleted after 2
 test('the left state keeps its way back', async ({ page }) => {
   await inCall(page);
   await leave(page).click();
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect(state(page, 'left').getByRole('link', { name: 'Back to your appointment' })).toBeVisible();
   await expectNoAxeViolations(page);
@@ -417,6 +420,8 @@ test('what an event carries is never shown as text or markup, and an event of a 
   await expect(page.locator('body')).not.toContainText('Mallory');
 
   await leave(page).click();
+
+  await leaveYes(page).click();
   await expect(heading(page, 'You left the call')).toBeFocused();
   // The old meeting still talks, and says its connection is lost for good: without the guard of the
   // connection that made the event, the page would leave the left state for the failure state.

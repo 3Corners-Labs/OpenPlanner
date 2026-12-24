@@ -32,28 +32,6 @@ refuses `shared` until every build step of ADR 0138 has landed (`tenancy_shared_
 the column *Legal basis owner* of the tables below then reads "the tenant" for every
 organisation of the installation.
 
-## Billing provider (ADR 0146)
-
-Only an installation in shared mode has a billing provider (Stripe first). The buyer of a
-subscription (the tenant's billing contact, its address and VAT number, the payment method) is
-the operator's own customer data: it is typed at the provider's hosted checkout and kept there,
-never in OpenPlanner. An Enterprise installation, and a SaaS tenant on contract, have none of the
-flows below: the operator's accounting invoices them from the usage statement.
-
-```
-OpenPlanner ──HTTPS, restricted key──> provider: opaque tenant reference, price reference, return addresses (checkout); customer reference (portal); subscription reference (read, change, cancel); a monthly count of text messages (meter)
-provider ──HTTPS POST, signed──> /webhooks/billing/{provider}: event type and the reference it names; OpenPlanner then reads the subscription
-buyer ──browser──> the provider's checkout, customer portal and invoices; OpenPlanner only redirects there
-```
-
-| Data item | Where | Who writes it | Retention | Personal data |
-|---|---|---|---|---|
-| Per tenant: the provider, its customer and subscription references, plan code, term, billing mode, normalised state, unpaid since, end of the period, ends at the period's end, last successful sync (step 3) | `billing_accounts` | the worker, from what it fetched from the provider; the superuser for the billing mode | until the organisation is erased (ADR 0138 point 20, same transaction) | no; the references find the billing contact again at the provider, so they go with the organisation |
-| The plan table: code, name (nl, en), the six quotas, the price references (step 2) | `plans` | the superuser (`plans.manage`) | until removed; a plan with tenants is closed for new orders, not deleted | no; amounts live only at the provider |
-| A pending order: organisation name, plan, term, the answers to ADR 0138's criteria, the first administrator's address, the hash of the confirmation token, the checkout reference (step 6) | its own table, on the list of `app/domain/privacy.py` | the order page | deleted at completion or `billing_order_pending_hours` after its last step | staff data, masked in logs |
-| The buyer's name, address, VAT number, payment method, invoices | the provider | the buyer at the provider | the provider's retention and the operator's fiscal retention | yes, the operator's customer data; the provider is on the operator's list of sub-processors |
-| Usage counts per organisation and month: services and staff seats (fact `tenant.size`), bookings, call minutes, tasks, e-mails and text messages (ADR 0117) (step 7) | the usage store | the worker | as ADR 0117 | no |
-
 ## Outgoing email (WP3, ADR 0022)
 
 ```

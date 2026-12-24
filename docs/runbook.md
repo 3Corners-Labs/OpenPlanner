@@ -2001,6 +2001,7 @@ is 1 while a `FAIL` remains.
 | flow queues | the flow queues to no known queue, or to a non-Work Item queue | fix Queue Contact |
 | queue naming (`WARN`) | no queue in the flow is named after the routing value | rename, or accept the default |
 | screen pop (`WARN`) | the flow has no Screen Pop | add one with `meetingLink` |
+| screen pop tab (`WARN`) | a Screen Pop does not open in a new browser tab (`target` is not `newBrowserTab`) | set its Display Settings to New browser tab; in the desktop's own tab the link leaves the agent desktop (*Leave site?*) |
 
 **Naming rule (advice).** Name each team's queue so that it contains the group's routing value
 as a name part; `-`, `_`, spaces and case count as the same. With routing value `balie`,
@@ -2359,7 +2360,8 @@ when a rule's channel is not configured.
 
 The website is static: `site/` in the repository, built by `scripts/build_site.py` and
 built by the job `site` of `main.yml` on every merge to `main` and on every release tag, and
-deployed by the job `deploy-site` at a minor or major release (`vX.Y.0`) only. It is hosted on a TransIP web hosting package, apart from the application; the application
+deployed by the job `deploy-site` at a minor or major release (`vX.Y.0`), or by hand from
+`main` with the workflow *publish website* (ADR 0154). It is hosted on a TransIP web hosting package, apart from the application; the application
 never reads from it and it never calls the application. TransIP deploys what is pushed to the
 package's git repository, so the deploy is a `git push` (`scripts/deploy-site.sh`): the job
 clones that repository, replaces the site files with the build, commits `site: <tag or branch>
@@ -2372,14 +2374,16 @@ clones that repository, replaces the site files with the build, commits `site: <
 | Tag `vX.Y.0` (minor or major) | the same, then `deploy-site` in the environment `website` | `site-X.Y.0.tar.gz` on the release, and the build pushed to TransIP; red when the environment lacks its remote or key |
 | Tag `vX.Y.Z` (also) | `tour` (`.github/workflows/tour.yml`): the e2e stack, `e2e/tour/tour.spec.ts`, the captions | `tour.webm`, `tour.jpg`, `tour.nl.vtt`, `tour.en.vtt`, `tour.json` and a still per main chapter (`tour-<chapter>.jpg`) on the release; the `site` job puts the newest one on the page, the stills as a gallery |
 | Release candidate (by hand) | *Actions → tour → Run workflow* with the `vX.Y.Z-rc.N` tag: candidates are tagged by `GITHUB_TOKEN` and start no workflow, so they are recorded only on request | the recording on that candidate; the next minor release puts it on the page |
+| By hand, between releases | *Actions → publish website → Run workflow*, branch `main` (`.github/workflows/site.yml`, ADR 0154): the same build (`scripts/site-ci-build.sh`), then the same deploy in the environment `website` | the head of `main` pushed to TransIP; refused on any other branch; the next `vX.Y.0` replaces it. Before you start it, read the site's hero, features and enterprise sections against the README, as before a minor release: the site may describe a feature that is not released yet |
 | Pull request, fork | nothing (`main.yml` only) | a local `make site` is the preview |
 
 ### Once: the deploy settings
 
 A repository administrator, once. In the GitHub environment `website` (*Settings → Environments*;
-create it, with *Deployment branches and tags* limited to the tag pattern `v*.*.*`, so only a
-release can read the key; `.github/guardrails.json` holds this as the baseline, ADR 0109). Only
-the job `deploy-site` runs in it:
+create it, with *Deployment branches and tags* limited to the branch `main` and the tag pattern
+`v*.*.*`, so a pull request, a fork or another branch never reads the key;
+`.github/guardrails.json` holds this as the baseline, ADR 0109, ADR 0154). Only the job
+`deploy-site` of `main.yml` and the job `deploy` of `site.yml` run in it:
 
 | Name | Kind | Value |
 |---|---|---|
@@ -2403,6 +2407,8 @@ run; nothing is deployed half. A fork and a local run build and print a notice. 
 mirrors the build: a page removed from `site/` disappears from the host. If the environment is
 not configured when a minor release is tagged, set it and re-run the failed `deploy-site` job
 (the `site` artifact `site-dist` lives one day; after that re-run the whole `main.yml` run of the tag).
+If a hand publish from `main` went live after that tag, run *publish website* instead: a re-run
+of the tag's deploy puts its older site back.
 
 TransIP AutoGit (panel: *Shared Hosting* → openplanner.nl → *Advanced* → *AutoGit*) deploys the
 production branch on every push: it needs `.autogit.yml` in the repository root, which the
@@ -2439,7 +2445,8 @@ participant address (`TOUR_EMAIL`), since an address may hold only a few booking
 ### Rotating the deploy key
 
 Make a new key pair, add the new public key on the TransIP package, replace `SITE_DEPLOY_KEY`,
-re-run the `deploy-site` job of the last minor release (it is idempotent), then remove the old public key
+run *Actions → publish website* on `main` (re-running the `deploy-site` job of the last minor
+release would put that release's site back over a newer hand publish), then remove the old public key
 from TransIP. Nothing else holds the key.
 
 ### Rolling back

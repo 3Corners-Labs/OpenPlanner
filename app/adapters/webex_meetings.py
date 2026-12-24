@@ -104,6 +104,12 @@ MEETING_STATES: dict[str, CallState] = {
 """Webex meeting ``state`` to ours; every other state (``scheduled``, ``ready``, ``lobby``,
 ``active``) is a meeting that has not started."""
 
+SHORTEST_MEETING = timedelta(minutes=10)
+"""The shortest meeting Webex schedules: it refuses a shorter one ("Duration between 'start' and
+'end' is less than 10 minutes", seen on 2026-12-22). A platform limit, not a setting. Only the
+meeting's planned end moves; the appointment keeps its own length, and a call ends when its
+people leave, not at the meeting's end."""
+
 PARTICIPANT_LIMIT = "100"
 """Page size of the participant list; a group call has a handful of participants."""
 
@@ -346,12 +352,14 @@ def meeting_body(request: MeetingRequest, now: datetime) -> dict[str, Any]:
     """Return the ``POST /meetings`` body: the request in its own time zone plus the defaults.
 
     Times are sent in whole seconds, and a start before ``now`` becomes ``now`` (a direct
-    call's meeting runs from the moment it is created). Shared with the group check, whose
+    call's meeting runs from the moment it is created). The end is at least
+    ``SHORTEST_MEETING`` after that start: a short slot, or a direct call whose meeting is made
+    a moment after its booking, would otherwise be refused. Shared with the group check, whose
     probe meeting must be exactly what a booking sends.
     """
     zone = ZoneInfo(request.timezone)
     start = max(request.start, now).replace(microsecond=0)
-    end = request.end.replace(microsecond=0)
+    end = max(request.end.replace(microsecond=0), start + SHORTEST_MEETING)
     options = _merge(MEETING_OPTIONS, TRIAL_OPTIONS if request.join_before_host else {})
     if not request.chat_enabled:
         options = _merge(options, NO_CHAT_OPTIONS)

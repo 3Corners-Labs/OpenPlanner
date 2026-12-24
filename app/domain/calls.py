@@ -23,7 +23,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from app.domain.booking import Booking
+from app.domain.booking import Booking, BookingKind
 from app.domain.contact_center import (
     ContactCenterRouting,
     ContactCenterTaskRef,
@@ -154,13 +154,23 @@ class JoinState(StrEnum):
 
 
 JOIN_OPENS_BEFORE = timedelta(minutes=15)
-JOIN_CLOSES_AFTER = timedelta(minutes=30)
+JOIN_CLOSES_AFTER_MINUTES = 30
+"""How long after its end a call still counts as running, in minutes: for the group's queue of
+direct calls, for the meeting status, and as the longest an appointment's own links may stay open
+(the ceiling of ``join_closes_after_minutes``). A direct call's links keep this whole window,
+because its end is nominal (the agent may accept late)."""
+JOIN_CLOSES_AFTER = timedelta(minutes=JOIN_CLOSES_AFTER_MINUTES)
 
 
-def join_state(booking: Booking, now: datetime) -> JoinState:
+def join_state(booking: Booking, now: datetime, *, closes_after_minutes: int) -> JoinState:
     """Return whether ``booking``'s meeting can be joined at ``now``.
 
-    The page opens 15 minutes before the start and stays open until 30 minutes after the end.
+    The page opens 15 minutes before the start. An appointment's links close
+    ``closes_after_minutes`` after its end (the organisation's ``join_closes_after_minutes``,
+    bounded by ``JOIN_CLOSES_AFTER_MINUTES``); a direct call's links close ``JOIN_CLOSES_AFTER``
+    after its end, whatever the setting. The caller passes a value the settings bounds already
+    hold to 0 to ``JOIN_CLOSES_AFTER_MINUTES`` (pydantic for the environment, ``usable`` for the
+    portal); this function does not clamp it again.
     """
     if not booking.is_active:
         return JoinState.INACTIVE
@@ -168,7 +178,9 @@ def join_state(booking: Booking, now: datetime) -> JoinState:
         return JoinState.NO_MEETING
     if now < booking.start - JOIN_OPENS_BEFORE:
         return JoinState.TOO_EARLY
-    if now > booking.end + JOIN_CLOSES_AFTER:
+    direct = booking.kind is BookingKind.DIRECT
+    after = JOIN_CLOSES_AFTER if direct else timedelta(minutes=closes_after_minutes)
+    if now > booking.end + after:
         return JoinState.CLOSED
     return JoinState.OPEN
 

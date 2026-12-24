@@ -60,11 +60,11 @@ from app.domain.availability import AvailableSlot
 from app.domain.booking import Booking, BookingStatus
 from app.domain.change_request_service import ChangeRequestService
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.ports import Clock
 from app.domain.scheduling import Group
 from app.domain.service_flows import IntakeMode
 from app.domain.services import BookingDetails, BookingService
 from app.i18n.dates import format_clock, format_day, local_day
+from app.web.app_clock import app_clock
 from app.web.closure_labels import closure_view, delete_by_label
 from app.web.errors import FormError, form_errors, status_for
 from app.web.locale import RequestLocale, request_locale
@@ -84,10 +84,13 @@ router = APIRouter(
     dependencies=[Depends(bind_group_from_path), Depends(follow_group_from_path)],
 )
 
+CONFIRMED_NOTICE = "manage.notice.confirmed"
+"""The notice told only of a booking that is confirmed, whatever the address says."""
+
 STATUS_NOTICES: dict[str, str] = {
     "rescheduled": "manage.notice.rescheduled",
     "cancelled": "manage.notice.cancelled",
-    "confirmed": "manage.notice.confirmed",
+    "confirmed": CONFIRMED_NOTICE,
     "lapsed": "manage.notice.lapsed",
     "details": "manage.notice.details",
     "proposal_gone": "manage.notice.proposal_gone",
@@ -104,6 +107,15 @@ STATUS_LABELS: dict[BookingStatus, str] = {
     BookingStatus.PENDING_CONFIRMATION: "manage.status.pending_confirmation",
 }
 
+PROGRESS_STEPS: dict[BookingStatus, str] = {
+    BookingStatus.PENDING_CONFIRMATION: "steps.confirm",
+    BookingStatus.CONFIRMED: "steps.done",
+}
+"""Label of the progress indicator's last step on the management page, by booking state.
+
+A booking in any other state (cancelled, lapsed, suspended, held) shows no indicator.
+"""
+
 Locale = Annotated[RequestLocale, Depends(request_locale)]
 SameOrigin = Annotated[None, Depends(require_same_origin)]
 
@@ -112,12 +124,6 @@ def _service(request: Request) -> BookingService:
     """Return the application's booking service."""
     service: BookingService = request.app.state.booking_service
     return service
-
-
-def _clock(request: Request) -> Clock:
-    """Return the application's clock."""
-    clock: Clock = request.app.state.clock
-    return clock
 
 
 def _manage_url(public_ref: str, status: str) -> str:
@@ -171,7 +177,7 @@ async def group_page(
     """
     service = _service(request)
     group = await service.get_group(slug)
-    now = _clock(request).now()
+    now = app_clock(request).now()
     closure = await service.closure_notice(group)
     banner = closure_view(closure, group, locale, now) if closure else None
     if closure and banner and banner.active:
@@ -188,7 +194,7 @@ async def group_page(
     view = await picker(
         service,
         group,
-        _clock(request).now(),
+        app_clock(request).now(),
         locale,
         f"/g/{group.slug}",
         month=month,
@@ -249,7 +255,7 @@ async def closure_page(request: Request, slug: str, locale: Locale) -> Response:
         closure,
         group,
         locale,
-        _clock(request).now(),
+        app_clock(request).now(),
         await service.closure_delete_by(group, closure),
     )
     return await participant_page(request, locale, "closure.html", group, {"closure": banner})
@@ -321,7 +327,7 @@ async def booking_form(
     if parsed is None or slot is None:
         again = [("status", "unavailable")] + ([("flow", chosen_flow)] if chosen_flow else [])
         return RedirectResponse(f"/g/{group.slug}?{urlencode(again)}", status_code=303)
-    contact = await load_contact_form(service, group, _clock(request).now())
+    contact = await load_contact_form(service, group, app_clock(request).now())
     values = {SUBJECT_INPUT: chosen.code} if chosen else {}
     context = _book_context(contact, parsed, slot, locale, [], values, chosen_flow)
     return await participant_page(request, locale, "book.html", group, context)
@@ -349,7 +355,7 @@ async def book(request: Request, slug: str, locale: Locale, _: SameOrigin) -> Re
         )
     except DomainError as error:
         slot = await _available(service, group, start, flow=chosen_flow)
-        contact = await load_contact_form(service, group, _clock(request).now())
+        contact = await load_contact_form(service, group, app_clock(request).now())
         context = _book_context(
             contact, start, slot, locale, contact.errors(error, locale), values, chosen_flow
         )
@@ -368,11 +374,13 @@ async def booked_page(
     """Ask the participant to confirm by the link in their email (ADR 0056).
 
     The page knows no booking: ``start`` only repeats the chosen time, and is left out when
-    it does not parse.
+    it does not parse or when that time is already over (an old address says nothing of it).
     """
     group = await _service(request).get_group(slug)
     parsed = parse_start(start)
     length = timedelta(minutes=group.slot_minutes)
+    if parsed is not None and parsed + length < app_clock(request).now():
+        parsed = None
     context: dict[str, object] = {
         "group": group,
         "slot_label": slot_label(parsed, parsed + length, group, locale) if parsed else None,
@@ -397,6 +405,9 @@ def _manage_context(
     booking, group = details.booking, details.group
     deadline = details.change_deadline
     closure = details.closure
+    notice = STATUS_NOTICES.get(status or "")
+    if notice == CONFIRMED_NOTICE and booking.status is not BookingStatus.CONFIRMED:
+        notice = None  # the address picks a notice; it never makes a booking confirmed
     return {
         # ADR 0056: not confirmed yet; it lapses at ``confirm_by``.
         "pending": booking.awaits_confirmation,
@@ -426,9 +437,11 @@ def _manage_context(
         "video": details.video,
         "trial_offered": group.trial_call_enabled and details.video,
         "deadline": _moment(deadline, group, locale),
-        "notice": locale.gettext(STATUS_NOTICES[status]) if status in STATUS_NOTICES else None,
+        "notice": locale.gettext(notice) if notice else None,
+        # ADR 0056: the indicator's last step follows the booking's state, never the address.
+        "progress_step": PROGRESS_STEPS.get(booking.status),
         # ADR 0060 §7: the footer mark settles once when the booking has just been confirmed.
-        "footer_motion": "settle" if status == "confirmed" else "",
+        "footer_motion": "settle" if notice == CONFIRMED_NOTICE else "",
     }
 
 
@@ -504,7 +517,7 @@ async def manage_page(
 ) -> HTMLResponse:
     """Show a booking: movable until its change deadline, cancellable until its start (ADR 0069)."""
     details = await _details(request, public_ref)
-    context = _page_context(details, locale, public_ref, status, _clock(request).now())
+    context = _page_context(details, locale, public_ref, status, app_clock(request).now())
     context["appointment_code"] = _appointment_code(request, details)
     return await participant_page(request, locale, "manage.html", details.group, context)
 
@@ -521,7 +534,7 @@ async def cancel_page(request: Request, public_ref: str, locale: Locale) -> Resp
     details = await _details(request, public_ref)
     if not details.cancellable:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
-    context = _page_context(details, locale, public_ref, None, _clock(request).now())
+    context = _page_context(details, locale, public_ref, None, app_clock(request).now())
     return await participant_page(request, locale, "cancel.html", details.group, context)
 
 
@@ -532,7 +545,7 @@ async def confirm_page(request: Request, public_ref: str, locale: Locale) -> Res
     details = await _details(request, public_ref)
     if not details.booking.awaits_confirmation:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
-    context = _page_context(details, locale, public_ref, None, _clock(request).now())
+    context = _page_context(details, locale, public_ref, None, app_clock(request).now())
     return await participant_page(request, locale, "confirm.html", details.group, context)
 
 
@@ -553,7 +566,7 @@ async def proposal_page(request: Request, public_ref: str, locale: Locale) -> Re
     details = await _details(request, public_ref)
     if details.proposal is None:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
-    context = _page_context(details, locale, public_ref, None, _clock(request).now())
+    context = _page_context(details, locale, public_ref, None, app_clock(request).now())
     return await participant_page(request, locale, "proposal.html", details.group, context)
 
 
@@ -598,7 +611,7 @@ async def change_page(request: Request, public_ref: str, locale: Locale) -> Resp
     group, booking = details.group, details.booking
     target = change.target_start
     context = {
-        **_page_context(details, locale, public_ref, None, _clock(request).now()),
+        **_page_context(details, locale, public_ref, None, app_clock(request).now()),
         "change_label": slot_label(target, target + (booking.end - booking.start), group, locale)
         if target
         else None,
@@ -659,7 +672,7 @@ async def _reschedule_response(
     group = details.group
     if not details.changeable:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
-    context = _page_context(details, locale, public_ref, None, _clock(request).now())
+    context = _page_context(details, locale, public_ref, None, app_clock(request).now())
     context["errors"] = errors or []
     chosen = parse_start(start)
     subject = details.booking.subject  # ADR 0081: a move keeps the subject
@@ -680,7 +693,7 @@ async def _reschedule_response(
         context["picker"] = await picker(
             service,
             group,
-            _clock(request).now(),
+            app_clock(request).now(),
             locale,
             f"/b/m/{public_ref}/reschedule",
             month=month,
@@ -709,9 +722,9 @@ async def _details_response(
     if not details.correctable or contact is None:
         return RedirectResponse(f"/b/m/{public_ref}", status_code=303)
     service = _service(request)
-    form = await load_contact_form(service, details.group, _clock(request).now())
+    form = await load_contact_form(service, details.group, app_clock(request).now())
     errors = form.errors(error, locale) if error is not None else []
-    context = _page_context(details, locale, public_ref, None, _clock(request).now())
+    context = _page_context(details, locale, public_ref, None, app_clock(request).now())
     context |= {
         "fields": form.correction_fields(locale, errors, values or contact_values(contact)),
         "errors": errors,

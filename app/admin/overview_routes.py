@@ -53,7 +53,6 @@ from app.admin.closure_routes import closure_service
 from app.admin.delivery_status import paused_addresses
 from app.admin.forms import done_message
 from app.admin.integration_views import HEALTH_LABELS, PLATFORM_LABELS, worst_health
-from app.admin.live import key
 from app.admin.overview_charts import (
     ChartView,
     ViewChoice,
@@ -90,6 +89,7 @@ from app.i18n import BoundGettext
 from app.web.authz_labels import PERMISSION_LABELS
 from app.web.charts import Datum
 from app.web.job_labels import JOB_TYPE_LABELS
+from app.web.live import key, unchanged
 from app.web.locale import RequestLocale
 from app.web.organisation_settings import settings_of_organisation
 from app.web.security_policy import PageKind
@@ -791,8 +791,8 @@ def _fragment(
     item = view.widget
     shown = resolve_view(item, requested)
     shaped = _shaped(request, view, locale, shown, {item.key: shown}, {item.key: item})
-    if seen and seen == shaped.key:
-        return Response(status_code=204, headers={"cache-control": "no-store"})
+    if seen and (empty := unchanged(seen, shaped.key)) is not None:
+        return empty
     return render(templates, request, FRAME, locale, {"view": shaped, "principal": principal})
 
 

@@ -69,6 +69,11 @@ bewaart alle onderwerpen samen.
   gesprek mag sturen. De chat bestaat alleen voor een dienst die de gesprekspagina gebruikt en
   waarvan de taak bij het contactcenter een gesprek is. Een bericht van de medewerker wordt niet door dit
   aantal ingekort. De platformbeheerder stelt in hoeveel berichten een deelnemer per minuut mag sturen.
+- **Minuten na het einde van een afspraak dat de link naar het gesprek nog werkt** (0 tot 30,
+  standaard 5): zo lang na het einde van het tijdslot opent de link uit de e-mail nog het gesprek,
+  in de eigen gesprekspagina of bij de videodienst. Daarna zegt de pagina dat het gesprek voorbij
+  is. Een direct gesprek (zonder afspraak) houdt 30 minuten na zijn nominale einde aan, omdat een
+  medewerker het later kan aannemen.
 
 ## Een instelling wijzigen
 

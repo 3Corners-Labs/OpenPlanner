@@ -50,6 +50,10 @@
     <p>{{ manage_text }}</p>
     <p><a href="{{ manage_url }}">{{ manage_link }}</a></p>
     {% endif %}
+    {% if not_me_url %}
+    <p>{{ not_me_text }}</p>
+    <p><a href="{{ not_me_url }}">{{ not_me_link }}</a></p>
+    {% endif %}
     {% if book_url %}
     <p>{{ book_text }} <a href="{{ book_url }}">{{ book_link }}</a></p>
     {% endif %}

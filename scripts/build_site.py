@@ -3,8 +3,10 @@
 The site is one page per locale (``/`` Dutch, ``/en/`` English) rendered from
 ``site/templates/index.html`` with the texts of ``site/content/<locale>.json``, the release
 notes per locale (``/release-notes/``, ``/en/release-notes/``; ADR 0144) rendered from
-``docs/release-notes`` with ``site/templates/release-notes.html``, plus the
-static files, the brand mark from the application (one source for the logo, ADR 0060) and
+``docs/release-notes`` with ``site/templates/release-notes.html``, the trust page per
+locale (``/vertrouwen/``, ``/en/trust/``; ADR 0087 point 12) rendered from the texts under
+``trust`` with ``site/templates/trust.html``, plus the static files, the brand mark from the
+application (one source for the logo, ADR 0060) and
 what search engines and AI crawlers read: ``sitemap.xml``, ``robots.txt``, ``llms.txt`` and the
 JSON-LD inside the page. Release data is baked in from a GitHub releases JSON handed over by
 the workflow; the page's script refreshes it from GitHub in the visitor's browser (ADR 0110).
@@ -103,6 +105,19 @@ def parse_releases(raw: list[dict[str, Any]]) -> Releases:
     return Releases(latest=latest, candidate=candidate, recent=releases[:RECENT])
 
 
+SCENE_STILLS = {
+    "book": "book",
+    "mail": "confirmed",
+    "trial": "trial",
+    "join": "join",
+    "groups": "groups",
+    "staffing": "staffing",
+    "agenda": "agenda",
+    "agent": "claimed",
+}
+"""The recorded chapter (e2e/tour/chapters.json) that shows each tour scene; others stay drawn."""
+
+
 @dataclass(frozen=True)
 class Screen:
     """One still of the real interface from the recording, with its chapter's caption per locale."""
@@ -120,15 +135,25 @@ class Recording:
     seconds: int
     screens: tuple[Screen, ...] = ()
 
+    @property
+    def stills(self) -> dict[str, Screen]:
+        """The still that replaces each tour scene's drawing; a scene without one keeps it."""
+        by_chapter = {screen.key: screen for screen in self.screens}
+        return {
+            scene: by_chapter[chapter]
+            for scene, chapter in SCENE_STILLS.items()
+            if chapter in by_chapter
+        }
+
 
 def recording(media: Path, chapters: Path = CHAPTERS) -> Recording | None:
     """Return the recording in ``media`` when video, poster, captions and metadata are all there.
 
     The ``site`` job downloads them from the newest release that carries them (tour.yml); a
     local build has none, and the page then says the recording is still to come. The stills
-    (``tour-<chapter>.jpg``) listed in ``tour.json`` become the gallery of screens, in the
-    order of the story and captioned with the chapter's text; a still whose file or chapter is
-    missing is left out, so an older recording without stills shows the video alone.
+    (``tour-<chapter>.jpg``) listed in ``tour.json`` replace the drawn scenes of the tour
+    (``SCENE_STILLS``), captioned with the chapter's text; a still whose file or chapter is
+    missing is left out, so that scene keeps its drawing.
     """
     needed = ("tour.webm", "tour.jpg", "tour.nl.vtt", "tour.en.vtt", "tour.json")
     if not all((media / name).is_file() for name in needed):
@@ -240,12 +265,20 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
     lines += ["", "## Enterprise", ""]
     lines += [f"- {item['title']}: {item['text']}" for item in en["enterprise"]["items"]]
     status = en["standards"]["status"]
-    lines += ["", "## Standards", ""]
+    lines += ["", "## Built and tested", ""]
     lines += [
         f"- {item['name']} ({status[item['status']]}): {item['what']} "
         f"[{item['link']}]({item['href']})"
         for item in en["standards"]["items"]
     ]
+    trust = en["trust"]
+    lines += ["", f"## Trust: {trust['title']}", "", trust["frame"], ""]
+    lines += [
+        f"- {topic['title']}: {topic['summary']} Not done yet: "
+        + (" ".join(topic["open"]) or trust["labels"]["none_open"])
+        for topic in trust["topics"]
+    ]
+    lines += ["", f"Details per topic, with the tests and documents: {ORIGIN}{trust['path']}"]
     lines += ["", "## Automatic updates", ""]
     lines += [f"- {line}" for line in en["standards"]["update"]]
     lines += ["", "## Roadmap (decided, not built yet)", ""]
@@ -278,6 +311,7 @@ def llms_text(contents: dict[str, dict[str, Any]], releases: Releases | None) ->
         f"- [Machine API for bots]({REPOSITORY}/blob/main/docs/agent-api.md)",
         f"- [Security policy]({REPOSITORY}/blob/main/SECURITY.md)",
         f"- [Release notes]({ORIGIN}{en['notes']['path']})",
+        f"- [Trust: what is built, tested and still open]({ORIGIN}{en['trust']['path']})",
         f"- [Releases]({REPOSITORY}/releases)",
         "",
         "## Nederlands",
@@ -389,6 +423,36 @@ def note_entries(found: tuple[Entry, ...], locale: str) -> list[NoteEntry]:
     ]
 
 
+@dataclass(frozen=True)
+class Page:
+    """A page of its own beside the main page, rendered once per locale.
+
+    Attributes:
+        key: The key of its texts in ``site/content/<locale>.json``; they hold at least
+            ``path``, ``meta_title`` and ``description`` (``_page_head.html``).
+        template: Its template in ``site/templates/``.
+        connect: The one origin its script may ask (the page's CSP), or empty for none.
+    """
+
+    key: str
+    template: str
+    connect: str = ""
+
+
+GITHUB_API = "https://api.github.com"
+"""The one origin a page's script may ask: the live release list (ADR 0110) and the notes."""
+
+PAGES = (
+    # ADR 0144: the release notes; the script adds what GitHub published after the build.
+    Page("notes", "release-notes.html", connect=GITHUB_API),
+    # ADR 0087 point 12: per topic what is built, tested and still open; it asks nothing.
+    Page("trust", "trust.html"),
+)
+"""The pages beside the main page. Each gets the same context: ``c``, ``p`` (its texts),
+``paths`` (the page per locale, which also gives the other language's address), ``connect``,
+the release notes ``entries``, ``repository``, ``mark``, ``commit`` and ``built``."""
+
+
 def _write_page(out: Path, path: str, base: str, template: Template, **context: object) -> Path:
     """Render one page to ``out`` at ``path`` and return its file.
 
@@ -435,8 +499,10 @@ def build(
     written: list[Path] = []
     contents = {locale: load_content(locale) for locale in LOCALES}
     library = shipped_notes() if notes is None else notes
-    paths = {locale: contents[locale]["notes"]["path"] for locale in LOCALES}
-    for locale, content in contents.items():
+    day = built.strftime("%Y-%m-%d")
+    homes = {locale: contents[locale]["path"] for locale in LOCALES}
+    pages = [(homes["nl"], homes["en"])]
+    for content in contents.values():
         written.append(
             _write_page(
                 out,
@@ -448,27 +514,45 @@ def build(
                 mark=brand_mark(),
                 commit=commit,
                 tour=recording(SITE / "static" / "media"),
+                built=day,
+                p={
+                    "path": content["path"],
+                    "meta_title": content["meta"]["title"],
+                    "description": content["meta"]["description"],
+                },
+                paths=homes,
+                connect=GITHUB_API,
+                robots="index, follow, max-image-preview:large",
+                llms=True,
                 structured_data=structured_data(content, releases),
-                built=built.strftime("%Y-%m-%d"),
             )
         )
-        written.append(
-            _write_page(
-                out,
-                paths[locale],
-                base,
-                env.get_template("release-notes.html"),
-                c=content,
-                n=content["notes"],
-                paths=paths,
-                entries=note_entries(library.entries, locale),
-                repository=REPOSITORY,
-                mark=brand_mark(),
-                commit=commit,
+    for page in PAGES:
+        paths = {locale: contents[locale][page.key]["path"] for locale in LOCALES}
+        pages.append((paths["nl"], paths["en"]))
+        for locale, content in contents.items():
+            written.append(
+                _write_page(
+                    out,
+                    paths[locale],
+                    base,
+                    env.get_template(page.template),
+                    c=content,
+                    p=content[page.key],
+                    paths=paths,
+                    connect=page.connect,
+                    robots="index, follow",
+                    llms=False,
+                    structured_data=(),
+                    entries=note_entries(library.entries, locale),
+                    repository=REPOSITORY,
+                    mark=brand_mark(),
+                    commit=commit,
+                    built=day,
+                )
             )
-        )
     for name, text in (
-        ("sitemap.xml", sitemap(built, [("/", "/en/"), (paths["nl"], paths["en"])])),
+        ("sitemap.xml", sitemap(built, pages)),
         ("robots.txt", ROBOTS),
         ("llms.txt", llms_text(contents, releases)),
     ):

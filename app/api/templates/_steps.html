@@ -1,7 +1,10 @@
-{#- Progress of the booking flow; ``current`` is 1, 2 or 3. Shown as text, not by colour only. -#}
-{% macro steps(current) -%}
+{#- Progress of the booking flow; ``current`` is 1, 2 or 3. Shown as text, not by colour only.
+    ``last`` is the key of the third step's label. Booking ends in an email to confirm by (ADR 0056),
+    so the flow says "check your email"; the management page says "confirmed" only of a booking
+    that is. -#}
+{% macro steps(current, last="steps.check_email") -%}
 <ol class="steps" aria-label="{{ _("steps.label") }}">
-  {% for key in ["steps.time", "steps.details", "steps.done"] %}
+  {% for key in ["steps.time", "steps.details", last] %}
   <li{% if loop.index == current %} aria-current="step"{% elif loop.index < current %} class="step--done"{% endif %}>
     {%- if loop.index < current %}<span class="visually-hidden">{{ _("steps.completed") }}: </span>{% endif %}{{ _(key) }}</li>
   {% endfor %}

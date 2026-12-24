@@ -194,7 +194,9 @@ async def test_apply_makes_the_whole_chain_with_its_references() -> None:
     assert workitem["flowTagId"] == "Latest"
     assert "imiOrgType" not in workitem
     chat_entry = only(made, "entry-point", name="DEMO_openplanner_chat")
-    assert (chat_entry["flowId"], chat_entry["imiOrgType"]) == (chat_flow, "MIXED_MODE")
+    assert chat_entry["flowId"] == chat_flow
+    # The tenant refused an entry point that says what the organisation's channels are.
+    assert "imiOrgType" not in chat_entry
     assert ids[(ObjectKind.SITE, "DEMO")] == site["id"]
     posts = [r for r in organisation.seen if r.method == "POST" and str(r.url) != OAUTH]
     channel_posts = [r for r in posts if r.url.path.endswith("/channel")]

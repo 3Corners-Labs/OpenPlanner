@@ -8,6 +8,7 @@ The bytes are read only to serve the image, never to show a closure or scenario.
 """
 
 import json
+from collections.abc import Collection
 from typing import Protocol
 
 from sqlalchemy import delete, select, update
@@ -35,20 +36,26 @@ async def page_image(session: AsyncSession, image_id: int | None) -> PageImage |
     """Return what pages need to show the image ``image_id`` (no bytes), if any."""
     if image_id is None:
         return None
-    found = (
-        await session.execute(
-            select(
-                ClosureImageRow.media_type,
-                ClosureImageRow.digest,
-                ClosureImageRow.alts,
-                ClosureImageRow.decorative,
-            ).where(ClosureImageRow.id == image_id)
-        )
-    ).first()
-    if found is None:  # pragma: no cover - guarded by the foreign key
-        return None
-    media_type, digest, alts, decorative = found
-    return PageImage(media_type, digest, image_text(alts, decorative))
+    return (await page_images(session, [image_id])).get(image_id)
+
+
+async def page_images(session: AsyncSession, image_ids: Collection[int]) -> dict[int, PageImage]:
+    """Return per id what pages need to show each of the images (no bytes), in one query."""
+    if not image_ids:
+        return {}
+    rows = await session.execute(
+        select(
+            ClosureImageRow.id,
+            ClosureImageRow.media_type,
+            ClosureImageRow.digest,
+            ClosureImageRow.alts,
+            ClosureImageRow.decorative,
+        ).where(ClosureImageRow.id.in_(sorted(image_ids)))
+    )
+    return {
+        image_id: PageImage(media_type, digest, image_text(alts, decorative))
+        for image_id, media_type, digest, alts, decorative in rows
+    }
 
 
 async def get_image(session: AsyncSession, owner: ImageOwner, owner_id: int) -> ImageFile | None:

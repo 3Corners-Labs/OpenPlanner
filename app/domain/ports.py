@@ -15,6 +15,7 @@ from typing import Protocol
 
 from app.domain.admin_sessions import AdminSession, EndReason
 from app.domain.agenda import ShortfallAcceptance
+from app.domain.agenda_records import AgendaRange, AgendaRecords
 from app.domain.alert_model import AlertTarget, DeliveryState, RenderedAlert
 from app.domain.api_clients import AccessToken, ApiClient, ApiSettings
 from app.domain.audit import AuditEntry, AuditEvent, AuditFilter, Category, Outcome
@@ -2751,6 +2752,32 @@ class Transaction(Protocol):
         shortfall callers need; ``include_pool=True`` adds bookings on pool slots (ADR 0122),
         for the callers that act on a booking whatever supplies its place: an emergency closure
         suspends them all (ADR 0024, decision P4).
+        """
+        ...
+
+    async def count_confirmed_bookings(
+        self, windows: Mapping[int, tuple[datetime, datetime]]
+    ) -> dict[int, int]:
+        """Return per group id the confirmed scheduled bookings with lower <= start < upper.
+
+        ``windows`` maps each group id to its own ``(lower, upper)``. Counts only, for the
+        overview's day totals (ADR 0061): bookings on the service's own slots and on a pool
+        (ADR 0122). Every group in ``windows`` is in the result, 0 when it has none, and no
+        other group is; the adapter counts in the database and loads no bookings.
+        """
+        ...
+
+    async def get_agenda_records(
+        self, spans: Mapping[int, AgendaRange], now: datetime
+    ) -> dict[int, AgendaRecords]:
+        """Return per group id the records its agenda over its span needs (ADR 0044).
+
+        ``spans`` maps each group id to its own range. The same records as reading each group
+        with ``get_schedule``, ``get_group_holidays``, ``get_organisation_holiday_calendars``,
+        ``find_agenda_bookings``, ``find_open_proposals``, ``get_closures`` and
+        ``get_shortfall_acceptances``, the bookings as counts per start; but in a number of
+        queries that does not grow with the number of groups. A group that does not exist is
+        left out.
         """
         ...
 

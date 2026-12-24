@@ -105,7 +105,7 @@ TEXT_KEYS = (
     "steps.label",
     "steps.time",
     "steps.details",
-    "steps.done",
+    "steps.check_email",
     "steps.completed",
     "picker.previous_month",
     "picker.next_month",

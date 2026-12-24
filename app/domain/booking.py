@@ -304,6 +304,38 @@ class Booking:
     """When a guest was first minted for the booking at the video platform (ADR 0123 point 7);
     set by the call page's token endpoint. A moment, no personal data, never purged: the purge
     reads it to rename the guest at the platform."""
+    calendar_origin_id: int | None = None
+    """The booking whose id names the participant's calendar event (RFC 5545 ``UID``); ``None``
+    is this booking itself. A move carries it to the booking that replaces this one, so the
+    participant's calendar keeps one event however often it moves. Not personal data."""
+    calendar_sequence: int = 0
+    """The revision of the participant's calendar event (RFC 5545 ``SEQUENCE``) this booking
+    publishes: 0 for a new booking, higher after each move. Mails about the same booking reuse
+    it; one that removes the event uses the next (``calendar_revision``)."""
+
+    @property
+    def calendar_key(self) -> int:
+        """The id that names the participant's calendar event: the origin, else this booking."""
+        return self.calendar_origin_id if self.calendar_origin_id is not None else stored_id(self)
+
+    def calendar_revision(self, *, removes: bool) -> int:
+        """Return the ``SEQUENCE`` of a calendar file about this booking.
+
+        A file that publishes the event repeats the booking's own revision, so a second or late
+        delivery and an unchanged reminder change nothing. One that removes it (a cancellation,
+        a request to choose a new time, a proposed new time) is one higher, so it replaces what
+        the participant's calendar holds (RFC 5546 §2.1.5).
+        """
+        return self.calendar_sequence + (1 if removes else 0)
+
+    def successor_calendar(self) -> tuple[int, int]:
+        """Return the calendar origin and revision of the booking that replaces this one on a move.
+
+        The same event, one revision higher than anything this booking sent: past the removal
+        for a booking whose event the request to choose a new time (or a proposed time, ADR
+        0044, 0057) already removed, past its own revision otherwise.
+        """
+        return self.calendar_key, self.calendar_revision(removes=self.awaits_rebook) + 1
 
     @property
     def subject(self) -> str | None:
@@ -344,10 +376,18 @@ class Booking:
         """
         return (
             self.status is BookingStatus.CANCELLED
-            and self.confirmed_at is None
-            and self.confirm_by is not None
+            and self.unverified
             and self.cancelled_at == self.confirm_by
         )
+
+    @property
+    def unverified(self) -> bool:
+        """Whether the booking had to be confirmed by email link and never was (ADR 0056).
+
+        Its address was never verified: a message about it, its cancellation too, names
+        nobody and carries no calendar file (§7).
+        """
+        return self.confirm_by is not None and self.confirmed_at is None
 
     @property
     def on_hold(self) -> bool:

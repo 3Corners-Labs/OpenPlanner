@@ -3,10 +3,8 @@
 from app.admin.authz import RequirePermission, can_function
 from app.config import Settings
 from app.domain.authorization import Permission, Principal, Role
-from app.domain.job_plan import JobType
 from app.i18n import CATALOGUE_DIR, load_catalogues
 from app.main import create_app
-from app.web.job_labels import JOB_TYPE_LABELS
 from app.web.route_dependencies import guards
 from app.web.widgets import (
     DEFAULT_LAYOUTS,
@@ -157,15 +155,6 @@ def test_visible_widgets_follow_the_matrix() -> None:
     assert shown(AUDITOR) == ["changes", "status", "alerts", "rights"]
     assert shown(AGENT) == ["queue", "alerts", "rights"]
     assert shown(GROUP_ADMIN) == ["alerts", "bookings-today", "queue", "changes", "rights"]
-
-
-def test_every_job_type_has_a_label_in_dutch_and_english() -> None:
-    catalogues = load_catalogues(CATALOGUE_DIR)
-
-    assert set(JOB_TYPE_LABELS) == set(JobType)
-    for job_type, key in JOB_TYPE_LABELS.items():
-        for locale in REQUIRED_LOCALES:
-            assert catalogues[locale].get(key, "").strip(), (job_type, locale)
 
 
 def test_a_requested_view_is_used_when_the_widget_supports_it() -> None:

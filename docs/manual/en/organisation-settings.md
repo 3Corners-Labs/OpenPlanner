@@ -66,6 +66,11 @@ page* at the top jumps to a topic; one *Save* button saves all topics together.
   beside the call. The chat exists only for a service that uses the call page and whose
   contact-center task is a conversation. A message the staff member sends is not cut by this
   number. The platform administrator sets how many messages a participant may send in a minute.
+- **Minutes after an appointment's end that the link to the call still works** (0 to 30,
+  default 5): for this long after the end of the time slot the link from the email still opens the
+  call, in the call page or at the video service. After that the page says the call has ended. A
+  direct call (without an appointment) keeps 30 minutes after its nominal end, because a staff
+  member may accept it later.
 
 ## Changing a setting
 

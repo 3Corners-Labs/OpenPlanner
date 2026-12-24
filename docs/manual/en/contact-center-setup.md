@@ -107,7 +107,8 @@ The flow has three parts OpenPlanner needs:
    cannot end a work item. The value `probe` is fixed; the flow and OpenPlanner must agree on it.
 3. **Screen Pop.** A **Screen Pop** with the URL
    `{{NewContact.MediaPayload.message.workItemData.meetingLink}}`, so the agent opens the video
-   call in one click.
+   call in one click. Set its **Screen Pop Display Settings** to **New browser tab**: in the desktop's own tab the
+   link takes the agent out of the agent desktop, and the browser asks *Leave site?*.
 
 Publish the flow after every change. Instead of building it by hand, the host team can generate
 a sample flow to import (see *Sample flow to import* in [Group settings](group-settings.md)).

@@ -1,4 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "Elke pagina die zichzelf ververst heeft een knop Pauzeer verversen. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en leest een schermlezer dat één keer voor."
-en = "Every page that refreshes itself has a Pause updates button. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and a screen reader reads that out once."

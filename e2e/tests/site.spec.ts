@@ -20,10 +20,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-import { expectNoAxeViolations, tabTo } from '../helpers';
-import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL, siteBuilt, type SitePage } from '../site';
+import { tabTo } from '../helpers';
+import { SITE_NOTES_PAGES, SITE_PAGES, SITE_URL } from '../site';
+import { GITHUB_API, expectNoAxeViolationsAtRest, open, requireSiteBuild, stubGitHub } from '../site-steps';
 
-const GITHUB_API = 'https://api.github.com';
 
 /**
  * What GitHub's release list answers: one stable release and a newer candidate. Deliberately not the
@@ -75,46 +75,9 @@ const RELEASES = [
 // A page of this size under three browsers and axe is slow on a loaded machine; the walks press real keys.
 test.describe.configure({ timeout: 120_000 });
 
-test.beforeAll(() => {
-  if (!siteBuilt()) {
-    if (process.env.CI) throw new Error('site/dist is missing: build the site first');
-    test.skip(true, 'site/dist is missing: see the header of this file');
-  }
-});
-
-test.beforeEach(async ({ page }) => {
-  // The page asks GitHub in the visitor's browser (ADR 0110); here the answer is fixed.
-  await page.route(`${GITHUB_API}/**`, (route) => {
-    const latest = route.request().url().includes('/releases/latest');
-    return route.fulfill({
-      contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify(latest ? RELEASES[1] : RELEASES),
-    });
-  });
-});
-
-/** Open the page and wait until its script has run (it marks the document `is-js`). */
-async function open(page: Page, site: SitePage): Promise<void> {
-  await page.goto(`${SITE_URL}${site.path}`, { waitUntil: 'networkidle' });
-  await expect(page.locator('html.is-js')).toHaveCount(1);
-}
-
-/**
- * axe on the page in its final state. The page reveals sections as they scroll into view and fades the
- * confirmation's list in, and a scan in the middle of an animation reads a colour that is only on its way
- * (a dark band half transparent over a light page). Under `prefers-reduced-motion` the page has no animation
- * and shows every section as it ends up (`site.css`), so the scan runs there and the setting is put back.
- * The animated states are not skipped: the same colours are what the animation ends on.
- */
-async function expectNoAxeViolationsAtRest(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  try {
-    await expectNoAxeViolations(page);
-  } finally {
-    await page.emulateMedia({ reducedMotion: null });
-  }
-}
+requireSiteBuild();
+// The release list: the latest stable release for `/releases/latest`, the whole list otherwise.
+stubGitHub((url) => (url.includes('/releases/latest') ? RELEASES[1] : RELEASES));
 
 /** The demo's day buttons that can be chosen (a closed or full day is disabled). */
 const freeDay = (page: Page) => page.locator('[data-demo-panel] .demo__day:not([disabled])');
@@ -195,7 +158,8 @@ for (const site of SITE_PAGES) {
       await open(page, site);
       await startAt(page, '#tour-title');
       // The tour plays once 40 % of it is in view; it is taller than half a screen, so bring it up.
-      await page.locator('[data-tour]').evaluate((el) => el.scrollIntoView());
+      // At once: the page scrolls smoothly, and moving the focus next would cut that scroll short.
+      await page.locator('[data-tour]').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
       const picks = page.locator('[data-tour-go]');
       const second = picks.nth(1);
       await tabTo(page, second);
@@ -241,6 +205,37 @@ for (const site of SITE_PAGES) {
       expect(overflow).toBeLessThanOrEqual(0);
       await expectNoAxeViolationsAtRest(page);
     });
+
+    for (const width of [375, 740]) {
+      test(`${width} px: every menu item and table row is in view, nothing scrolls sideways (1.4.10)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 812 });
+        await open(page, site);
+        await page.locator('details.fold').evaluateAll((folds) => folds.forEach((f) => ((f as HTMLDetailsElement).open = true)));
+        // Neither the page nor a region scrolls sideways or cuts content off at its edge: the layout
+        // adapts instead. The exceptions: a one-line label that ends in an ellipsis on purpose, and
+        // text kept for a screen reader only (a 1 px box, such as the table's head on a phone).
+        const sideways = await page.evaluate(() => {
+          const root = document.documentElement;
+          const regions = [...document.querySelectorAll('body *')]
+            .filter((e) => e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
+            .filter((e) => {
+              const style = getComputedStyle(e);
+              return /(auto|scroll|hidden|clip)/.test(style.overflowX) && style.textOverflow !== 'ellipsis';
+            })
+            .map((e) => e.className);
+          return root.scrollWidth > root.clientWidth ? ['document', ...regions] : regions;
+        });
+        expect(sideways).toEqual([]);
+        for (const item of await page.locator('.top__nav a, .standards tbody tr').all()) {
+          const box = await item.boundingBox();
+          expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+        }
+        // The hero opens with the same kind of button, so on a phone the header leaves its own out.
+        const headerButton = page.locator('.top__tools .btn--primary');
+        if (width < 640) await expect(headerButton).toBeHidden();
+        else await expect(headerButton).toBeVisible();
+      });
+    }
 
     test('privacy: no cookie, no storage, no request beyond the page and GitHub', async ({ page, context }) => {
       const origins = new Set<string>();

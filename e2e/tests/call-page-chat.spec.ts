@@ -19,7 +19,7 @@
  */
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
-import { said, statuses } from '../call-page';
+import { expectTheCallRoom, layoutOf, ROOM_SIZES, roomOf, said, statuses } from '../call-page';
 import {
   control,
   FAILED,
@@ -32,6 +32,7 @@ import {
   stubToken,
   WAITING,
   type Plan,
+  leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
 
@@ -363,6 +364,9 @@ test('the time of a message is a time element with its full value, and a thread 
 });
 
 test('the log is a tab stop only while it scrolls', async ({ page }) => {
+  // A window high enough for one message without scrolling: beside the call the log takes the room that
+  // is left, which in a window lower than about 800 px is its 4 rem minimum.
+  await page.setViewportSize({ width: 1280, height: 1080 });
   const m = model();
   staffSays(m, 'Hello');
   await inCall(page, m);
@@ -545,6 +549,8 @@ test('when the participant leaves the sentence says so', async ({ page }) => {
 
   await leave(page).click();
 
+  await leaveYes(page).click();
+
   await expect(heading(page, 'You left the call')).toBeFocused();
   await expect(closedBox(page)).toContainText('The chat is closed because you left the call.');
   await expect(field(page)).toBeHidden();
@@ -646,6 +652,52 @@ test('axe finds nothing on the side bar in the check, the call, with a closed ch
   await expect(closedBox(page)).toBeVisible(NEXT);
   await expectNoAxeViolations(page);
 });
+
+// The call room is wider than the organisation's page width from an 80 rem window (ADR 0123 point 20), and
+// the device check before it is not.
+for (const size of ROOM_SIZES) {
+  test(`the call room with the chat is 120 rem wide from an 80 rem window, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await start(page, model());
+    const before = (await roomOf(page)).main;
+    await join(page);
+    await expect(heading(page, IN_CALL)).toBeFocused();
+    await expectTheCallRoom(page, before);
+  });
+}
+
+// From 64 rem the chat is a column of its own beside the call. The picture still grows into the room that is
+// left, up to 16 by 9 of its own column's width, as it does without the chat; the side bar and Send stay above
+// the bar at the foot. The numbers are in the message of each assertion.
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 1366, height: 768 },
+  { width: 1024, height: 700 },
+]) {
+  test(`beside the chat the picture fills the room that is left, ${size.width} by ${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const m = model();
+    staffSays(m, 'Hello');
+    await inCall(page, m);
+    await expect(messages(page)).toHaveCount(1, NEXT);
+    const at = await layoutOf(page);
+    const said_ = `${size.width}x${size.height}: ${JSON.stringify(at)}`;
+    expect(at.scrollY, said_).toBe(0);
+    expect(at.chat.x, `chat not beside the picture, ${said_}`).toBeGreaterThanOrEqual(at.stage.x + at.stage.w);
+    // The picture is at its 16 by 9 cap, or it reaches down as far as the side bar: the foot of the room.
+    const filled = at.stage.h >= at.cap - 1 || at.stageFoot >= at.chat.foot - 1;
+    expect(filled, `picture does not fill the room that is left, ${said_}`).toBe(true);
+    expect(at.stage.h, `picture is a strip, ${said_}`).toBeGreaterThan(2 * at.stageMinimum);
+    expect(at.stageFoot, `picture under the bar, ${said_}`).toBeLessThanOrEqual(at.barTop);
+    // The side bar is the room's height and never under the bar; from 800 px high the whole form shows in it.
+    expect(at.chat.foot, `side bar under the bar, ${said_}`).toBeLessThanOrEqual(at.barTop);
+    if (size.height >= 800) {
+      expect(at.chat.scrolls, `side bar scrolls, ${said_}`).toBe(false);
+      expect(at.sendFoot, `Send outside the side bar, ${said_}`).toBeLessThanOrEqual(at.chat.foot);
+    }
+  });
+}
 
 test('at 320 px nothing scrolls sideways and every target is at least 24 by 24 pixels', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

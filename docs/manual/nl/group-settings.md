@@ -339,7 +339,8 @@ drie onderdelen die de beheerder van het contactcenter in Flow Designer toevoegt
    de wachtrij een **Case** op `kind` met een tak `probe` die direct naar **End Flow** gaat.
    OpenPlanner beëindigt de proef zelf; zonder de tak kan een agent hem even zien.
 3. **Screen Pop.** Voeg een **Screen Pop** toe met als URL `meetingLink`, zodat de agent het
-   videogesprek met één klik opent.
+   videogesprek met één klik opent. Zet de **Screen Pop Display Settings** op **New browser tab**: in het eigen tabblad van de
+   desktop haalt de link de agent uit de agent desktop en vraagt de browser *Site verlaten?*.
 
 Publiceer de flow en klik daarna opnieuw op **Koppeling controleren**.
 
@@ -517,6 +518,18 @@ als dat niet zo is). Dat zegt niet of live ondertiteling in de gesprekspagina we
 probeert u in een echt gesprek. *Gesprek* als soort
 taak kan alleen worden gekozen voor een dienst die de gesprekspagina gebruikt; zolang de dienst
 die niet gebruikt, worden er werkitems gemaakt.
+
+**De wachtkamer.** Na de klik op deelnemen wacht de deelnemer tot een medewerker hem of haar
+binnenlaat. De wachtkamer toont het eigen beeld groot, de afspraak (wanneer en welk team), hoeveel
+minuten het nog duurt tot de afspraak begint en dat nog niemand de deelnemer ziet of hoort. Duurt
+het langer dan de instelling van de organisatie *Minuten na het begin van de afspraak voordat de
+wachtkamer de contactgegevens toont* (standaard 5, van 1 tot 30), dan zegt de pagina dat het langer
+duurt dan normaal en toont zij de contactgegevens van de organisatie. Wie op **De wachtkamer
+verlaten** of **Gesprek verlaten** drukt, krijgt eerst de vraag of dat echt de bedoeling is. In het
+gesprek kan de deelnemer onder **Apparaten** met **Eigen beeld** het eigen beeld verbergen; de camera blijft dan aan. Op
+een rechtop gehouden telefoon staat het eigen beeld onder dat van de medewerker, niet eroverheen. Opent de
+deelnemer de link in de ingebouwde browser van een mail- of social-media-app, waar camera en
+microfoon vaak niet werken, dan legt de pagina uit hoe de link in Safari of Chrome te openen.
 
 **De chat naast het gesprek.** Is de taak een *gesprek*, dan heeft de gesprekspagina een zijbalk met
 de chat van die afspraak, in elke stap na het begin, ook als het beeld niet kan worden klaargezet

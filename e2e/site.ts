@@ -35,6 +35,15 @@ export const SITE_NOTES_PAGES: readonly SitePage[] = [
 ];
 
 /**
+ * The trust page (ADR 0087 point 12): per topic what is built, how it is tested and what is not done
+ * yet. A page without a script of its own, walked by tests/site-trust.spec.ts; Lighthouse reads it too.
+ */
+export const SITE_TRUST_PAGES: readonly SitePage[] = [
+  { locale: 'nl', path: '/vertrouwen/', title: 'website trust page (nl)' },
+  { locale: 'en', path: '/en/trust/', title: 'website trust page (en)' },
+];
+
+/**
  * Whether `site/dist` holds a build. Without one the specs skip and Lighthouse leaves the site out on a
  * developer's machine; in CI (CI=true) a missing build is a failure, never a silent pass. Build it with
  * the fixed release list that the live list has to replace:

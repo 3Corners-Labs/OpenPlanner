@@ -80,6 +80,8 @@ test('book through the widget with the keyboard only', async ({ page }, info) =>
 
   // ADR 0056: the appointment awaits confirmation by the link in the email.
   await expect(widget.getByRole('heading', { level: 2, name: 'Bevestig uw afspraak' })).toBeFocused();
+  // ADR 0056: the booking is not confirmed yet, so the current step asks to check the email.
+  await expect(widget.getByRole('list', { name: 'Stappen' }).locator('[aria-current="step"]')).toHaveText('Controleer uw e-mail');
   await expect(widget.getByRole('status')).toContainText('Bevestig hem met de link in de e-mail');
   await expectNoAxeViolations(page);
   // No CSP violations or script errors on the strict host page; the refused email above is

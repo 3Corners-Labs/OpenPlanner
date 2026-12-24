@@ -72,6 +72,8 @@ test('book, confirm, move and cancel with the keyboard only', async ({ page }, t
   // ADR 0056: the participant is asked to confirm by the link in the email.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bevestig uw afspraak');
   await expect(page.getByRole('status')).toContainText('We hebben u een e-mail gestuurd');
+  const currentStep = page.getByRole('list', { name: 'Stappen' }).locator('[aria-current="step"]');
+  await expect(currentStep).toHaveText('Controleer uw e-mail');
   await expectNoAxeViolations(page);
 
   // The emailed link opens the confirm page; only its button confirms. Each browser confirms
@@ -86,6 +88,7 @@ test('book, confirm, move and cancel with the keyboard only', async ({ page }, t
   await tabTo(page, page.getByRole('button', { name: 'Afspraak bevestigen' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toContainText('Uw afspraak is bevestigd');
+  await expect(currentStep).toHaveText('Bevestigd');
   await expectNoAxeViolations(page);
 
   // Move the appointment.

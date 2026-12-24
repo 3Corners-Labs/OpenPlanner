@@ -1,0 +1,20 @@
+{#- The frame of every page of openplanner.nl: the shared head, the skip link, the icons, the
+    top bar, the page's own `main` block and the foot. A page extends it and fills `main`.
+    `home` is empty on the main page and its path on any other page, so the menu's anchors
+    lead back to it; `other_path` is this page in the other language, from `paths`. -#}
+{% include "_page_head.html" %}
+<body>
+<a class="skip" href="#main">{{ c.skip }}</a>
+
+{% include "_sprite.html" %}
+
+{% set home = "" if p.path == c.path else c.path %}{% set other_path = paths[c.other.lang] %}
+{% include "_header.html" %}
+
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+
+{% include "_footer.html" %}
+</body>
+</html>

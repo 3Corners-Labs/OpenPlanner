@@ -1,0 +1,1138 @@
+version = "0.7.0"
+released = 2026-12-22
+
+[[note]]
+kind = "new"
+nl = "De deelnemer kan in het gesprek in de eigen pagina een bericht sturen aan de medewerker en de antwoorden lezen in een zijbalk; elk bericht toont Verzonden, Afgeleverd of Niet afgeleverd. Dit werkt voor een service met het soort taak gesprek, ook als camera of microfoon niet beschikbaar is."
+en = "In the embedded call a participant can write to the staff member and read the answers in a side bar; each message shows Sent, Delivered or Not delivered. This works for a service whose kind of task is conversation, also when the camera or microphone is not available."
+pr = 887
+since = "0.7.0-rc.14"
+date = 2026-11-15
+
+[[note]]
+kind = "new"
+nl = "Chatberichten worden samen met de gegevens van de afspraak verwijderd. Een platformbeheerder stelt in hoe vaak de pagina naar nieuwe berichten kijkt en hoeveel berichten een deelnemer per minuut mag sturen, en de organisatie de maximale lengte van een bericht."
+en = "Chat messages are deleted together with the appointment's data. The platform administrator sets how often the page looks for new messages and how many messages a participant may send per minute, and the organisation sets the longest message."
+pr = 887
+since = "0.7.0-rc.14"
+date = 2026-11-15
+
+[[note]]
+kind = "new"
+nl = "Werk dat het contact center vasthoudt staat in de eigen wachtrij als Bij het contactcenter. Het kan daar niet worden opgepakt of ingecheckt en telt niet mee als volgende, wachtend of niet opgepakt."
+en = "Work that the contact center holds shows in the own queue as Held by the contact center. It cannot be picked up or checked in there and does not count as next, waiting or not picked up."
+pr = 894
+since = "0.7.0-rc.19"
+date = 2026-11-15
+
+[[note]]
+kind = "fixed"
+nl = "Als de bewaking een poging bij het contact center laat verlopen of annuleert, wordt de bijbehorende taak nu ook bij het contact center beëindigd. Een taak die te laat arriveert voor een verlopen poging wordt eveneens beëindigd."
+en = "When the watchdog expires or cancels a contact-center attempt, the task is now also ended at the contact center. A task that arrives late for an expired attempt is ended as well."
+pr = 893
+since = "0.7.0-rc.21"
+date = 2026-11-16
+
+[[note]]
+kind = "improved"
+nl = "Een flow die werk naar de eigen wachtrij stuurt, kan alleen worden geactiveerd als de service zelf een eigen wachtrij heeft. De controle noemt de reden en verwijst naar de instellingen van de service."
+en = "A flow that sends work to the own queue can only be activated when its service has an own queue. The check names the reason and points to the service's settings."
+pr = 895
+since = "0.7.0-rc.22"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Onder Gebruik, Capaciteit van een organisatie staat het gebruik van elke pool in eenheidsuren: ingeroosterde uren voor afspraken, afspraken, bezetting en niet geboekte uren. Alleen uren die voorbij zijn tellen mee en een pool met weinig afspraken toont alleen de bezetting."
+en = "Under Usage, Capacity of an organisation, each pool shows its utilisation in unit-hours: staffed hours for appointments, appointments, utilisation and unbooked hours. Only hours that have passed count, and a pool with few appointments shows its staffing only."
+pr = 897
+since = "0.7.0-rc.23"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Een beheerder kan nu flows op de eigen wachtrij activeren voor een service met een eigen wachtrij; een update activeert niets en flows naar het contact center blijven geweigerd. Stel voor een flow op aanvraag eerst de wachtlimiet van de pool in, want een nieuwe pool heeft er geen."
+en = "An administrator can now activate flows on the own queue for a service that has an own queue; an update activates nothing and flows to the contact center stay refused. For an on-demand flow, first set the pool's waiting limit, because a new pool has none."
+pr = 826
+since = "0.7.0-rc.24"
+date = 2026-11-16
+
+[[note]]
+kind = "improved"
+nl = "Een service houdt zijn eigen wachtrij zolang een actieve flow er werk naartoe stuurt. De melding vraagt om die flow eerst te archiveren of het werk naar het contact center te laten sturen."
+en = "A service keeps its own queue while an active flow sends work there. The message asks you to archive that flow first or let it send its work to the contact center."
+pr = 826
+since = "0.7.0-rc.24"
+date = 2026-11-16
+
+[[note]]
+kind = "new"
+nl = "Een nieuwe flow kan een videogesprek zijn: elke afspraak in de pool krijgt één Webex-meeting, die in de eigen wachtrij wordt opgepakt en afgehandeld. Voor activeren heeft de service een Webex-host nodig; een afspraak van een flow zonder video krijgt geen meeting en geen deelnamelink."
+en = "A new flow can be a video call: each appointment in the pool gets one Webex meeting, handled in the own queue like other work. Activating it needs a service with a Webex host, and an appointment of a flow without video gets no meeting and no join link."
+pr = 906
+since = "0.7.0-rc.25"
+date = 2026-11-16
+
+[[note]]
+kind = "fixed"
+nl = "Een afspraak krijgt bij het contact center hoogstens één taak, van één soort, en nooit een tweede aanbod. Staat er nog een taak open voor werk dat ook de eigen wachtrij vasthoudt, dan krijgt de superuser de melding Contact center: twee keer vastgehouden."
+en = "An appointment gets at most one task at the contact center, of one kind, and never a second offer. If a task is still live for work the own queue also holds, the superuser gets the alert Contact center: held twice."
+pr = 908
+since = "0.7.0-rc.27"
+date = 2026-11-16
+
+[[note]]
+kind = "security"
+nl = "Beveiligingsupdates voor een aantal onderdelen: pakketten in het basisimage en in het proxy-image, de Go-toolchain van de proxy en enkele ontwikkelhulpmiddelen. Werk bij naar deze versie of nieuwer."
+en = "Security updates for several components: packages in the base image and the proxy image, the proxy's Go toolchain and some development tools. Update to this version or newer."
+pr = 924
+since = "0.7.0-rc.28"
+date = 2026-12-18
+
+[[note]]
+kind = "new"
+nl = "De Helm chart kan een eigen host voor webhooks aanbieden die alleen de webhookroutes bedient, met per route een eigen toegestane-adressenlijst aan de rand. Een voorbeeldconfiguratie voor een testcluster op TransIP is toegevoegd; de chart weigert een te brede lijst vertrouwde proxy's."
+en = "The Helm chart can offer a host of its own that serves webhook routes only, with an allow-list per route at the edge. An example configuration for a TransIP test cluster is added, and the chart refuses a trusted-proxy list that is too wide."
+pr = 925
+since = "0.7.0-rc.31"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Bij een kanaal waar het wachtwoord of de API-sleutel ontbreekt, zegt het scherm nu dat het ontbreekt. Eerder noemde het ten onrechte de limiet van 512 tekens."
+en = "When a channel is missing its password or API key, the screen now says it is missing. Before, it wrongly named the limit of 512 characters."
+pr = 927
+since = "0.7.0-rc.31"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Een geheim zoals een SMTP-wachtwoord wordt bewaard zoals ingetypt, ook met een spatie aan het begin of eind. Eerder werd die spatie weggehaald, waardoor de login mislukte terwijl het kanaal als ingesteld stond."
+en = "A secret such as an SMTP password is now kept exactly as typed, also with a space at its start or end. Before, the space was dropped, so the login failed while the channel showed as configured."
+pr = 930
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "Een API-sleutel van een sms-gateway met een spatie aan het begin of eind wordt bij het invoeren geweigerd, met een melding bij het veld. Zo'n sleutel kan niet in een HTTP-header worden verstuurd en zou elk bericht laten mislukken."
+en = "An SMS gateway API key with a space at its start or end is refused at the field, with a message. Such a key cannot travel in an HTTP header and would make every message fail."
+pr = 930
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Op Kubernetes voert een updater uit de chart de updates uit het portal uit, met dezelfde stappen en meldingen als de host-updater. Hij staat standaard uit en gaat aan met de chartwaarde updater.enabled."
+en = "On Kubernetes an updater from the chart carries out the portal's updates, with the same steps and reports as the host updater. It is off by default and is switched on with the chart value updater.enabled."
+pr = 928
+since = "0.7.0-rc.33"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Op de pagina Koppelingen van het platform controleert de superuser de registraties van webhooks en test de aflevering met de knoppen Registraties controleren en Aflevering testen, zonder de command line. De pagina begint met de volgorde van testen en waarschuwt als het webhookadres geen https is."
+en = "On the platform Integrations page the superuser checks webhook registrations and tests delivery with the buttons Check registrations and Test delivery, without the command line. The page opens with the order of testing and warns when the webhook address is not https."
+pr = 929
+since = "0.7.0-rc.34"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "In het handboek van het portal staan onder Hulp de releasenotes (met de draaiende versie gemarkeerd) en een overzicht van de open-sourcecomponenten met versie, licentie en projectadres."
+en = "Under Help in the portal's manual you find the release notes, with the running version marked, and an overview of the open-source components with version, licence and project address."
+pr = 937
+since = "0.7.0-rc.36"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "Het scherm met kanalen van een organisatie heet nu Koppelingen en bereikt u via Organisaties, de organisatie, Overzicht. Het oude adres van Kanalen leidt ernaartoe en bovenaan staat de volgorde waarin u de koppelingen test."
+en = "An organisation's Channels screen is now called Integrations, under Organisations, the organisation, Overview. The old Channels address leads there, and the top lists the order in which to test the integrations."
+pr = 936
+since = "0.7.0-rc.37"
+date = 2026-12-19
+
+[[note]]
+kind = "fixed"
+nl = "Bij het opstarten op Kubernetes meldden web en worker een waarschuwing over leesbare geheimbestanden, terwijl alleen de applicatie ze kan lezen. Leesrechten voor de eigen groep van het proces worden nu geaccepteerd; andere rechten worden nog gemeld."
+en = "On Kubernetes, web and worker warned at start-up about readable secret files although only the application can read them. Read access for the process's own group is now accepted; other permissions are still reported."
+pr = 926
+since = "0.7.0-rc.38"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "De pagina met open-sourcecomponenten is alleen voor beheerders, onder het nieuwe recht software.view. Een kopie van de alleen-lezen rol kan dit recht niet krijgen."
+en = "The open-source components page is for administrators only, under the new permission software.view. A copy of the read-only role cannot be given it."
+pr = 938
+since = "0.7.0-rc.39"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Bij een eigen contact center toont de kaart de link De inrichting bekijken. Die pagina toont wat de groepen van de organisatie nodig hebben (skills, teams, queues, kanalen, assets, entry points) en vergelijkt dat met het contact center zonder iets aan te maken, te wijzigen of te verwijderen."
+en = "With a contact center of its own, the card shows the link View the setup. That page lists what the organisation's groups need (skills, teams, queues, channels, assets, entry points) and compares it with the contact center without creating, changing or deleting anything."
+pr = 933
+since = "0.7.0-rc.40"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Een organisatie kan onder Koppelingen een eigen Webex-verbinding (Service App) opslaan, met een controle van de verbinding. Een bestaande Service App van een eigen contact center wordt bij de start van deze versie eenmalig naar die kaart verplaatst."
+en = "An organisation can store its own Webex connection (Service App) under Integrations, with a check of the connection. An existing Service App of an own contact center is moved to that card once when this version starts."
+pr = 944
+since = "0.7.0-rc.41"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "Meetings, gasten van het gesprek in de eigen pagina en de groepscontrole van een organisatie lopen via haar eigen complete Webex-verbinding, anders via die van de installatie. Een afspraak onthoudt welke verbinding de meeting maakte; de kaart toont de groepen en het aantal meetings die elders zijn gemaakt."
+en = "An organisation's meetings, embedded-call guests and group check go through its own complete Webex connection, otherwise through the installation's. An appointment remembers which connection made its meeting, and the card lists the groups and the number of upcoming meetings made elsewhere."
+pr = 950
+since = "0.7.0-rc.42"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "De Helm chart draait onder OpenShift met de standaard restricted-v2 beveiligingscontext. Met de chartwaarde openshift.enabled zet de chart geen vaste gebruiker of groep en maakt hij een Route in plaats van een Ingress."
+en = "The Helm chart runs under OpenShift's default restricted-v2 security context. With the chart value openshift.enabled it sets no fixed user or group and renders a Route instead of an Ingress."
+pr = 911
+since = "0.7.0-rc.43"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "System status toont het onderdeel Identity provider van het platform: de meegeleverde provider, een eigen provider van de host, of geen. De superuser krijgt een verwijzing naar het runbook voor de beheerconsole."
+en = "System status shows a section Identity provider of the platform: the bundled provider, the host's own provider, or none. The superuser gets a pointer to the runbook for the admin console."
+pr = 959
+since = "0.7.0-rc.51"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "De pagina Updates ververst de voortgang van een update nu met dezelfde live-update-voorziening als de rest van het portal, ook zonder JavaScript blijft de pagina bruikbaar."
+en = "The Updates page refreshes the progress of an update with the same live-update mechanism as the rest of the portal, and the page stays usable without JavaScript."
+pr = 964
+since = "0.7.0-rc.52"
+date = 2026-12-19
+
+[[note]]
+kind = "improved"
+nl = "Een groep kan alleen naar het contact center worden omgezet als de organisatie een eigen connection heeft of de installatie een contact center-koppeling heeft. Anders weigert het portal de wissel met een duidelijke melding."
+en = "A group can only be switched to the contact center when its organisation has its own connection or the installation has a contact center connection. Otherwise the portal refuses the switch with a clear message."
+pr = 957
+since = "0.7.0-rc.56"
+date = 2026-12-19
+
+[[note]]
+kind = "new"
+nl = "De boekingspagina meldt wanneer de deelnemer de link naar het proefgesprek heeft geopend maar niemand binnenkwam na de wachttijd van de organisatie. De wachttijd is een organisatie-instelling (standaard 3 minuten, 1 tot 30)."
+en = "The booking page says when the participant followed the trial call link but nobody entered after the organisation's wait. The wait is an organisation setting (3 minutes by default, 1 to 30)."
+pr = 974
+since = "0.7.0-rc.60"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "In productie verstuurt een SMTP-configuratie zonder TLS geen e-mail meer, ook als die eerder is opgeslagen. De host kan dit alleen bewust toestaan met de instelling SMTP_PLAINTEXT_RELAY_ALLOWED."
+en = "In production an SMTP configuration without TLS no longer sends email, also when it was saved earlier. The host can only allow this on purpose with the setting SMTP_PLAINTEXT_RELAY_ALLOWED."
+pr = 976
+since = "0.7.0-rc.61"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Op de pagina van een medewerker toont de tabel Wat deze persoon kan oppakken per organisatie welke actieve flows de persoon aankan, en bij een Nee welke skills ontbreken. Zichtbaar met het recht om medewerkers te bekijken."
+en = "On a staff member's page the table What this person may pick up shows per organisation which active flows the person can take, and for a No which skills are missing. It is visible with the right to view staff."
+pr = 975
+since = "0.7.0-rc.62"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "De taak die een afspraak naar het contact center stuurt heeft een nieuwe naam. Logregels en auditgebeurtenissen heten nu job.dispatch_contact_center_task; filters op de oude naam moeten worden aangepast, de auditpagina toont beide als leesbare naam."
+en = "The job that sends an appointment to the contact center has a new name. Log lines and audit events are now called job.dispatch_contact_center_task, so filters on the old name need updating; the audit page shows both as a readable name."
+pr = 988
+since = "0.7.0-rc.63"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Het adres van een nieuwe weergavelink, dat maar één keer wordt getoond, heeft een knop Kopiëren. Zonder JavaScript blijft het alleen-lezen veld om te kopiëren."
+en = "The address of a new display link, which is shown only once, has a copy button. Without JavaScript the read-only field stays available to copy from."
+pr = 972
+since = "0.7.0-rc.64"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "In shadow mode toont het blok Rechten van de identity provider op System status hoeveel logins andere rechten kregen van de entitlement-claim dan van de drie claims. Zo is te zien wanneer overschakelen naar entitlements veilig is."
+en = "In shadow mode the block Rights from the identity provider on System status shows how many logins got other rights from the entitlement claim than from the three claims. This shows when it is safe to switch to entitlements."
+pr = 990
+since = "0.7.0-rc.66"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Het Webex Meetings SDK voor het gesprek in de eigen pagina zit nu in de release en het image. Het gesprek in de eigen pagina blijft achter de bestaande instelling EMBEDDED_CALL_ENABLED, die standaard uit staat."
+en = "The Webex Meetings SDK for the call in our own page is now part of the release and the image. The embedded call stays behind the existing setting EMBEDDED_CALL_ENABLED, which is off by default."
+pr = 981
+since = "0.7.0-rc.67"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De installer geeft de installatie een naam (INSTALLATION_NAME, uit de hostnaam) die in elke logregel staat. System status waarschuwt zolang die naam leeg is en er een logbestemming is."
+en = "The installer gives the installation a name (INSTALLATION_NAME, from the host name) that appears in every log line. System status warns while the name is empty and a log destination exists."
+pr = 979
+since = "0.7.0-rc.68"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Onder Geavanceerde instellingen staat het tabblad Proxy met de bron van het certificaat, de rapportage van de meegeleverde proxy, het te vernauwen vertrouwde netwerk en de timeouts. Het portal kan alleen verkleinen binnen de grenzen die de host stelt."
+en = "Advanced settings has a new tab Proxy with the certificate source, the report of the bundled proxy, the trusted networks to narrow and the timeouts. The portal can only tighten within the limits the host sets."
+pr = 993
+since = "0.7.0-rc.69"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De Webex-connection van een organisatie krijgt een eigen webhook-adres met een eigen geheim, dat ook roteert en gepauzeerd kan worden. Webhooks registreren, de controle en de testlevering werken per organisatie."
+en = "An organisation's own Webex connection gets its own webhook address with its own secret, which can also be rotated and paused. Register webhooks, the check and the test delivery work per organisation."
+pr = 1010
+since = "0.7.0-rc.71"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De meegeleverde proxy kan het adres van de bezoeker lezen uit de PROXY protocol-header van load balancers op laag 4. Die load balancers noemt de host in PROXY_PROTOCOL_NETWORKS (installer: --proxy-protocol); de lijst staat alleen-lezen op het tabblad Proxy."
+en = "The bundled proxy can read the visitor's address from the PROXY protocol header of layer 4 load balancers. The host names those balancers in PROXY_PROTOCOL_NETWORKS (installer: --proxy-protocol); the list is shown read-only on the Proxy tab."
+pr = 1006
+since = "0.7.0-rc.72"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "Het SQLite-pakket voor de configuratie is verwijderd; het configuratiedocument is het enige formaat. De installer weigert een SQLite-bestand en noemt de weg ervoor: eerst omzetten op release 0.6."
+en = "The SQLite package for the configuration is removed; the configuration document is the only format. The installer refuses a SQLite file and names the way out: convert it on release 0.6 first."
+pr = 1012
+since = "0.7.0-rc.73"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Op de pagina Inrichting maakt Apply de ontbrekende objecten in het contact center aan: skills, multimedia profile, site, teams, queues, kanalen en assets. Het staat standaard uit en gaat aan met CONTACT_CENTER_PROVISIONING_WRITE; het voorvoegsel kiest u op de kaart."
+en = "On the Setup page Apply creates the missing objects in the contact center: skills, multimedia profile, site, teams, queues, channels and assets. It is off by default and is switched on with CONTACT_CENTER_PROVISIONING_WRITE; you choose the prefix on the card."
+pr = 1015
+since = "0.7.0-rc.74"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De eigen logregels van de meegeleverde proxy lopen nu via OpenPlanner, met adressen als pseudoniem en zonder paden of URLs. System status toont de laatste regels; hun aantal is instelbaar."
+en = "The bundled proxy's own log lines now pass through OpenPlanner, with addresses as pseudonyms and without paths or URLs. System status shows the latest lines; how many is a setting."
+pr = 1011
+since = "0.7.0-rc.75"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Onder Geavanceerde instellingen toont het blok over de drukte op de database per uur hoe lang schrijfacties op de database wachten en waarschuwt wanneer de installatie de grens van één server nadert. Ook is de opslag van de rate-limit-tellers instelbaar met RATE_LIMIT_STORAGE_URI."
+en = "Advanced settings shows a block Database load with the hourly wait of write actions on the database and warns when an installation nears the limit of one server. The rate-limit counters can also be stored elsewhere with RATE_LIMIT_STORAGE_URI."
+pr = 1013
+since = "0.7.0-rc.77"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De medewerkerslijst is te downloaden als CSV voor een toegangsreview, met één rij per rol en plaats; elke download komt in het auditlog. Iedereen die langer dan de ingestelde periode niet inlogde wordt dagelijks automatisch geschorst."
+en = "The staff list can be downloaded as CSV for an access review, with one row per role and place; every download goes to the audit log. Anyone who has not logged in for the set period is suspended automatically each day."
+pr = 983
+since = "0.7.0-rc.78"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Een opgeslagen geheim toont nu Ingesteld met de keuze Vervangen, een ontbrekend geheim toont Niet ingesteld met het invoerveld open. Dat geldt voor instellingen en de kaarten voor e-mail, sms, contact center en Webex."
+en = "A stored secret now shows Set with a Replace option, a missing secret shows Not set with the input open. This applies to settings and the cards for email, SMS, contact center and Webex."
+pr = 986
+since = "0.7.0-rc.79"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Een installatie zonder route naar GitHub kan updaten met een offline release bundle: de installer kent --bundle en de host stelt UPDATE_SOURCE in. Het portal biedt de release aan zoals gewoonlijk; een gewijzigde of niet ondertekende bundle wordt geweigerd."
+en = "An installation without a route to GitHub can update from an offline release bundle: the installer takes --bundle and the host sets UPDATE_SOURCE. The portal offers the release as usual; an altered or unsigned bundle is refused."
+pr = 1007
+since = "0.7.0-rc.80"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "Een lege INSTALLATION_NAME in .env maakt bij de installer nu plaats voor de naam uit het configuratiepakket, in plaats van die te blokkeren."
+en = "An empty INSTALLATION_NAME in .env now gives way to the name from the configuration package in the installer, instead of blocking it."
+pr = 1018
+since = "0.7.0-rc.81"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Onder Skills en capaciteit toont de alleen-lezen pagina Hoe het samenhangt per service de flows met pool, skills en afhandeling, en de flow-variabelen die het contact center ontvangt. Open punten worden genoemd, en wat geen flow gebruikt."
+en = "Under Skills and capacity the read-only page How it fits together shows per service the flows with pool, skills and handling, and the flow variables the contact center receives. Open points are named, as is what no flow uses."
+pr = 1024
+since = "0.7.0-rc.82"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Een boekingspagina zonder meeting zegt nu waarom: geen Webex-host, geen Webex-connection, de taak loopt nog, is mislukt of er is geen taak. Zo weet de planner direct wat te herstellen."
+en = "A booking page without a meeting now says why: no Webex host, no Webex connection, the task is still running or failed, or there is no task. The planner sees at once what to fix."
+pr = 1023
+since = "0.7.0-rc.83"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Lange datamigraties van een update lopen op de achtergrond in kleine batches; de pagina Updates toont de voortgang in de kaart Datamigraties. Een volgende update die erop wacht, weigert te starten totdat de migratie klaar is."
+en = "Long data migrations of an update run in the background in small batches; the Updates page shows their progress in the card Data migrations. A later update that depends on one refuses to start until it is finished."
+pr = 989
+since = "0.7.0-rc.84"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "Een onvolledige lijst van Webex-webhooks (meer dan 10 pagina's of een onveilige volgende link) wordt nu als geweigerde lijst gemeld in plaats van stil afgekapt. Een mislukte opruiming van geheimen laat de andere opslag niet meer ongemoeid."
+en = "An incomplete list of Webex webhooks (more than 10 pages or an unsafe next link) is now reported as a refused listing instead of cut off silently. A failed sweep of secrets no longer leaves the other store untouched."
+pr = 1029
+since = "0.7.0-rc.85"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "De meegeleverde proxy start niet meer zonder WEB_UPSTREAM uit docker-compose.yml en weigert een naam in WEB_UPSTREAM of IDP_UPSTREAM. Werk bij een portal-update vanaf een oudere release eerst de checkout bij."
+en = "The bundled proxy no longer starts without WEB_UPSTREAM from docker-compose.yml and refuses a name in WEB_UPSTREAM or IDP_UPSTREAM. For a portal update from an older release, bring the checkout up to date first."
+pr = 1031
+since = "0.7.0-rc.86"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "In productie blijft het gesprek in de eigen pagina uit tot de host EMBEDDED_CALL_PRODUCTION_ALLOWED zet. Zonder die instelling start productie niet met de schakelaar aan vanuit de omgeving en weigert het portal de schakelaar op te slaan."
+en = "In production the call in our own page stays off until the host sets EMBEDDED_CALL_PRODUCTION_ALLOWED. Without it production does not start with the switch on from the environment, and the portal refuses to save the switch."
+pr = 1021
+since = "0.7.0-rc.86"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "De auditpagina toont bij 56 geregistreerde gebeurtenissen een leesbare naam in Nederlands en Engels in plaats van de technische code."
+en = "The audit page shows a readable name in Dutch and English for 56 registered events instead of the technical code."
+pr = 1019
+since = "0.7.0-rc.86"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "Op de pagina met displaylinks van een organisatie las het portal voor een superuser of beheerder van meerdere organisaties de instellingen van het platform. Het meldde dat displaylinks uit stonden en verborg het formulier, terwijl de organisatie ze aan had. Het toont nu de eigen instellingen van de organisatie."
+en = "On an organisation's display link page the portal read the platform's settings for a superuser or an administrator of several organisations. It said display links were off and hid the form while the organisation had them on. It now shows the organisation's own settings."
+pr = 1020
+since = "0.7.0-rc.87"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Bij een service met de embedded call start het proefgesprek niet meer als aparte vergadering maar in de pagina van OpenPlanner zelf, met een echotest: de deelnemer hoort de eigen opname terug en geeft aan of dat lukte. De opname blijft in het geheugen van de pagina. De duur is een organisatie-instelling (standaard 5 seconden, 3 tot 10)."
+en = "For a service with the embedded call, the trial call no longer starts as a separate meeting but in OpenPlanner's own page, with an echo test: the participant hears their own recording played back and says whether it worked. The recording stays in the page's memory. The duration is an organisation setting (5 seconds by default, 3 to 10)."
+pr = 978
+since = "0.7.0-rc.88"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De bezettingspagina van een getelde capaciteitspool toont bij elk tekort welke services de plaatsen vasthouden, met aantallen per service. Per weekdag staan ook de services die op hetzelfde moment eigen weekplanning hebben, als waarschuwing voor dubbel tellen van dezelfde mensen. Er wordt niets geblokkeerd."
+en = "The staffing page of a counted capacity pool shows for each shortfall which services hold the places, with counts per service. It also lists, per weekday, the services that have their own weekly staffing at the same time, as a warning about counting the same people twice. Nothing is blocked."
+pr = 984
+since = "0.7.0-rc.92"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "Het installatiescript zet de tijdelijke map voor het configuratiedocument op rechten 700 in plaats van 755, zodat andere gebruikers op de host het bestand niet kunnen bereiken. Het bestand zelf blijft leesbaar voor de webgebruiker."
+en = "The installer sets the staging directory for the configuration document to mode 700 instead of 755, so other users on the host cannot reach the file. The file itself stays readable for the web user."
+pr = 1044
+since = "0.7.0-rc.93"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Er is een ingebouwde rol Beheerder proefomgeving. Die heeft de rechten van een organisatiebeheerder, zonder IdP-mapping, identity providers, geïnstalleerde software en displaylinks. Een beheerder kan bovendien geen rol meer uitdelen met een recht dat alleen voor beheerders is en dat de beheerder zelf niet heeft."
+en = "There is a built-in role Evaluation admin. It holds the rights of an organisation admin, without the IdP mapping, identity providers, installed software and display links. An admin can also no longer hand out a role holding an administrators-only right that they lack themselves."
+pr = 1016
+since = "0.7.0-rc.95"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "De proxy weigert bij het starten een WEB_UPSTREAM of IDP_UPSTREAM die geen adres met poort is, zoals 10.0.0.5 of 10.0.0.5:, met de melding must be host:port. Eerder volgde pas later een fout van Caddy."
+en = "At start the proxy refuses a WEB_UPSTREAM or IDP_UPSTREAM that is not an address with a port, such as 10.0.0.5 or 10.0.0.5:, with the message must be host:port. Before, a Caddy error followed later."
+pr = 1043
+since = "0.7.0-rc.95"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "OIDC_CLAIM_MODE staat nu standaard op entitlements. Stuurt uw identity provider alleen de drie oude claims, zet dan vóór het updaten OIDC_CLAIM_MODE=legacy in .env (met Helm env.OIDC_CLAIM_MODE=legacy), anders kan na de update geen beheerder inloggen. De meegeleverde Keycloak van een nieuwe installatie stuurt de claim al."
+en = "OIDC_CLAIM_MODE now defaults to entitlements. If your identity provider sends only the three legacy claims, set OIDC_CLAIM_MODE=legacy in .env before updating (with Helm env.OIDC_CLAIM_MODE=legacy), or no admin can log in after the update. The bundled Keycloak of a new installation already sends the claim."
+pr = 1054
+since = "0.7.0-rc.96"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Wordt een displaylink geweigerd omdat het scherm vanaf een onverwacht adres komt, dan schrijft het systeem bij de eerste weigering per link een waarschuwing in het auditlog van de organisatie. Latere weigeringen staan alleen in de uurlijkse auditgebeurtenis."
+en = "When a display link is refused because the screen connects from an unexpected address, the system writes one warning to the organisation's audit log at the first refusal per link. Later refusals appear only in the hourly audit event."
+pr = 1061
+since = "0.7.0-rc.97"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "Een configuratiedocument kon een groep omzetten naar het contact center terwijl de organisatie geen koppeling met het contact center heeft. Dat wordt nu geweigerd, net als in het groepsformulier. Dat formulier toont bovendien een eigen melding als de groep de eigen wachtrij gebruikt."
+en = "A configuration document could switch a group to the contact center while the organisation had no contact center connection. That is now refused, as in the group form. The form also shows its own message when the group uses the own queue."
+pr = 1062
+since = "0.7.0-rc.99"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Met het profiel idp-db bewaart de updater naast de back-up van de applicatie ook een dump van de meegeleverde provider, en zet bij een rollback beide terug. Mislukt de dump, dan stopt de update."
+en = "With the idp-db profile the updater keeps a dump of the bundled provider next to the application's backup, and restores both on a rollback. If the dump fails, the update stops."
+pr = 991
+since = "0.7.0-rc.101"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Na het wijzigen van het login suffix van de meegeleverde provider blijven accounts met het oude suffix routeerbaar. De instelling meldt dat een wijziging alleen nieuwe accounts raakt en telt de accounts per oud suffix."
+en = "After the bundled provider's login suffix is changed, accounts with the old suffix stay routed. The setting says a change affects new accounts only and counts the accounts per old suffix."
+pr = 991
+since = "0.7.0-rc.101"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "De pagina Hoe het samenhangt bij de vaardigheden van een organisatie is breed en breekt de namen van de variabelen niet meer af. Bij openplannerInteraction staat de waarde die echt wordt verstuurd, zodat u die in een flow van het contact center kunt plakken."
+en = "The page How it fits together under an organisation's skills is wide and no longer breaks the names of the variables across lines. For openplannerInteraction it shows the value that is really sent, ready to paste into a contact center flow."
+pr = 1077
+since = "0.7.0-rc.106"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Koppeling controleren op de instellingen van een groep noemt de waarschijnlijke oorzaak als Webex de proefvergadering voor de host weigert: de Service App zelf, de ontbrekende scope om te plannen, of de host (geen gebruiker van de Webex-organisatie, geen licentie, een andere site). Eerder stond er één zin met alle mogelijke oorzaken."
+en = "Check integration on a group's settings names the likely cause when Webex refuses the probe meeting for the host: the Service App itself, the missing scope to schedule, or the host (no user of the Webex organisation, no licence, another site). Before, one sentence listed every possible cause."
+pr = 1073
+since = "0.7.0-rc.106"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Platform › Koppelingen toont de kaart Koppelingen per organisatie: per organisatie de staat van de Webex-verbinding, het contact center, e-mail, sms en de Webex-bot, met een link naar het tabblad Koppelingen van die organisatie. De kaart vervangt Berichtkanalen, die alleen e-mail en sms toonde."
+en = "Platform › Integrations shows the card Integrations per organisation: per organisation the state of the Webex connection, the contact center, email, SMS and the Webex bot, with a link to that organisation's Integrations tab. The card replaces Message channels, which showed only email and SMS."
+pr = 1075
+since = "0.7.0-rc.107"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "De waarden legacy en shadow van OIDC_CLAIM_MODE vervallen: met de eerstvolgende minor release start de host er niet meer mee. Systeemstatus toont in die modi nu een melding. Laat uw identity provider de rechtenclaim sturen en zet OIDC_CLAIM_MODE op entitlements voordat u naar die release bijwerkt."
+en = "The values legacy and shadow of OIDC_CLAIM_MODE are going away: with the next minor release the host no longer starts with them. System status now shows a notice in those modes. Have your identity provider send the entitlements claim and set OIDC_CLAIM_MODE to entitlements before you update to that release."
+pr = 1076
+since = "0.7.0-rc.109"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Het client secret van een identity provider, het token van een logbestemming en het token van de meldingenbot tonen Ingesteld met de keuze Vervangen, of Niet ingesteld met een invoerveld. Er staat geen leeg veld meer naast een opgeslagen waarde."
+en = "The client secret of an identity provider, the token of a log destination and the token of the alert bot read Set with the choice Replace, or Not set with an input. There is no longer an empty field next to a stored value."
+pr = 1087
+since = "0.7.0-rc.110"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Er is een schakelaar TENANCY_MODE (single of shared) met HOSTING_COUNTRY, en het installatiescript kent --tenancy. De waarde shared, één installatie voor organisaties van verschillende verwerkingsverantwoordelijken, wordt in productie nog geweigerd tot alle voorwaarden gebouwd zijn. De standaard is single; voor een bestaande installatie verandert er niets."
+en = "There is a switch TENANCY_MODE (single or shared) with HOSTING_COUNTRY, and the install script takes --tenancy. The value shared, one installation for organisations of different data controllers, is still refused in production until every condition is built. The default is single; nothing changes for an existing installation."
+pr = 1052
+since = "0.7.0-rc.111"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "De meegeleverde proxy laat op /webhooks/ alleen POST toe, tot 64 KiB, en met WEBHOOK_PROXY_NETWORKS in proxy.env alleen vanaf de netwerken die u noemt. Met WEBHOOK_BASE_URL krijgen de webhooks een eigen hostnaam, zodat de portal op een interne naam kan blijven. In de Helm-chart legt ingressAddresses de adressen van de ingress vast."
+en = "The bundled proxy allows only POST on /webhooks/, up to 64 KiB, and with WEBHOOK_PROXY_NETWORKS in proxy.env only from the networks you name. With WEBHOOK_BASE_URL the webhooks get a host name of their own, so the portal can stay on an internal name. In the Helm chart ingressAddresses pins the addresses of the ingress."
+pr = 1072
+since = "0.7.0-rc.112"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "De controle van de Service App gaf een interne serverfout als Webex het token weigerde, bijvoorbeeld na opnieuw autoriseren in Control Hub. De controle toont nu een mislukte regel met de aanwijzing om nieuwe tokens te genereren. Een WxCC-host die niet bereikbaar is, staat ook als regel in het resultaat."
+en = "The Service App check answered with an internal server error when Webex refused the token, for example after authorising again in Control Hub. The check now shows a failed line with the hint to generate new tokens. A WxCC host that cannot be reached is a line in the result as well."
+pr = 1089
+since = "0.7.0-rc.113"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Toepassen op de pagina Inrichting maakt nu ook de flows en de entry points in het contact center: de flow van OpenPlanner per soort taak en een entry point per asset. In het veld Eigen WxCC-flow noemt een groep een eigen flow; die maakt u zelf in Control Hub. Een flow die OpenPlanner eerder maakte, voor minder groepen of een eerdere release, staat als Verouderd: Toepassen vervangt hem nog niet."
+en = "Apply on the Setup page now also makes the flows and the entry points in the contact center: OpenPlanner's flow per kind of task and an entry point per asset. A group can name a flow of its own in the field WxCC flow of its own; you make that one yourself in Control Hub. A flow OpenPlanner made earlier, for fewer groups or an earlier release, reads Out of date: Apply does not replace it yet."
+pr = 1091
+since = "0.7.0-rc.113"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "Bij Hoe de deelnemer in het gesprek komt werd de keuze In de eigen pagina van de organisatie geweigerd met de vraag eerst de controle van de Service App uit te voeren, ook als de controle van de eigen Webex-verbinding van de organisatie geslaagd was. De keuze leest nu de controle van de verbinding die de gasten aanmaakt."
+en = "Under How the participant gets into the call, the choice In the organisation's own page was refused with the request to run the Service App check first, even when the check of the organisation's own Webex connection had passed. The choice now reads the check of the connection that makes the guests."
+pr = 1090
+since = "0.7.0-rc.114"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Release notes per versie en per release candidate: op openplanner.nl/release-notes en in de portal onder Help. Versiebeheer linkt bij elke aangeboden versie naar de notities."
+en = "Release notes per version and per release candidate: on openplanner.nl/release-notes and in the portal under Help. Version management links every offered version to its notes."
+pr = 1096
+since = "0.7.0-rc.115"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "De meegeleverde proxy heeft een WAF: OWASP Coraza met de Core Rule Set. Standaard staat hij op detect: bevindingen worden gelogd, er wordt niets geweigerd. Met PROXY_MIN_WAF_MODE=block in proxy.env of de instelling op Geavanceerde instellingen › Proxy weigert hij verdachte verzoeken; uitzetten kan alleen op de host. Veel bevindingen van één afzender geven een beveiligingsgebeurtenis."
+en = "The bundled proxy has a WAF: OWASP Coraza with the Core Rule Set. By default it runs in detect: findings are logged, nothing is refused. With PROXY_MIN_WAF_MODE=block in proxy.env or the setting on Advanced settings › Proxy it refuses suspicious requests; switching it off is possible on the host only. Many findings from one caller raise a security event."
+pr = 1093
+since = "0.7.0-rc.117"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Platform › Geavanceerde instellingen › Teksten: de superuser past de formulering van elke tekst van het platform aan, per taal, en kan een taal als .po-bestand downloaden voor een vertaler en weer uploaden. De grootste upload is de instelling text_import_max_mb."
+en = "Platform › Advanced settings › Texts: the superuser changes the platform's own wording of every text, per language, and can download a language as a .po file for a translator and upload it again. The largest upload is the setting text_import_max_mb."
+pr = 1017
+since = "0.7.0-rc.118"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Een organisatiebeheerder kan het tabblad Koppelingen van de eigen organisatie nu lezen: per dienst de staat van de Webex-verbinding, het contact center, e-mail, sms en meldingen. Wijzigen en testen blijft voor de superuser; geheimen, adressen en andere organisaties zijn niet te zien."
+en = "An organisation admin can now read the Integrations tab of their own organisation: per service the state of the Webex connection, the contact center, email, SMS and alerts. Changing and testing stays with the superuser; secrets, addresses and other organisations are not shown."
+pr = 1097
+since = "0.7.0-rc.121"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Een externe PostgreSQL-database naast SQLite, voor ontwikkel- en testinstallaties: stel DATABASE_URL in (of DATABASE_URL_FILE); een database op een andere host gaat altijd over TLS. Een productie-installatie weigert PostgreSQL tot de back-up en bewaartermijn door de databasedienst gebouwd zijn; Systeemstatus toont dat."
+en = "An external PostgreSQL database next to SQLite, for development and test installations: set DATABASE_URL (or DATABASE_URL_FILE); a database on another host is always reached over TLS. A production installation refuses PostgreSQL until backup and retention by the database service are built; System status shows it."
+pr = 1074
+since = "0.7.0-rc.123"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "De aflevertest van de webhooks toont het adres waarvan de applicatie de aanroep zag komen en vraagt, als de webhooks een eigen naam hebben, ook of de naam van de portal ze nog aanneemt. Het runbook beschrijft wat een eigen proxy of ingress voor webhooks moet doen."
+en = "The webhook delivery test shows the address the application saw the call come from and, when the webhooks have a name of their own, also asks whether the portal's name still takes them. The runbook describes what a proxy or ingress of your own must do for webhooks."
+pr = 1107
+since = "0.7.0-rc.126"
+date = 2026-12-20
+
+[[note]]
+kind = "security"
+nl = "Wachtwoord vergeten bij de meegeleverde Keycloak vraagt na de link in de e-mail eerst de bestaande authenticator-app of beveiligingssleutel; wie alleen de mailbox heeft, kan geen wachtwoord of eigen tweede factor meer instellen."
+en = "Forgot password at the bundled Keycloak asks, after the link in the email, for the existing authenticator app or security key first; someone with only the mailbox can no longer set a password or a second factor of their own."
+pr = 1127
+since = "0.7.0-rc.127"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "De installer zet deze flow na de start ook in een bestaande realm. Ziet u de waarschuwing dat Wachtwoord vergeten nog de eigen flow van Keycloak gebruikt, voer de installer dan opnieuw uit. Een medewerker zonder tweede factor kan het wachtwoord niet meer per e-mail herstellen."
+en = "The installer also puts this flow in an existing realm after the start. If it warns that Forgot password still uses Keycloak's own flow, run the installer again. A staff member without a second factor can no longer reset the password by email."
+pr = 1127
+since = "0.7.0-rc.127"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "De weekkaart van de bezetting, bij een dienst en bij een pool, noemt de tijdzone waarin de tijden gelden. Raakt een blok het uur dat bij het vooruitzetten van de klok niet bestaat, dan staat er een melding met de dag en de blokken."
+en = "The weekly staffing card, for a service and for a pool, names the time zone its times are read in. When a block touches the hour that does not exist when the clocks go forward, a note names the day and the blocks."
+pr = 1118
+since = "0.7.0-rc.128"
+date = 2026-12-20
+
+[[note]]
+kind = "improved"
+nl = "Na het opslaan van een andere tijdzone bij een pool zegt de bevestiging dat de weekblokken hun lokale tijden behouden en dus op andere momenten vallen."
+en = "After you save another time zone for a pool, the confirmation says that the weekly blocks keep their local times and so fall at other moments."
+pr = 1118
+since = "0.7.0-rc.128"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Een organisatie kan per taal een instructievideo met ondertiteling en transcript uploaden voor het proefgesprek (Deelnemers, Instructie). Zonder alle drie de bestanden blijft de tekstinstructie staan."
+en = "An organisation can upload an instruction video with captions and a transcript per language for the test call (Participants, Instruction). Without all three files the text instruction stays."
+pr = 1115
+since = "0.7.0-rc.129"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "De migratie voegt een tabel voor de instructiebestanden toe. De instelling 'Grootste instructievideo' (platform, standaard 20 MB) begrenst de uploads; de bestanden gaan mee in het configuratiepakket."
+en = "The migration adds a table for the instruction files. The setting 'Largest instruction video' (platform, default 20 MB) limits uploads; the files travel with the configuration package."
+pr = 1115
+since = "0.7.0-rc.129"
+date = 2026-12-20
+
+[[note]]
+kind = "fixed"
+nl = "De updatecontrole vond niet altijd de nieuwste versie: een installatie op het kanaal voor release candidates bleef 0.7.0-rc.99 als nieuwste tonen terwijl er nieuwere waren. De controle leest nu alle pagina's met releases en kiest de hoogste versie."
+en = "The update check did not always find the newest version: an installation on the release candidate channel kept showing 0.7.0-rc.99 as the newest while newer ones existed. The check now reads every page of releases and picks the highest version."
+pr = 1128
+since = "0.7.0-rc.130"
+date = 2026-12-20
+
+[[note]]
+kind = "upgrade"
+nl = "Een installatie die 0.7.0-rc.99 of ouder draait, vindt deze versie niet zelf, omdat haar eigen controle de fout nog heeft. Werk zo'n installatie eenmaal met de hand bij naar deze versie of later; daarna vindt zij nieuwe versies weer zelf."
+en = "An installation that runs 0.7.0-rc.99 or older does not find this version by itself, because its own check still has the fault. Update such an installation once by hand to this version or later; after that it finds new versions by itself again."
+pr = 1128
+since = "0.7.0-rc.130"
+date = 2026-12-20
+
+[[note]]
+kind = "new"
+nl = "Het scherm Team toont de bezetting van de planning: de uren die in afgeronde gesprekken zijn besteed ten opzichte van de uren dat agents ingepland stonden. Het cijfer is verborgen zolang er te weinig blokken of gesprekken achter staan en staat niet in het bestand of de API."
+en = "The Team screen shows the utilisation of the staffing plan: the hours spent in finished calls against the hours agents were scheduled. The figure is hidden while too few slots or calls stand behind it and it is not in the export file or the API."
+pr = 1152
+since = "0.7.0-rc.132"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Op de pagina Inrichting van de contact-center-koppeling verwijdert Verwijderen wat OpenPlanner in het contact center heeft aangemaakt, na het intypen van het voorvoegsel. Een flow wordt eerst als download aangeboden. Staat uit tot CONTACT_CENTER_PROVISIONING_WRITE aan staat."
+en = "On the contact-center connection's Setup page, Remove deletes what OpenPlanner created in the contact center once the prefix is typed. Each flow is offered as a download first. Switched off until CONTACT_CENTER_PROVISIONING_WRITE is on."
+pr = 1154
+since = "0.7.0-rc.133"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Een videoflow kan zelf kiezen hoe de deelnemer in het gesprek komt, of de weg naar het videoplatform zichtbaar is en welk soort taak het contactcenter krijgt; leeg volgt de dienst. Een afspraak houdt de keuzes van de revisie waaronder hij is gemaakt."
+en = "A video flow can choose how the participant joins the call, whether the way into the video platform is shown and which kind of task the contact center gets; empty follows the service. An appointment keeps the choices of the revision it was made under."
+pr = 1153
+since = "0.7.0-rc.134"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Heeft een dienst meer dan één flow voor afspraken, dan kiest de deelnemer op de boekingspagina eerst de soort afspraak; de standaardflow staat voorgeselecteerd. Een dienst met één flow ziet er hetzelfde uit."
+en = "When a service has more than one flow for appointments, the participant first chooses the kind of appointment on the booking page; the default flow is preselected. A service with one flow looks the same."
+pr = 1120
+since = "0.7.0-rc.135"
+date = 2026-12-21
+
+[[note]]
+kind = "improved"
+nl = "De onderwerpen van de geavanceerde instellingen staan nu in de volgorde waarin u een installatie in gebruik neemt, van inloggen en mail tot bewaartermijnen en sessies. Bovenaan noemt het blok 'Nog niet ingesteld' wat bij de reservemailserver of de Webex Service App nog ontbreekt."
+en = "The topics of Advanced settings now follow the order in which you take an installation into use, from login and mail to retention and sessions. At the top, the block 'Not set yet' names what the fallback mail server or the Webex Service App still lacks."
+pr = 1130
+since = "0.7.0-rc.135"
+date = 2026-12-21
+
+[[note]]
+kind = "improved"
+nl = "In de geavanceerde instellingen en de instellingen van een organisatie staan de bron en de grenzen van elke instelling onder 'Technische gegevens'. De vastzetting door de serverbeheerder en waarschuwingen blijven direct zichtbaar."
+en = "On Advanced settings and an organisation's settings, the source and the bounds of each setting now sit under 'Technical details'. The lock by the server operator and warnings stay in view."
+pr = 1130
+since = "0.7.0-rc.135"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Een monitor of script kan nu opvragen of een groep videoafspraken kan aannemen: GET /api/agent/v1/groups/{slug}/readiness geeft een oordeel (ready, not_ready, unverified, not_applicable) met codes voor wat niet in orde is, zonder inlog en zonder persoonsgegevens. Hiervoor is de nieuwe API-scope readiness:read, per client toe te kennen onder API-clients."
+en = "A monitor or script can now ask whether a group can take video appointments: GET /api/agent/v1/groups/{slug}/readiness gives a verdict (ready, not_ready, unverified, not_applicable) with codes for what is not in order, without a login and without personal data. It needs the new API scope readiness:read, granted per client under API clients."
+pr = 1145
+since = "0.7.0-rc.136"
+date = 2026-12-21
+
+[[note]]
+kind = "improved"
+nl = "Elke pagina die zichzelf ververst heeft een knop Pauzeer verversen. Kon de pagina drie keer achter elkaar niet worden bijgewerkt, dan staat er in woorden dat wat u ziet verouderd kan zijn, en leest een schermlezer dat één keer voor."
+en = "Every page that refreshes itself has a Pause updates button. When the page could not be updated three times in a row, it says in words that what you see may be out of date, and a screen reader reads that out once."
+pr = 1138
+since = "0.7.0-rc.137"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Koppeling controleren loopt voor een dienst met een gesprekstaak de eigen keten van het gesprek na in het contactcenter: kanaal, asset, berichtadres, berichtgebeurtenissen, flow, team en de capaciteit en sessies van medewerkers. De controle leest alleen en maakt geen proeftaak."
+en = "Check integration walks a conversation service's own chain in the contact center: channel, asset, message address, message events, flow, team and the staff's capacity and sessions. The check only reads and makes no probe task."
+pr = 1157
+since = "0.7.0-rc.138"
+date = 2026-12-21
+
+[[note]]
+kind = "known"
+nl = "Of de berichtenfunctie van het contactcenter aan staat is niet via de API te lezen; de controle toont daarom altijd een waarschuwing die naar Control Hub verwijst. Een abonnement dat OpenPlanner aanmaakt bevat de berichtgebeurtenissen nog niet."
+en = "Whether the contact center's messaging feature is on cannot be read through its API, so the check always shows a warning that points to Control Hub. A subscription OpenPlanner makes does not hold the message events yet."
+pr = 1157
+since = "0.7.0-rc.138"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Bij de meegeleverde identiteitsprovider wijzigt u het e-mailadres van een medewerker in het portaal: op de pagina van de medewerker en in de lijst met uitgenodigde mensen. De medewerker bevestigt het nieuwe adres via een e-mail; wie nog niet had ingelogd, krijgt de uitnodiging opnieuw."
+en = "With the bundled identity provider you change a staff member's e-mail address in the portal: on the staff member's page and in the list of invited people. The staff member confirms the new address through an e-mail; someone who had not logged in yet gets the invitation again."
+pr = 1158
+since = "0.7.0-rc.139"
+date = 2026-12-21
+
+[[note]]
+kind = "security"
+nl = "Een wijziging van een medewerker bij de meegeleverde identiteitsprovider schrijft alleen nog het gewijzigde gegeven. Wie wordt uitgeschakeld terwijl een collega op hetzelfde moment de rollen of het e-mailadres wijzigt, blijft uitgeschakeld."
+en = "A change to a staff member at the bundled identity provider now writes only the value that changed. Someone who is disabled while a colleague changes their roles or e-mail address at the same moment stays disabled."
+pr = 1158
+since = "0.7.0-rc.139"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "De superuser voegt onder Platform → Geavanceerde instellingen → Teksten talen toe, zet ze aan of uit en verwijdert ze. Een nieuwe taal staat uit tot u haar aanzet; wat nog niet vertaald is, toont Nederlands."
+en = "The superuser adds, switches on or off and deletes languages under Platform → Advanced settings → Texts. A new language is off until you switch it on; what is not translated yet shows Dutch."
+pr = 1088
+since = "0.7.0-rc.140"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Op de pagina van een afspraak staat boven het verloop een kaart Alle stappen: de gebeurtenissen, taken en verzoeken in één lijst op volgorde van tijd. Met Alleen problemen ziet u direct wat misging, zoals een mislukte meeting of een bericht dat niet aankwam."
+en = "The page of a booking now has an All steps card above the timeline: its events, jobs and requests in one list in order of time. Problems only shows at once what went wrong, such as a failed meeting or a message that did not arrive."
+pr = 1092
+since = "0.7.0-rc.141"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Als een deelnemer de link van het proefgesprek volgde en na enkele minuten niemand binnenkwam, toont de afspraak daar een waarschuwing over. De wachttijd stelt de organisatie in bij de instellingen (standaard 3 minuten)."
+en = "When a participant followed the trial call link and nobody entered after a few minutes, the booking shows a warning about it. The organisation sets the wait in its settings (3 minutes by default)."
+pr = 1092
+since = "0.7.0-rc.141"
+date = 2026-12-21
+
+[[note]]
+kind = "security"
+nl = "Naast de rechtencontrole controleert een tweede slot in de database elke rij die een verzoek of taak leest of schrijft tegen de organisatie waarvoor het werkt. Een rij van een andere organisatie wordt geweigerd: de pagina antwoordt met niet gevonden en de superuser ziet de beveiligingsgebeurtenis Grens tussen organisaties bewaakt."
+en = "Next to the permission check, a second lock in the database checks every row a request or job reads or writes against the organisation it works for. A row of another organisation is refused: the page answers not found, and the superuser sees the security event Organisation boundary enforced."
+pr = 1113
+since = "0.7.0-rc.142"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Op de pagina Inrichting van het contactcenter bleef de site bij sommige tenants op Onbekend staan, waardoor Toepassen niet beschikbaar was. De vergelijking leest de lijst van sites nu volledig."
+en = "On the contact center's Setup page the site stayed Unknown for some tenants, so Apply was not available. The comparison now reads the whole list of sites."
+pr = 1175
+since = "0.7.0-rc.144"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Een dienst met video neemt geen boekingen meer aan zolang de koppeling niet werkt: de pagina en de widget tonen dan geen tijden maar leggen uit dat boeken tijdelijk niet kan. Per organisatie is te kiezen om toch te boeken en de planners te waarschuwen (video_unavailable_policy). Platform: chain_check_max_age_hours en meeting_retry_attempts."
+en = "A service with video no longer takes bookings while its connection does not work: the page and the widget show no times and explain that booking is temporarily unavailable. An organisation can choose to book anyway and warn the planners (video_unavailable_policy). Platform settings: chain_check_max_age_hours and meeting_retry_attempts."
+pr = 1176
+since = "0.7.0-rc.145"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Toepassen op de pagina Inrichting maakt nu ook het entry point aan; Webex Contact Center weigerde het eerder omdat het versielabel van de flow ontbrak. Het entry point gebruikt altijd de laatst gepubliceerde versie van de flow."
+en = "Apply on the Setup page now makes the entry point as well; Webex Contact Center refused it before because the flow's version label was missing. The entry point always uses the flow's most recently published version."
+pr = 1188
+since = "0.7.0-rc.147"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Toepassen op de pagina Inrichting maakt de flow van OpenPlanner nu aan in het formaat dat Webex Contact Center verwacht; eerder werd die geweigerd. Bij een geweigerde flow staat de reden van het contactcenter nu op de pagina."
+en = "Apply on the Setup page now makes OpenPlanner's flow in the format Webex Contact Center expects; before, it was refused. When a flow is refused, the page now shows the contact center's reason."
+pr = 1188
+since = "0.7.0-rc.147"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Koppeling controleren kan de flow van een dienst met een gesprekstaak nu lezen; eerder kon de controle niet zien of die flow eerst een bericht stuurt."
+en = "Check integration can now read the flow of a conversation service; before, the check could not see whether that flow sends a message first."
+pr = 1188
+since = "0.7.0-rc.147"
+date = 2026-12-21
+
+[[note]]
+kind = "security"
+nl = "Geweigerde aanroepen van de machine-API tellen nu mee voor de limiet per client, en aanroepen zonder geldig token per IP-adres. Een client kan zo niet langer met herhaalde geweigerde aanroepen de auditlog vullen."
+en = "Refused calls to the machine API now count against the limit per client, and calls without a valid token per IP address. A client can no longer fill the audit log by repeating refused calls."
+pr = 1186
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "upgrade"
+nl = "De instelling Aanroepen machine-API per client telt nu alle aanroepen van een client samen; voorheen telde elk pad en elk team apart. Verhoog de limiet (standaard 120 per minuut, maximaal 600) als een bot of monitor veel teams per minuut opvraagt."
+en = "The setting Machine API calls per client now counts all calls of a client together; before, every path and every team counted separately. Raise the limit (default 120 a minute, at most 600) if a bot or monitor asks for many teams a minute."
+pr = 1186
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Bij een direct gesprek opent de knop op de wachtpagina nu het gesprek in de eigen pagina als de service daarvoor kiest. Eerder kwam de deelnemer in de webapp van het videoplatform terecht als de service die uitweg toestond. De terugknop leidt naar de wachtpagina."
+en = "For a direct call the button on the waiting page now opens the embedded call when the service has chosen it. Before, the participant ended up in the video platform's web app when the service allowed that way out. The back link leads to the waiting page."
+pr = 1192
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Een organisatie kan bij haar instellingen kiezen dat persoonsgegevens eerder dan 24 uur na de afspraak of annulering worden verwijderd, vanaf 1 uur. Zonder keuze blijft het 24 uur; langer of uitzetten kan niet. Een nieuwe termijn geldt ook voor bestaande afspraken."
+en = "In its settings an organisation can choose to have personal data deleted sooner than 24 hours after the appointment or cancellation, from 1 hour. Without a choice it stays 24 hours; longer or off is not possible. A new period also holds for existing appointments."
+pr = 1178
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Taken voor Webex Contact Center gebruiken nu het verzoekformaat dat Cisco sinds kort vereist. Zonder deze versie weigert het contact center elke afspraak met rejected_400; ook annuleringen en chatberichten gebruiken het nieuwe formaat."
+en = "Tasks for Webex Contact Center now use the request format that Cisco recently began to require. Without this version the contact center refuses every appointment with rejected_400; cancellations and chat messages use the new format too."
+pr = 1190
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "improved"
+nl = "Koppeling controleren toont bij een geweigerd proef-work item nu de reden van het contactcenter."
+en = "Check integration now shows the contact center's reason when the probe work item is refused."
+pr = 1190
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Een afspraak komt nu in de queue van zijn dienst: OpenPlanner stuurt de routeringswaarde mee in het work item en zijn flow leest die daar. Een eigen flow of een eerder geïmporteerde flow past u aan volgens stap 5 van Contactcenter inrichten."
+en = "An appointment now reaches its service's queue: OpenPlanner sends the routing value in the work item and its flow reads it there. Change a flow of your own, or one imported before, as step 5 of Setting up the contact center describes."
+pr = 1190
+since = "0.7.0-rc.148"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Het configuratiedocument bevat nu de toegevoegde talen en de eigen teksten van het platform, zodat ze mee verhuizen naar een andere installatie."
+en = "The configuration document now holds the languages you added and the platform's own texts, so they move to another installation with it."
+pr = 1173
+since = "0.7.0-rc.149"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Het wallboard is weer leesbaar als uw systeem geforceerde kleuren gebruikt (Windows-contrastthema): tekst en tegels volgen dan uw kleuren in plaats van lichte tekst op een lichte achtergrond."
+en = "The wallboard is readable again when your system uses forced colours (a Windows contrast theme): text and tiles follow your colours instead of light text on a light background."
+pr = 1185
+since = "0.7.0-rc.150"
+date = 2026-12-21
+
+[[note]]
+kind = "security"
+nl = "Een API-adres dat een organisatie in het portal intypt (Webex, contact center, sms-gateway) wordt bij elk gebruik opnieuw gecontroleerd: het moet publiek zijn en de aanroep gaat naar het gecontroleerde adres. Een intern of omgeleid adres wordt geweigerd voordat er iets is verstuurd."
+en = "An API address that an organisation types in the portal (Webex, contact center, SMS gateway) is checked again at every use: it must be public and the call goes to the address that was checked. An internal or redirected address is refused before anything is sent."
+pr = 980
+since = "0.7.0-rc.151"
+date = 2026-12-21
+
+[[note]]
+kind = "upgrade"
+nl = "Een API-adres van Webex, het contact center of de sms-gateway dat naar een intern adres wijst, werkt in productie niet meer. Een stand-in voor een platform op een intern adres blijft werken op een installatie die niet op productie staat."
+en = "An API address of Webex, the contact center or the SMS gateway that points at an internal address no longer works in production. A stand-in for a platform on an internal address keeps working on an installation that is not set to production."
+pr = 980
+since = "0.7.0-rc.151"
+date = 2026-12-21
+
+[[note]]
+kind = "security"
+nl = "De machine-API antwoordt op een team van een andere organisatie nu met 404 group_not_found, hetzelfde als op een onbekend team; dat was 403 insufficient_scope. Een team van de eigen organisatie buiten het bereik van de client blijft 403, en de geweigerde poging staat zoals eerder in de audit."
+en = "The machine API now answers a team of another organisation with 404 group_not_found, the same as an unknown team; it was 403 insufficient_scope. A team of the client's own organisation outside its reach stays 403, and the refused attempt is in the audit as before."
+pr = 1174
+since = "0.7.0-rc.152"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Een chatgesprek komt nu ook zonder routeringswaarde in de queue van zijn dienst als de organisatie één dienst met de taak Gesprek heeft. De flow die Toepassen maakt, beëindigde zo'n gesprek."
+en = "A chat conversation now reaches its service's queue without a routing value too, when the organisation has one service with the task Conversation. The flow that Apply makes ended such a conversation."
+pr = 1193
+since = "0.7.0-rc.153"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "Een omgeving kan zichzelf nu controleren met een proefboeking: python -m app.cli flow-check boekt een testgroep als deelnemer, bevestigt via de testmailbox, kijkt of er een vergadering is en annuleert weer, en meldt in codes welke stap faalde. De worker doet dit na elke update en elke 24 uur (flow_check_interval_hours) en een mislukking geeft een melding."
+en = "An environment can now check itself with a trial booking: python -m app.cli flow-check books a test group as a participant, confirms through the test mailbox, looks for the meeting and cancels again, and reports in codes which step failed. The worker does this after every update and every 24 hours (flow_check_interval_hours), and a failure raises an alert."
+pr = 1177
+since = "0.7.0-rc.154"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Een planner kan een afspraak die al is opgepakt in de wachtrij niet meer verplaatsen, annuleren of terugleggen bij de deelnemer. De planner ziet nu de melding om zelf contact op te nemen."
+en = "A planner can no longer move or cancel a booking that has been picked up in the queue, or ask its participant for a new time. The planner now sees the message to contact the participant."
+pr = 1197
+since = "0.7.0-rc.157"
+date = 2026-12-21
+
+[[note]]
+kind = "new"
+nl = "De worker controleert de SPF-, DKIM- en DMARC-records van elk afzenderdomein dat in gebruik is nu zelf opnieuw, standaard elke 24 uur (instelling Herhaalcontrole afzenderdomeinen). Wordt een record slechter, dan staat er een systeemgebeurtenis in het logboek; een eerste controle meldt niets."
+en = "The worker now re-checks the SPF, DKIM and DMARC records of every sender domain in use by itself, every 24 hours by default (setting Re-check of sender domains). When a record gets worse, a system event is logged; a first check reports nothing."
+pr = 985
+since = "0.7.0-rc.158"
+date = 2026-12-21
+
+[[note]]
+kind = "fixed"
+nl = "Het overzicht 'Afspraken vandaag per dienst' telt nu ook bevestigde afspraken op een gedeelde capaciteitspool mee."
+en = "The overview 'Bookings today per service' now also counts confirmed appointments on a shared capacity pool."
+pr = 1202
+since = "0.7.0-rc.161"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "De eerste mail om een afspraak te bevestigen heeft naast 'Afspraak bevestigen' nu ook een eigen link 'Dit was ik niet'. Die opent de pagina om de afspraak te annuleren; pas de knop op die pagina annuleert, dus een mailscanner die de link opent verandert niets."
+en = "The first email asking to confirm an appointment now has its own 'This wasn't me' link next to 'Confirm appointment'. It opens the page to cancel the appointment; only the button on that page cancels, so a mail scanner opening the link changes nothing."
+pr = 1205
+since = "0.7.0-rc.163"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "Een verplaatste afspraak blijft één afspraak in de agenda van de deelnemer: de nieuwe tijd vervangt de oude, en een annulering haalt de afspraak weg. Afspraken die vóór deze versie al verplaatst zijn, blijven zoals ze in de agenda staan."
+en = "A moved appointment stays one entry in the participant's calendar: the new time replaces the old one, and a cancellation removes it. Appointments moved before this version stay as they are in the calendar."
+pr = 1206
+since = "0.7.0-rc.165"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "De stappenindicator op de boekingspagina en in de widget noemt de laatste stap na het boeken nu 'Controleer uw e-mail' in plaats van 'Bevestigd'. De beheerpagina toont 'Bevestigd' alleen bij een afspraak die echt bevestigd is; een afspraak die nog op bevestiging wacht toont 'Bevestigen', en een geannuleerde of vervallen afspraak toont geen stappen."
+en = "The progress indicator on the booking page and in the widget now names the last step after booking 'Check your email' instead of 'Confirmed'. The management page shows 'Confirmed' only for an appointment that really is confirmed; one still awaiting confirmation shows 'Confirm', and a cancelled or lapsed appointment shows no steps."
+pr = 1207
+since = "0.7.0-rc.166"
+date = 2026-12-22
+
+[[note]]
+kind = "improved"
+nl = "Het Overzicht telt de afspraken van vandaag voor alle teams in één keer in de database, in plaats van per team. Met veel teams laadt de pagina daardoor sneller; de getallen blijven gelijk."
+en = "The Overview counts today's appointments for all teams at once in the database instead of team by team. With many teams the page loads faster; the figures stay the same."
+pr = 1209
+since = "0.7.0-rc.168"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "Toepassen maakt nu ook het entry point van een dienst met de taak Gesprek. Het contactcenter weigerde dat entry point eerder."
+en = "Apply now also makes the entry point of a service with the task Conversation. The contact center refused that entry point before."
+pr = 1211
+since = "0.7.0-rc.169"
+date = 2026-12-22
+
+[[note]]
+kind = "improved"
+nl = "De tekorten aan medewerkers op het Overzicht en in de lijst van teams worden voor alle teams samen uit de database gelezen, in plaats van per team. Met veel teams laden deze pagina's daardoor sneller; de getallen blijven gelijk."
+en = "The staff shortfalls on the Overview and in the list of teams are read from the database for all teams together instead of team by team. With many teams these pages load faster; the figures stay the same."
+pr = 1210
+since = "0.7.0-rc.169"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "Wordt een afspraak geannuleerd die nog niet per e-mail was bevestigd, bijvoorbeeld via 'Dit was ik niet', dan noemt de annuleringsmail geen naam meer en zit er geen agendabestand bij. Het adres was nooit bevestigd, dus het krijgt de ingevulde gegevens niet terug."
+en = "When an appointment that was not yet confirmed by email is cancelled, for example through 'This wasn't me', the cancellation email no longer names anyone and carries no calendar file. The address was never confirmed, so the details that were typed are not sent back to it."
+pr = 1212
+since = "0.7.0-rc.169"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "Een direct gesprek of een afspraak met een slot korter dan tien minuten krijgt nu ook een videogesprek. Webex weigerde een meeting korter dan tien minuten; het gesprek zelf mag korter duren."
+en = "A direct call or an appointment with a slot shorter than ten minutes now also gets its video call. Webex refused a meeting shorter than ten minutes; the call itself may be shorter."
+pr = 1213
+since = "0.7.0-rc.170"
+date = 2026-12-22
+
+[[note]]
+kind = "improved"
+nl = "De wachtkamer van de gesprekspagina toont de afspraak, telt af naar het begin en toont bij uitloop de contactgegevens. Op een telefoon staat het eigen beeld onder dat van de medewerker en kan het uit. Verlaten vraagt eerst om bevestiging, en wie de link in een mail-app opent, leest hoe die in de browser te openen."
+en = "The call page's waiting room shows the appointment, counts down to its start and shows the contact details when it runs late. On a phone the own picture sits below the staff member's and can be hidden. Leaving asks for confirmation first, and a participant who opens the link in a mail app reads how to open it in the browser."
+pr = 1216
+since = "0.7.0-rc.172"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "De koppelingscontrole waarschuwt nu als de Screen Pop van de flow de link naar het videogesprek niet in een nieuw browsertabblad opent. In het eigen tabblad haalt de link de medewerker uit de agent desktop en vraagt de browser of de site verlaten mag worden."
+en = "The integration check now warns when the flow's Screen Pop does not open the video call link in a new browser tab. In the desktop's own tab the link takes the staff member out of the agent desktop, and the browser asks whether to leave the site."
+pr = 1217
+since = "0.7.0-rc.173"
+date = 2026-12-22
+
+[[note]]
+kind = "fixed"
+nl = "Op een breed scherm vult het beeld van het videogesprek weer de ruimte naast de chat; het bleef een smalle strook bovenaan. Zonder chat en op smalle schermen verandert er niets."
+en = "On a wide screen the picture of the video call again fills the room beside the chat; it stayed a narrow strip at the top. Without the chat and on narrow screens nothing changes."
+pr = 1215
+since = "0.7.0-rc.174"
+date = 2026-12-22
+
+[[note]]
+kind = "improved"
+nl = "Op een groot scherm is het videogesprek in de eigen pagina breder dan de paginabreedte van de organisatie (tot 1920 pixels bij de standaard lettergrootte), zodat het beeld meegroeit met het scherm. De apparaatcheck, de wachtruimte en de andere pagina's houden de breedte van de organisatie."
+en = "On a large screen the video call in our own page is wider than the organisation's page width (up to 1920 pixels at the default font size), so the picture grows with the screen. The device check, the lobby and the other pages keep the organisation's width."
+pr = 1219
+since = "0.7.0-rc.176"
+date = 2026-12-22
+
+[[note]]
+kind = "improved"
+nl = "De pagina waarmee een deelnemer aan het videogesprek deelneemt, ververst zichzelf zolang het gesprek nog wordt klaargezet of nog niet open is: de knop verschijnt vanzelf, zonder op Status verversen te drukken."
+en = "The page a participant joins the video call from refreshes itself while the call is being prepared or not open yet: the button appears by itself, without pressing Refresh status."
+pr = 1218
+since = "0.7.0-rc.176"
+date = 2026-12-22
+
+[[note]]
+kind = "upgrade"
+nl = "De link naar het gesprek van een afspraak werkt nu tot vijf minuten na het einde van het tijdslot, in plaats van dertig. Een organisatie die meer uitloop wil, stelt dat in bij Instellingen (0 tot 30 minuten). Een direct gesprek houdt dertig minuten."
+en = "The link to the call of an appointment now works until five minutes after the end of the time slot, instead of thirty. An organisation that wants more overrun sets it under Settings (0 to 30 minutes). A direct call keeps thirty minutes."
+pr = 1218
+since = "0.7.0-rc.176"
+date = 2026-12-22
+
+[[note]]
+kind = "security"
+nl = "De meegeleverde proxy gebruikt een nieuwere versie van een logbibliotheek, waarin de lengtegrens voor logwaarden niet meer te omzeilen is."
+en = "The bundled proxy uses a newer version of a logging library, in which the length limit on log values can no longer be bypassed."
+pr = 1232
+since = "0.7.0-rc.177"
+date = 2026-12-22

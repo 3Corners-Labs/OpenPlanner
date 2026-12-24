@@ -1,6 +1,6 @@
 # 0087. The public website: static, built from the repository, shipped with every release
 
-Status: accepted (2026-10-31, `po:approved` on #271 and #285), requested by the product owner. Partly built: steps 1, 2, 3 and 3a are on `main` (#285, #289, #313, and step 2 in the PR named in *Build status*); the site is live on TransIP and deployed by the release (ADR 0113). What is left is step 4, host work by an administrator: HSTS in the host's response headers and the removal of the unused GitHub Pages settings; see *Build status*.
+Status: accepted (2026-10-31, `po:approved` on #271 and #285), requested by the product owner. Partly built: steps 1, 2, 3, 3a and 5 are on `main` (#285, #289, #313, the trust page of point 12 in #1241, and step 2 in the PR named in *Build status*); the site is live on TransIP and deployed by the release (ADR 0113). What is left of step 4 is host work by an administrator: the removal of the unused GitHub Pages settings (HSTS is sent since the deploy of `v0.7.0`); see *Build status*.
 Points 4 and 9 superseded, points 3 and 5 amended, by ADR 0110 (2026-11-02): the release list is also read live from GitHub, the roadmap lists no ADRs, a missing deploy configuration fails. Points 5 and 6 were superseded by ADR 0111 (GitHub Pages) the same day, which ADR 0113 partly withdraws: TransIP stays, deployed by the git push of points 5 and 6 at minor and major releases only.
 Step 3a is merged (#313). Note (2026-11-01 review): the *Settings* section's reference to
 "point 9" for the accessibility targets means point 11.
@@ -105,6 +105,33 @@ already has a design language (ADR 0060 mark, ADR 0020 tokens, NL Design System 
    server. Until then the structural test of point 2 guards `lang`, `alt`, headings, labels
    and the CSP.
 
+12. **A trust page gathers the evidence per topic (step 5, amends point 10).** Point 10's
+    table on the main page became, with the redesign of 2026-12-23, a short section *Wat er
+    gebouwd is, en hoe het getest wordt*. A page of its own, `/vertrouwen/` and `/en/trust/`,
+    holds the detail for whoever has to judge OpenPlanner against their own framework: per
+    topic (accessibility, personal data, sign-in, audit and logging, supply chain, reporting a
+    vulnerability, penetration test, hosting) **what is built**, **how it is tested** (the
+    test, pipeline or document that shows it, linked into the repository) and **what is not
+    done yet** (for example the manual screen-reader passes of `docs/a11y-audit.md`, the
+    external penetration test, a `security.txt` on the installation), with the sources:
+    `docs/dataflow.md`, `docs/threat-model.md`, `SECURITY.md`, `docs/asvs.md`, the checklists
+    of `docs/assurance/` and the SBOMs on the release page. Rules for the page:
+    - **No claim of conformity.** The page names no norm as something OpenPlanner meets,
+      follows or is certified for (WCAG, AVG/GDPR, BIO, NCSC, ISO, ASVS). A norm is named only
+      where it describes the tool or the evidence (the axe-core rules a test runs, the ASVS
+      IDs a document maps), and the page says once, at its top, that it describes facts and
+      that the reader judges the fit with their own framework. A test fails on the phrases
+      that claim conformity ("voldoet aan", "conform", "compliant", "certified" and their
+      kin) in the page's texts.
+    - **Every topic has all three parts.** A topic without a "not done yet" says so in words
+      ("nothing open that we know of"), never by leaving the list out; a test fails on a topic
+      without evidence links or without that list.
+    - **Every repository link exists** (the test of point 10 reads the page's texts too).
+    - It is a page of the same site: the same layout, CSP, no cookie, no script of its own
+      (the page needs none), the same accessibility checks of step 2 in `e2e/site.ts`, and a
+      place in the sitemap, in `llms.txt` and in the footer; the main page's section links to
+      it.
+
 ## Settings
 
 None in the application: the website is outside it (point 6).
@@ -127,7 +154,8 @@ accessibility targets of point 9.
 | 2 | The site's pages in the Playwright lane: `e2e/tests/site.spec.ts` (axe at rest, with the live release list and with the demo finished, keyboard walk of the skip link, the demo and the tour, reduced motion, 320 px reflow, no cookie or storage and no third origin, in nl and en, in all three browsers), `e2e/host/serve-site.mjs` serving `site/dist`, `e2e/site.ts`, the site's two pages in `e2e/scripts/lighthouse.mjs` (score ≥ 95), the build step and mounts in the `e2e-browser` job of `ci.yml`. The pages sit in `e2e/site.ts`, not in `e2e/pages.json`: they are on another origin and their language is the path, not `?lang=` (point 3). It found three defects, fixed with it: the demo's day buttons did not contain their visible text in their name (WCAG 2.5.3), the tour's play button stayed visible under reduced motion (`.btn` overrode `hidden`), and the heading `.sub`, white for the dark band, was white on the light releases section too (ADR 0116 step 9; the scan runs in light and dark colours) | #968 | merged |
 | 3 | Recorded walkthrough of the real interface at release time (`e2e/tour/`, `.github/workflows/tour.yml`, `.github/actions/e2e-stack`, `tour.webm`, poster, captions nl/en, the newest recording on the page) | #289 | merged; first recording on `v0.4.0-rc.86` (dispatched) |
 | 3a | Stills of the main chapters as a gallery of the real screens, and the architecture plate (who uses it, the server, the systems around it, what goes where) in the enterprise section | #313 | merged 2026-11-01 |
-| 4 | TransIP: deploy key on the package, environment `website` with the remote, DNS for `openplanner.nl` and `www`, HTTPS and the response headers (HSTS, CSP, Referrer-Policy) in `.htaccess` (host work) | | planned (partly done 2026-12-19): the environment `website` holds its variables and key, the release deploy ran green on `v0.6.0`, HTTPS answers and `http://` redirects, the headers carry CSP, Referrer-Policy, nosniff and frame options. Open: `Strict-Transport-Security` (absent from the response) and removing the environment `github-pages` and the Pages settings that ADR 0111 left (an administrator, ADR 0113 step 4) |
+| 4 | TransIP: deploy key on the package, environment `website` with the remote, DNS for `openplanner.nl` and `www`, HTTPS and the response headers (HSTS, CSP, Referrer-Policy) in `.htaccess` (host work) | | planned (partly done 2026-12-19): the environment `website` holds its variables and key, the release deploy ran green on `v0.6.0`, HTTPS answers and `http://` redirects, the headers carry CSP, Referrer-Policy, nosniff and frame options. `Strict-Transport-Security` is sent since the release deploy of `v0.7.0` (2026-12-23, one year, from `site/root/.htaccess` of ADR 0113 step 4b). Open: removing the environment `github-pages` and the Pages settings that ADR 0111 left (an administrator, ADR 0113 step 4c) |
+| 5 | The trust page (point 12): `site/templates/trust.html`, the texts under `trust` in `site/content/{nl,en}.json`, the link from the main page's built-and-tested section and from the footer, the page in the sitemap and `llms.txt`. With it, the pages beside the main page share one frame (`site/templates/_page.html`) with one head (`_page_head.html`, one copy of the policy), the pages beside it one register (`PAGES` in `scripts/build_site.py`, which also gives the other language's address); one test holds every built page to the site's rules (`test_every_page_keeps_the_sites_rules`). Checks: `tests/scripts/test_build_site_trust.py` (three parts per topic, no phrase that claims conformity), `e2e/tests/site-trust.spec.ts` with the shared steps of `e2e/site-steps.ts`, the page in `e2e/site.ts` and Lighthouse | #1241 | merged |
 
 ## Consequences
 

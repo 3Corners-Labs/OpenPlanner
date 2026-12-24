@@ -329,7 +329,8 @@ the contact-centre administrator adds in Flow Designer:
    a **Case** on `kind` before the queue, with a branch `probe` that goes straight to **End
    Flow**. OpenPlanner ends the probe itself; without the branch an agent may see it for a moment.
 3. **Screen Pop.** Add a **Screen Pop** activity with the URL `meetingLink`, so the agent opens
-   the video call in one click.
+   the video call in one click. Set its **Screen Pop Display Settings** to **New browser tab**: in the desktop's own tab the
+   link takes the agent out of the agent desktop, and the browser asks *Leave site?*.
 
 Publish the flow, then click **Check integration** again.
 
@@ -497,6 +498,18 @@ and makes no meeting. The integration check also reports for such a service whet
 option is on (a warning when it is not). That does not say that live captions work in the call
 page: try that in a real call. *Conversation* as the kind of task can be chosen only for a
 service that uses the call page; as long as the service does not use it, it makes work items.
+
+**The waiting room.** After the click that joins, the participant waits until a staff member lets
+them in. The waiting room shows their own picture large, the appointment (when and which team), how
+many minutes are left until it begins and that nobody sees or hears them yet. When it takes longer
+than the organisation's setting *Minutes after the start of the appointment before the waiting room
+shows the contact details* (5 by default, 1 to 30), the page says that it takes longer than usual and
+shows the organisation's contact details. Pressing **Leave the waiting room** or **Leave the call**
+first asks whether that is really meant. In the call, **Own picture** under **Devices** hides the participant's own
+picture; the camera stays on. On a phone held upright the own picture lies under the staff member's,
+not over it. When the participant opens the link in the built-in browser
+of a mail or social media app, where camera and microphone often fail, the page explains how to open
+the link in Safari or Chrome.
 
 **The chat beside the call.** When the task is a *conversation*, the call page has a side bar with
 the chat of that appointment, in every state after the start, also when the picture cannot be set

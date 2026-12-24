@@ -731,6 +731,11 @@ class BookingRow(Base):
     # timestamp, no personal data and not a purged field: the purge reads it to know that the
     # guest's name has to be replaced at the platform (``rename_guest``).
     guest_minted_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    # Migration 0134: the booking whose id names the participant's calendar event, carried on by
+    # a move (NULL is the booking itself), and the event's revision (RFC 5545 UID and SEQUENCE).
+    # No foreign key, as for the flow columns: a plain ALTER on the large table. No PII.
+    calendar_origin_id: Mapped[int | None] = mapped_column(Integer)
+    calendar_sequence: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
     __table_args__ = (
         Index("ix_bookings_slot_status", "slot_id", "status"),

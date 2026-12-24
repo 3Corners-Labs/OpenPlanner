@@ -1,9 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "De weekkaart van de bezetting, bij een dienst en bij een pool, noemt de tijdzone waarin de tijden gelden. Raakt een blok het uur dat bij het vooruitzetten van de klok niet bestaat, dan staat er een melding met de dag en de blokken."
-en = "The weekly staffing card, for a service and for a pool, names the time zone its times are read in. When a block touches the hour that does not exist when the clocks go forward, a note names the day and the blocks."
-
-[[note]]
-kind = "improved"
-nl = "Na het opslaan van een andere tijdzone bij een pool zegt de bevestiging dat de weekblokken hun lokale tijden behouden en dus op andere momenten vallen."
-en = "After you save another time zone for a pool, the confirmation says that the weekly blocks keep their local times and so fall at other moments."
