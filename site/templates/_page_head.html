@@ -34,8 +34,8 @@
 <link rel="icon" href="{{ base }}static/brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{{ base }}static/brand/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="{{ base }}static/brand/apple-touch-icon.png">
-<link rel="stylesheet" href="{{ base }}static/site.css">
-<script src="{{ base }}static/site.js" defer></script>
+<link rel="stylesheet" href="{{ base }}{{ asset['site.css'] }}">
+<script src="{{ base }}{{ asset['site.js'] }}" defer></script>
 {%- for block in structured_data %}
 <script type="application/ld+json">{{ block | tojson }}</script>
 {%- endfor %}

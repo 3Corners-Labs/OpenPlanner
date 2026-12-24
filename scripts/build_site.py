@@ -17,6 +17,7 @@ Run ``make site`` (output in ``site/dist/``), or::
 """
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess  # noqa: S404 - only for git's CalledProcessError
@@ -174,6 +175,20 @@ def recording(media: Path, chapters: Path = CHAPTERS) -> Recording | None:
         seconds=int(meta.get("seconds", 0)),
         screens=screens,
     )
+
+
+VERSIONED = ("site.css", "site.js")
+"""The stylesheet and script every page links to. Their address carries a hash of their
+content, so a browser that kept an older copy (the host lets it, for an hour) fetches the new one
+with the first page of a new build instead of mixing new HTML with old styles."""
+
+
+def asset_versions(static: Path) -> dict[str, str]:
+    """Map each of ``VERSIONED`` to its address under ``static/`` with a content hash."""
+    return {
+        name: f"static/{name}?v={hashlib.sha256((static / name).read_bytes()).hexdigest()[:12]}"
+        for name in VERSIONED
+    }
 
 
 def brand_mark() -> Markup:
@@ -488,6 +503,7 @@ def build(
         trim_blocks=True,
         lstrip_blocks=True,
     )
+    env.globals["asset"] = asset_versions(SITE / "static")
     template = env.get_template("index.html")
     built = datetime.now(tz=UTC)
     if out.exists():

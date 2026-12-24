@@ -1,5 +1,6 @@
 """The public website builds from site/ and keeps the rules of ADR 0087."""
 
+import hashlib
 import json
 import re
 from datetime import UTC, date, datetime
@@ -552,7 +553,22 @@ def test_a_preview_from_a_sub_path_finds_its_assets_from_every_page(tmp_path: Pa
         depth = len(page.parent.relative_to(tmp_path).parts)
         root = "../" * depth if depth else "./"
         html = page.read_text(encoding="utf-8")
-        assert f'href="{root}static/site.css"' in html, page
+        assert f'href="{root}static/site.css?v=' in html, page
+
+
+def test_the_stylesheet_and_script_addresses_change_with_their_content(tmp_path: Path) -> None:
+    """A browser that kept an older stylesheet fetches the new one with the new HTML."""
+    build(tmp_path, None, "", notes=NOTES)
+
+    html = (tmp_path / "index.html").read_text(encoding="utf-8")
+    for name in build_site.VERSIONED:
+        digest = hashlib.sha256((tmp_path / "static" / name).read_bytes()).hexdigest()[:12]
+        assert f'"/static/{name}?v={digest}"' in html, name
+    changed = tmp_path / "changed"
+    changed.mkdir()
+    for name in build_site.VERSIONED:
+        (changed / name).write_text("/* other */", encoding="utf-8")
+    assert build_site.asset_versions(changed) != build_site.asset_versions(tmp_path / "static")
 
 
 def test_the_kinds_have_one_list() -> None:
