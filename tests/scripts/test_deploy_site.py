@@ -141,15 +141,27 @@ def _workflow(name: str = "main.yml") -> dict[str, Any]:
 
 
 def test_only_the_two_deploy_jobs_hold_the_website_environment() -> None:
-    """The deploy key is reachable by `deploy-site` for `vX.Y.0` and by the hand publish (ADR 0154)."""
+    """The deploy key is reachable by `deploy-site` for `vX.Y.0` and by the hand publish (ADR 0154).
+
+    The environment accepts `main`, so any workflow on main that names it would get the key: every
+    workflow file is read, and the holders are exactly these two jobs.
+    """
+    import yaml
+
+    root = Path(__file__).resolve().parents[2]
+    holders = set()
+    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        jobs = yaml.safe_load(path.read_text()).get("jobs", {})
+        for name, job in jobs.items():
+            if "website" in str(job.get("environment", "")):
+                holders.add(f"{path.name}:{name}")
+    assert holders == {"main.yml:deploy-site", "site.yml:deploy"}
     jobs = _workflow()
-    holders = [name for name, job in jobs.items() if "website" in str(job.get("environment", ""))]
-    assert holders == ["deploy-site"]
     assert "publish == 'true'" in jobs["deploy-site"]["if"]
     assert "pages" not in jobs
-    publish = _workflow("site.yml")
-    holders = [name for name, job in publish.items() if "website" in str(job.get("environment", ""))]
-    assert holders == ["deploy"]
+    for job in (jobs["deploy-site"], _workflow("site.yml")["deploy"]):
+        assert job["concurrency"]["group"] == "publish-website"
+        assert any(step.get("uses") == "./.github/actions/deploy-site" for step in job["steps"])
 
 
 def test_the_hand_publish_runs_from_main_only_and_builds_as_the_release_does() -> None:

@@ -1,0 +1,53 @@
+name: deploy website
+description: >-
+  Push the built website to the web host (ADR 0087 point 5, ADR 0113). Shared by the job
+  `deploy-site` of main.yml (every vX.Y.0) and the hand publish site.yml (ADR 0154), so both
+  deploy the same way. Takes the artifact `site-dist` of the same run; the job that uses it
+  checks out the repository first and runs in the environment `website`, which holds the inputs.
+
+inputs:
+  remote:
+    description: SITE_DEPLOY_REMOTE, the host's repository user@host:path.git.
+    required: false
+    default: ""
+  known-hosts:
+    description: SITE_DEPLOY_KNOWN_HOSTS, the host's key lines.
+    required: false
+    default: ""
+  dir:
+    description: SITE_DEPLOY_DIR, the web root inside the repository (empty is its root).
+    required: false
+    default: ""
+  branch:
+    description: SITE_DEPLOY_BRANCH, the host's production branch (empty is the default branch).
+    required: false
+    default: ""
+  key:
+    description: SITE_DEPLOY_KEY, the private deploy key.
+    required: false
+    default: ""
+  required:
+    description: '"true" in the real repository: a missing remote or key fails (ADR 0110 point 5).'
+    required: true
+  label:
+    description: What is deployed, for the host's commit message (a tag, or "main").
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: site-dist
+        path: site/dist
+    - name: deploy to the web host (git push; fails without the remote and the key)
+      shell: bash
+      env:
+        SITE_DEPLOY_REMOTE: ${{ inputs.remote }}
+        SITE_DEPLOY_KNOWN_HOSTS: ${{ inputs.known-hosts }}
+        SITE_DEPLOY_DIR: ${{ inputs.dir }}
+        SITE_DEPLOY_BRANCH: ${{ inputs.branch }}
+        SITE_DEPLOY_KEY: ${{ inputs.key }}
+        SITE_DEPLOY_REQUIRED: ${{ inputs.required }}
+        LABEL: ${{ inputs.label }}
+      run: scripts/deploy-site.sh site/dist "${LABEL} ${GITHUB_SHA::12}"

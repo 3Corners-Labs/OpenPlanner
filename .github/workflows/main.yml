@@ -384,8 +384,8 @@ jobs:
 
   # ADR 0087 and ADR 0113: the public website, openplanner.nl. Built from site/ on every merge
   # to main and on every release tag, with the releases baked in; the tarball goes on the
-  # release the tag made. Only a minor or major release (vX.Y.0) goes live, by the job
-  # `deploy-site`.
+  # release the tag made. A minor or major release (vX.Y.0) goes live, by the job
+  # `deploy-site`; between releases the hand publish site.yml puts main live (ADR 0154).
   site:
     name: public website (build, attach)
     # On a merge to main it waits for `candidate`, so the release candidate that merge made is
@@ -449,9 +449,10 @@ jobs:
           retention-days: 1
 
   # ADR 0113: openplanner.nl stays on the TransIP web hosting package; a `git push` to its
-  # repository deploys it. The environment `website` accepts only release tags v*.*.* and holds
-  # the remote, the host key and the deploy key. A missing one fails this job (ADR 0110 point
-  # 5), on the release tag and not on every merge.
+  # repository deploys it. The environment `website` accepts release tags v*.*.* and the branch
+  # main (the hand publish site.yml, ADR 0154) and holds the remote, the host key and the deploy
+  # key. A missing one fails this job (ADR 0110 point 5), on the release tag and not on every
+  # merge. It shares the concurrency group of site.yml, so two deploys never race to the host.
   deploy-site:
     name: public website (deploy to the web host)
     needs: [site]
@@ -459,23 +460,24 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: website
+    concurrency:
+      group: publish-website
+      cancel-in-progress: false
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: site-dist
-          path: site/dist
-      - name: deploy to the web host (git push; fails without the remote and the key)
-        env:
-          SITE_DEPLOY_REMOTE: ${{ vars.SITE_DEPLOY_REMOTE }}
-          SITE_DEPLOY_KNOWN_HOSTS: ${{ vars.SITE_DEPLOY_KNOWN_HOSTS }}
-          SITE_DEPLOY_DIR: ${{ vars.SITE_DEPLOY_DIR }}
-          SITE_DEPLOY_BRANCH: ${{ vars.SITE_DEPLOY_BRANCH }}
-          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
-          SITE_DEPLOY_REQUIRED: ${{ github.repository == '3Corners-Labs/OpenPlanner' }}
-        run: scripts/deploy-site.sh site/dist "${GITHUB_REF_NAME} ${GITHUB_SHA::12}"
+          persist-credentials: false
+      - uses: ./.github/actions/deploy-site
+        with:
+          remote: ${{ vars.SITE_DEPLOY_REMOTE }}
+          known-hosts: ${{ vars.SITE_DEPLOY_KNOWN_HOSTS }}
+          dir: ${{ vars.SITE_DEPLOY_DIR }}
+          branch: ${{ vars.SITE_DEPLOY_BRANCH }}
+          key: ${{ secrets.SITE_DEPLOY_KEY }}
+          required: ${{ github.repository == '3Corners-Labs/OpenPlanner' }}
+          label: ${{ github.ref_name }}
 
   # ADR 0051: same gate as in ci.yml, for the jobs that run only on main.
   deprecations:

@@ -3,21 +3,17 @@ name: publish website
 # ADR 0154: publish openplanner.nl from main between releases. The site is not part of the
 # product an operator runs, so a change to its text, design or logo need not wait for the next
 # minor release (ADR 0113 keeps publishing it at every `vX.Y.0` as well). Started by hand
-# (Actions → publish website → Run workflow, branch main); only main can publish, and only a
-# reviewed, merged commit is on main (ruleset `main`, merge queue). The build is the same recipe
-# as the job `site` of main.yml (scripts/site-ci-build.sh); the deploy is the same script as
-# its job `deploy-site`, in the environment `website`.
+# (Actions → publish website → Run workflow, branch main); only main can publish, and a commit
+# reaches main only through a pull request with the required checks (ruleset `main`, merge
+# queue). The build is the same recipe as the job `site` of main.yml (scripts/site-ci-build.sh),
+# the deploy the same action as its job `deploy-site` (.github/actions/deploy-site), in the
+# environment `website`.
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-# One publish at a time; a second waits rather than racing the first to the host.
-concurrency:
-  group: publish-website
-  cancel-in-progress: false
 
 env:
   # renovate: datasource=github-releases depName=astral-sh/uv
@@ -61,22 +57,23 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: website
+    # One deploy at a time, this one or a release's `deploy-site` (same group): a second waits
+    # rather than racing the first to the host.
+    concurrency:
+      group: publish-website
+      cancel-in-progress: false
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: ./.github/actions/deploy-site
         with:
-          name: site-dist
-          path: site/dist
-      - name: deploy to the web host (git push; fails without the remote and the key)
-        env:
-          SITE_DEPLOY_REMOTE: ${{ vars.SITE_DEPLOY_REMOTE }}
-          SITE_DEPLOY_KNOWN_HOSTS: ${{ vars.SITE_DEPLOY_KNOWN_HOSTS }}
-          SITE_DEPLOY_DIR: ${{ vars.SITE_DEPLOY_DIR }}
-          SITE_DEPLOY_BRANCH: ${{ vars.SITE_DEPLOY_BRANCH }}
-          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
-          SITE_DEPLOY_REQUIRED: ${{ github.repository == '3Corners-Labs/OpenPlanner' }}
-        run: scripts/deploy-site.sh site/dist "main ${GITHUB_SHA::12}"
+          remote: ${{ vars.SITE_DEPLOY_REMOTE }}
+          known-hosts: ${{ vars.SITE_DEPLOY_KNOWN_HOSTS }}
+          dir: ${{ vars.SITE_DEPLOY_DIR }}
+          branch: ${{ vars.SITE_DEPLOY_BRANCH }}
+          key: ${{ secrets.SITE_DEPLOY_KEY }}
+          required: ${{ github.repository == '3Corners-Labs/OpenPlanner' }}
+          label: main

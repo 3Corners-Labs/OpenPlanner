@@ -29,4 +29,5 @@ else
   echo "::notice::no release carries a recording yet; the page says it is coming"
 fi
 
-uv run python -m scripts.build_site --out "$dist" --releases "$tmp/releases.json" --commit "$commit"
+# The build reads nothing from GitHub, so it runs without the token.
+env -u GH_TOKEN uv run python -m scripts.build_site --out "$dist" --releases "$tmp/releases.json" --commit "$commit"

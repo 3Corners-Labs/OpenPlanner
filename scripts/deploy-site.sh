@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the built website by a git push to the web host's repository (ADR 0087 point 5,
-# at a minor or major release only: ADR 0113).
+# at a minor or major release, ADR 0113, or by hand from main, ADR 0154).
 #
 # Usage: scripts/deploy-site.sh <dist directory> <version label>
 #
