@@ -211,12 +211,20 @@ for (const site of SITE_PAGES) {
         await page.setViewportSize({ width, height: 812 });
         await open(page, site);
         await page.locator('details.fold').evaluateAll((folds) => folds.forEach((f) => ((f as HTMLDetailsElement).open = true)));
-        // A region that scrolls sideways hides content behind its edge; the layout adapts instead.
-        const sideways = await page.evaluate(() =>
-          [...document.querySelectorAll('body *')]
-            .filter((e) => e.scrollWidth > e.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowX))
-            .map((e) => e.className),
-        );
+        // Neither the page nor a region scrolls sideways or cuts content off at its edge: the layout
+        // adapts instead. The exceptions: a one-line label that ends in an ellipsis on purpose, and
+        // text kept for a screen reader only (a 1 px box, such as the table's head on a phone).
+        const sideways = await page.evaluate(() => {
+          const root = document.documentElement;
+          const regions = [...document.querySelectorAll('body *')]
+            .filter((e) => e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1)
+            .filter((e) => {
+              const style = getComputedStyle(e);
+              return /(auto|scroll|hidden|clip)/.test(style.overflowX) && style.textOverflow !== 'ellipsis';
+            })
+            .map((e) => e.className);
+          return root.scrollWidth > root.clientWidth ? ['document', ...regions] : regions;
+        });
         expect(sideways).toEqual([]);
         for (const item of await page.locator('.top__nav a, .standards tbody tr').all()) {
           const box = await item.boundingBox();
