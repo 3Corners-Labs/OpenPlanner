@@ -1,0 +1,82 @@
+name: publish website
+
+# ADR 0154: publish openplanner.nl from main between releases. The site is not part of the
+# product an operator runs, so a change to its text, design or logo need not wait for the next
+# minor release (ADR 0113 keeps publishing it at every `vX.Y.0` as well). Started by hand
+# (Actions → publish website → Run workflow, branch main); only main can publish, and only a
+# reviewed, merged commit is on main (ruleset `main`, merge queue). The build is the same recipe
+# as the job `site` of main.yml (scripts/site-ci-build.sh); the deploy is the same script as
+# its job `deploy-site`, in the environment `website`.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a second waits rather than racing the first to the host.
+concurrency:
+  group: publish-website
+  cancel-in-progress: false
+
+env:
+  # renovate: datasource=github-releases depName=astral-sh/uv
+  UV_VERSION: "0.13.6"
+  # renovate: datasource=python-version depName=python
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  build:
+    name: public website (build)
+    # Any other branch is refused here, before anything is built; the environment `website`
+    # refuses it again for the deploy (ADR 0154 point 2).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the release notes page reads each note's candidate from the tags
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: uv sync --locked
+      - name: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/site-ci-build.sh site/dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-dist
+          path: site/dist
+          include-hidden-files: true   # .htaccess
+          retention-days: 1
+
+  deploy:
+    name: public website (deploy to the web host)
+    needs: [build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: website
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-dist
+          path: site/dist
+      - name: deploy to the web host (git push; fails without the remote and the key)
+        env:
+          SITE_DEPLOY_REMOTE: ${{ vars.SITE_DEPLOY_REMOTE }}
+          SITE_DEPLOY_KNOWN_HOSTS: ${{ vars.SITE_DEPLOY_KNOWN_HOSTS }}
+          SITE_DEPLOY_DIR: ${{ vars.SITE_DEPLOY_DIR }}
+          SITE_DEPLOY_BRANCH: ${{ vars.SITE_DEPLOY_BRANCH }}
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          SITE_DEPLOY_REQUIRED: ${{ github.repository == '3Corners-Labs/OpenPlanner' }}
+        run: scripts/deploy-site.sh site/dist "main ${GITHUB_SHA::12}"

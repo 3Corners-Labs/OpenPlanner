@@ -6,7 +6,8 @@ only a minor or major release publishes stays. Restores ADR 0087 points 5 and 6 
 `git push` to TransIP with a key in the environment `website`) and ADR 0110 point 5 (a missing
 deploy configuration fails), with the changes below. Partly built: steps 1 to 3a in #485, step 4a
 live since 2026-11-15 and step 4b in #965; what is left, step 4c, is configuration in GitHub by a
-repository administrator.
+repository administrator. Points 3 and 5 amended by ADR 0154: `main` can also be published by
+hand, and the environment `website` accepts the branch `main` as well as the release tags.
 
 ## Context
 

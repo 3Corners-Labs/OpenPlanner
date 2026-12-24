@@ -2360,7 +2360,8 @@ when a rule's channel is not configured.
 
 The website is static: `site/` in the repository, built by `scripts/build_site.py` and
 built by the job `site` of `main.yml` on every merge to `main` and on every release tag, and
-deployed by the job `deploy-site` at a minor or major release (`vX.Y.0`) only. It is hosted on a TransIP web hosting package, apart from the application; the application
+deployed by the job `deploy-site` at a minor or major release (`vX.Y.0`), or by hand from
+`main` with the workflow *publish website* (ADR 0154). It is hosted on a TransIP web hosting package, apart from the application; the application
 never reads from it and it never calls the application. TransIP deploys what is pushed to the
 package's git repository, so the deploy is a `git push` (`scripts/deploy-site.sh`): the job
 clones that repository, replaces the site files with the build, commits `site: <tag or branch>
@@ -2373,6 +2374,7 @@ clones that repository, replaces the site files with the build, commits `site: <
 | Tag `vX.Y.0` (minor or major) | the same, then `deploy-site` in the environment `website` | `site-X.Y.0.tar.gz` on the release, and the build pushed to TransIP; red when the environment lacks its remote or key |
 | Tag `vX.Y.Z` (also) | `tour` (`.github/workflows/tour.yml`): the e2e stack, `e2e/tour/tour.spec.ts`, the captions | `tour.webm`, `tour.jpg`, `tour.nl.vtt`, `tour.en.vtt`, `tour.json` and a still per main chapter (`tour-<chapter>.jpg`) on the release; the `site` job puts the newest one on the page, the stills as a gallery |
 | Release candidate (by hand) | *Actions → tour → Run workflow* with the `vX.Y.Z-rc.N` tag: candidates are tagged by `GITHUB_TOKEN` and start no workflow, so they are recorded only on request | the recording on that candidate; the next minor release puts it on the page |
+| By hand, between releases | *Actions → publish website → Run workflow*, branch `main` (`.github/workflows/site.yml`, ADR 0154): the same build (`scripts/site-ci-build.sh`), then the same deploy in the environment `website` | the head of `main` pushed to TransIP; refused on any other branch; the next `vX.Y.0` replaces it |
 | Pull request, fork | nothing (`main.yml` only) | a local `make site` is the preview |
 
 ### Once: the deploy settings
