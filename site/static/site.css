@@ -486,9 +486,10 @@ code, pre { font-family: var(--mono); }
 .status--planned { color: var(--muted); }
 .status--planned .status__dot { background: transparent; border: 2px solid currentColor; }
 .status--partly .status__dot { background: linear-gradient(90deg, currentColor 50%, transparent 50%); border: 1px solid currentColor; }
-/* Narrower than the table: each row becomes a card, so nothing scrolls sideways. The explicit
-   roles in the markup keep it a table for a screen reader, whatever display the cells get. */
-@media (max-width: 44rem) {
+/* When the fold is narrower than the table, each row becomes a card, so nothing scrolls sideways.
+   The query reads the room the table has, not the screen, so the gutters need no arithmetic. The
+   explicit roles in the markup keep it a table for a screen reader, whatever display the cells get. */
+@container (max-width: 44rem) {
   .table-scroll { overflow: visible; border: 0; border-radius: 0; background: none; }
   .standards { min-width: 0; }
   .standards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -587,7 +588,7 @@ code, pre { font-family: var(--mono); }
 @media (max-width: 56rem) { .paths { grid-template-columns: 1fr; } }
 
 /* Long detail folded away; the text stays in the page for readers and crawlers */
-.fold { margin-top: 2.5rem; border-top: 1px solid var(--line); }
+.fold { margin-top: 2.5rem; border-top: 1px solid var(--line); container-type: inline-size; }
 .section--dark .fold { border-color: var(--dark-line); }
 .fold > summary { cursor: pointer; padding: 1.1rem 0; font-weight: 600; font-size: 1.0625rem; list-style: none; display: flex; align-items: center; gap: .75rem; }
 .fold > summary::-webkit-details-marker { display: none; }

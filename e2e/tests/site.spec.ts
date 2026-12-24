@@ -206,21 +206,28 @@ for (const site of SITE_PAGES) {
       await expectNoAxeViolationsAtRest(page);
     });
 
-    test('a phone: every menu item and table row is in view, nothing scrolls sideways (1.4.10)', async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await open(page, site);
-      // A region that scrolls sideways hides content behind its edge; on a phone the layout adapts instead.
-      const sideways = await page.evaluate(() =>
-        [...document.querySelectorAll('body *')]
-          .filter((e) => e.scrollWidth > e.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowX))
-          .map((e) => e.className),
-      );
-      expect(sideways).toEqual([]);
-      for (const link of await page.locator('.top__nav a').all()) {
-        const box = await link.boundingBox();
-        expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
-      }
-    });
+    for (const width of [375, 740]) {
+      test(`${width} px: every menu item and table row is in view, nothing scrolls sideways (1.4.10)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 812 });
+        await open(page, site);
+        await page.locator('details.fold').evaluateAll((folds) => folds.forEach((f) => ((f as HTMLDetailsElement).open = true)));
+        // A region that scrolls sideways hides content behind its edge; the layout adapts instead.
+        const sideways = await page.evaluate(() =>
+          [...document.querySelectorAll('body *')]
+            .filter((e) => e.scrollWidth > e.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(e).overflowX))
+            .map((e) => e.className),
+        );
+        expect(sideways).toEqual([]);
+        for (const item of await page.locator('.top__nav a, .standards tbody tr').all()) {
+          const box = await item.boundingBox();
+          expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+        }
+        // The hero opens with the same kind of button, so on a phone the header leaves its own out.
+        const headerButton = page.locator('.top__tools .btn--primary');
+        if (width < 640) await expect(headerButton).toBeHidden();
+        else await expect(headerButton).toBeVisible();
+      });
+    }
 
     test('privacy: no cookie, no storage, no request beyond the page and GitHub', async ({ page, context }) => {
       const origins = new Set<string>();
