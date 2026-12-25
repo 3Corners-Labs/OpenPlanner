@@ -38,9 +38,53 @@ def test_v4_is_not_v3() -> None:
 
 
 def _run(tmp_path: Path, name: str, content: str) -> int:
+    """Run the gate on one input against a deny list of its own, not the live one."""
+    denylist = tmp_path / "denylist.json"
+    denylist.write_text(
+        json.dumps({"modules": [{"module": DENIED, "reason": "test"}]}), encoding="utf-8"
+    )
     path = tmp_path / name
     path.write_text(content, encoding="utf-8")
-    return gate.main([str(path)])
+    return gate.main(["--denylist", str(denylist), str(path)])
+
+
+def _cyclonedx(*purls: str) -> str:
+    """Return a CycloneDX document whose components carry these purls, named as syft names them."""
+    names = [p.split("/", 1)[1].split("@", 1)[0] for p in purls]
+    return json.dumps(
+        {"components": [{"name": n, "purl": p} for n, p in zip(names, purls, strict=True)]}
+    )
+
+
+def test_a_package_inside_a_denied_module_fails(tmp_path: Path) -> None:
+    """A generator that lists a package (``.../v3/jwt``) and not the module is still caught."""
+    sbom = _cyclonedx(
+        "pkg:golang/github.com/go-jose/go-jose/v3/jwt@v3.0.5",
+        "pkg:golang/golang.org/x/net@v0.65.0",
+    )
+    assert _run(tmp_path, "sbom.json", sbom) == 1
+
+
+def test_the_standard_library_alone_is_a_blind_sbom(tmp_path: Path) -> None:
+    """An SBOM that read only the toolchain version has seen no module and fails."""
+    assert _run(tmp_path, "sbom.json", _cyclonedx("pkg:golang/stdlib@go1.27.5")) == 1
+
+
+def test_a_truncated_sbom_is_a_parse_error(tmp_path: Path) -> None:
+    """A JSON input that does not parse is never read as build information."""
+    with pytest.raises(json.JSONDecodeError):
+        _run(tmp_path, "sbom.json", '{"components": [')
+
+
+def test_one_denied_input_fails_the_run_of_several(tmp_path: Path) -> None:
+    """CI passes the SBOM and the build information together; one hit fails both."""
+    clean = tmp_path / "clean.json"
+    clean.write_text(_cyclonedx("pkg:golang/golang.org/x/net@v0.65.0"), encoding="utf-8")
+    denylist = tmp_path / "denylist.json"
+    denylist.write_text(json.dumps({"modules": [{"module": DENIED, "reason": "t"}]}), "utf-8")
+    info = tmp_path / "buildinfo.txt"
+    info.write_text(f"\tdep\t{DENIED}\tv3.0.5\th1:x=\n", encoding="utf-8")
+    assert gate.main(["--denylist", str(denylist), str(clean), str(info)]) == 1
 
 
 def test_cyclonedx_with_the_module_nested_fails(tmp_path: Path) -> None:

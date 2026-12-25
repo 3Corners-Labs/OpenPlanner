@@ -6,7 +6,8 @@ the image is, not what a go.mod asks for: a CycloneDX or SPDX JSON SBOM of the i
 build information of the Go executable (``go version -m``). Identities are normalised before the
 comparison: a package URL's type, percent-encoding and case, its version, qualifiers and subpath
 are dropped, and a module path in a name or a ``dep``/``=>`` line is read the same way. A
-document that lists no Go module at all fails too: a blind SBOM must never pass.
+package inside a denied module (``.../v3/jwt``) is that module. A document that lists no Go
+module besides the standard library fails too: a blind SBOM must never pass.
 
 Usage: python3 -m scripts.check_sbom_denylist [--denylist FILE] INPUT [INPUT ...], where each
 INPUT is a CycloneDX JSON, an SPDX JSON or a ``go version -m`` text file.
@@ -21,6 +22,9 @@ from pathlib import Path
 from urllib.parse import unquote
 
 DEFAULT_DENYLIST = Path(__file__).with_name("sbom_denylist.json")
+NOT_A_MODULE = frozenset({"stdlib"})
+"""Names an SBOM gives the Go standard library: a cataloguer that read only the toolchain
+version has seen no module, so these do not count towards "this input lists Go modules"."""
 
 
 def module_from_purl(purl: str) -> str | None:
@@ -40,7 +44,6 @@ def module_from_purl(purl: str) -> str | None:
     if kind.lower() != "golang":
         return None
     rest = rest.split("#", 1)[0].split("?", 1)[0]
-    rest = rest.rsplit("@", 1)[0] if "@" in rest else rest
     return normalise(unquote(rest))
 
 
@@ -128,13 +131,15 @@ def read_input(path: Path) -> set[str]:
 
     Returns:
         Its normalised module paths.
+
+    Raises:
+        json.JSONDecodeError: The input looks like JSON but does not parse (a truncated SBOM),
+            so it fails for that reason and is never read as build information.
     """
     text = path.read_text(encoding="utf-8")
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError:
-        return modules_in_buildinfo(text)
-    return modules_in_sbom(document)
+    if text.lstrip().startswith(("{", "[")):
+        return modules_in_sbom(json.loads(text))
+    return modules_in_buildinfo(text)
 
 
 def denied(denylist: Path) -> dict[str, str]:
@@ -148,6 +153,24 @@ def denied(denylist: Path) -> dict[str, str]:
     """
     entries = json.loads(denylist.read_text(encoding="utf-8"))["modules"]
     return {normalise(entry["module"]): entry["reason"] for entry in entries}
+
+
+def hits(modules: set[str], rules: dict[str, str]) -> list[tuple[str, str]]:
+    """Return each listed module that is a denied module or a package inside one.
+
+    Args:
+        modules: Normalised module or package paths of one input.
+        rules: The deny list, normalised module path mapped to its reason.
+
+    Returns:
+        Sorted pairs of the listed path and the reason of the rule it falls under.
+    """
+    return sorted(
+        (module, reason)
+        for module in modules
+        for rule, reason in rules.items()
+        if module == rule or module.startswith(rule + "/")
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -167,16 +190,16 @@ def main(argv: list[str] | None = None) -> int:
     rules = denied(args.denylist)
     failed = False
     for path in args.inputs:
-        modules = read_input(path)
+        modules = read_input(path) - NOT_A_MODULE
         if not modules:
             sys.stderr.write(f"{path}: no Go module found; an SBOM that sees nothing cannot pass\n")
             failed = True
             continue
-        hits = sorted(modules & rules.keys())
-        for module in hits:
-            sys.stderr.write(f"{path}: {module} is denied: {rules[module]}\n")
-        failed = failed or bool(hits)
-        if not hits:
+        found = hits(modules, rules)
+        for module, reason in found:
+            sys.stderr.write(f"{path}: {module} is denied: {reason}\n")
+        failed = failed or bool(found)
+        if not found:
             sys.stdout.write(f"{path}: {len(modules)} Go modules, none denied\n")
     return 1 if failed else 0
 
