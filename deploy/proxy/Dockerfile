@@ -5,10 +5,12 @@
 # with a pinned Go toolchain (GOTOOLCHAIN, fetched and checksum-verified like any module) and
 # patched dependencies. Raise GOTOOLCHAIN when trivy reports the Go stdlib; drop it once the
 # builder image ships that Go or later. A patched version that Caddy's own go.mod does not carry
-# yet is required in waflog/go.mod, where Renovate tracks it and Go's minimal version selection
-# raises the whole build to it; a --replace pins one exactly and would also hold back a newer
-# version the graph needs, so it is only for a module the build must hold at one version.
-# Drop each requirement once Caddy's own go.mod carries that version or later:
+# yet is required in waflog/go.mod, and Go's minimal version selection raises the whole build
+# to it; a --replace pins one exactly and would also hold back a newer version the graph needs,
+# so it is only for a module the build must hold at one version. These requirements are
+# indirect, and Renovate leaves indirect Go requirements alone unless renovate.json enables
+# them, so check this list against the scanners when you raise Caddy. A version leaves this
+# list once Caddy's own go.mod carries it or later; go mod tidy keeps the line in go.mod:
 #   github.com/smallstep/certificates v0.31.0 and go.step.sm/crypto v0.96.1 (waflog/go.mod):
 #     they no longer import github.com/go-jose/go-jose/v3, which has no fixed release for
 #     GO-2026-6810 to GO-2026-6813 (CVE-2026-116585, -116586, -116587); Caddy's main branch moved
