@@ -81,6 +81,7 @@ DECISION_FILES = frozenset(
         "scripts/mutation_floors.json",
         "scripts/check_sbom_denylist.py",
         "scripts/sbom_denylist.json",
+        "scripts/vulnerability_watch.py",
         "scripts/guardrail_audit.py",
         "scripts/guardrail-fetch.sh",
         "scripts/report_issue.py",
@@ -90,8 +91,9 @@ DECISION_FILES = frozenset(
 )
 """Files whose every change is a decision: the agreements, the matrix, the gates, the watch on
 the guardrails with what it imports (ADR 0109), the minimum of the mutation test (ADR 0152),
-the deny list of modules an image may not carry with the check that reads it, the package
-file this script is imported through, and what decides which code of others comes in,
+the deny list of modules an image may not carry with the check that reads it, the priority
+rules of the vulnerability watch (ADR 0155), the package file this script is imported through,
+and what decides which code of others comes in,
 how soon and whether by itself (``renovate.json``, ADR 0150)."""
 
 DECISION_DIRECTORIES = (".github/", ".semgrep/")

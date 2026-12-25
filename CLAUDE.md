@@ -62,7 +62,7 @@ On merge to `main`:
 - `mutmut` on the critical modules of `scripts/mutation_floors.json` (rights, deletion of personal data, capacity, deadlines): each reaches ≥ 90% by itself, never as an average (ADR 0152). A new module that decides one of these joins the list in the PR that adds it. Every night `mutation.yml` runs all of `app/domain/` and `app/i18n/` and lists each module, without a minimum.
 - Image pushed to GHCR and signed keyless with `cosign`, SBOM attested; deployment verifies the signature (ADR 0006).
 Per PR also: `make pins` (every pinned version tracked by Renovate, actions pinned as `<sha> # vX.Y.Z`; ADR 0051) and the job `no deprecation warnings` (any deprecation annotation fails the run).
-Weekly: Renovate updates (security updates immediately, majors as their own PR), `freshness` (Renovate still running, no update PR older than 14 days), `trivy` on the running image, ZAP full scan against staging. Daily: alert if `purge_pii` backlog > 0.
+Weekly: Renovate updates (security updates immediately, majors as their own PR), `freshness` (Renovate still running, no update PR older than 14 days), ZAP full scan against staging. Daily: alert if `purge_pii` backlog > 0; the vulnerability watch (ADR 0155) scans the published images without the fixed-only filters and ranks findings by CISA KEV, EPSS, severity and fix (P0 the same day, P1 7 days, P2 30 days).
 
 ## Accessibility rules (WCAG 2.2 AA; axe is necessary, not sufficient)
 - All ARIA labels, roles and live regions live **inside** the shadow root; nothing relies on the host page.
