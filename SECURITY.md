@@ -49,5 +49,11 @@ Weekly: Renovate dependency updates; security updates are opened immediately. Ev
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly
 `freshness` workflow fails when Renovate stops running (ADR 0051).
 
+Daily: the published images are scanned again, without the CI filters that pass a vulnerability
+with no fixed release, and every finding is ranked by CISA's Known Exploited Vulnerabilities
+catalogue, its EPSS score, its severity and whether a fix exists (ADR 0155). We aim to answer a
+known-exploited vulnerability the same day, a likely or unfixable severe one within 7 days and
+another high one within 30 days.
+
 The image runs as a non-root user (uid 10001) with a read-only root filesystem; only the data
 volume is writable.
