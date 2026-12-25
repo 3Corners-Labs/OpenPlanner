@@ -169,8 +169,24 @@ def hits(modules: set[str], rules: dict[str, str]) -> list[tuple[str, str]]:
         (module, reason)
         for module in modules
         for rule, reason in rules.items()
-        if module == rule or module.startswith(rule + "/")
+        if module == rule or _inside(module, rule)
     )
+
+
+def _inside(path: str, module: str) -> bool:
+    """Return whether a path is a package of a module, not the module's next major version.
+
+    Args:
+        path: A normalised package or module path.
+        module: A normalised module path from the deny list.
+
+    Returns:
+        True for ``module/pkg``; False for ``module/v2``, which is another module in Go.
+    """
+    if not path.startswith(module + "/"):
+        return False
+    first = path[len(module) + 1 :].split("/", 1)[0]
+    return not (first[:1] == "v" and first[1:].isdigit())
 
 
 def main(argv: list[str] | None = None) -> int:

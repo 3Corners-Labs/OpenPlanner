@@ -136,3 +136,19 @@ def test_clean_buildinfo_passes(tmp_path: Path) -> None:
 def test_an_sbom_without_go_modules_fails_closed(tmp_path: Path) -> None:
     """An SBOM that saw no Go module (wrong image, failed cataloguer) never passes."""
     assert _run(tmp_path, "empty.json", json.dumps({"components": []})) == 1
+
+
+def test_the_next_major_version_of_a_denied_module_is_another_module() -> None:
+    """A rule for ``example.com/foo`` denies its packages, not ``example.com/foo/v2``."""
+    rules = {"example.com/foo": "test"}
+    assert gate.hits({"example.com/foo/v2"}, rules) == []
+    assert gate.hits({"example.com/foo/bar"}, rules) == [("example.com/foo/bar", "test")]
+
+
+def test_every_proxy_publish_checks_the_deny_list_before_signing() -> None:
+    """The release gate stays wired: both proxy calls opt in, and the check comes before signing."""
+    root = Path(__file__).resolve().parents[2]
+    main = (root / ".github/workflows/main.yml").read_text(encoding="utf-8")
+    assert main.count("context: deploy/proxy") == main.count('go-denylist: "true"') == 2
+    action = (root / ".github/actions/publish-image/action.yml").read_text(encoding="utf-8")
+    assert action.index("python3 -m scripts.check_sbom_denylist") < action.index("cosign sign")
