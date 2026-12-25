@@ -2948,7 +2948,7 @@ log says which; run it again by hand once CISA or FIRST answers).
 
 | Priority | Means | What to do |
 |---|---|---|
-| P0 | On CISA's list of exploited vulnerabilities | The same day: contain with the switch of the component (the call page: `EMBEDDED_CALL_ENABLED` off; the machine API: `AGENT_API_ENABLED=false`; anything else: `PROXY_WAF_MODE=block` or maintenance mode), then the fix as a patch release (above) |
+| P0 | On CISA's list of exploited vulnerabilities | The same day: the fix as a patch release (above), and a word to the operators so they contain their installation until it is updated. Containment is the operator's own action, with the switch of the component: in the portal the call page (`EMBEDDED_CALL_ENABLED` off) or the WAF (`PROXY_WAF_MODE` to block); on the host the machine API (`AGENT_API_ENABLED=false`) or `MAINTENANCE_MODE=true`. The maintainers switch nothing in an installation |
 | P1 | EPSS ≥ 0.10, critical, or severe without a fix | Within 7 days, as a patch. Without a fix: raise past it, replace or remove the dependency, and put it on `scripts/sbom_denylist.json` |
 | P2 | High, with a fix | Within 30 days, with the next release; usually a Renovate PR is already open |
 | P3 | Medium, low, unknown | Nothing beyond the Renovate updates |
