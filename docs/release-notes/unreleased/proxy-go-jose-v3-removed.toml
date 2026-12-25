@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "De meegeleverde TLS-proxy bevat de JOSE-bibliotheek v3 niet meer, waarvoor geen herstelde versie bestaat; zijn certificaatonderdelen gebruiken nu de herstelde v4."
+en = "The bundled TLS proxy no longer contains version 3 of the JOSE library, for which no fixed release exists; its certificate parts now use the fixed version 4."
