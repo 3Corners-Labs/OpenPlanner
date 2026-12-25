@@ -55,7 +55,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM caddy:2.11.9-alpine
 # Alpine's security updates the base tag does not carry yet, pinned like the Debian lines of
 # the app image: BusyBox (CVE-2026-140044, fixed from r32 on Alpine 3.24), OpenSSL
-# (CVE-2026-107494, CVE-2026-124709) and zlib (CVE-2026-4738, critical, fixed in 1.4-r0).
+# (CVE-2026-107494, CVE-2026-124709) and zlib (1.4-r0: Alpine's record of CVE-2026-4738, which
+# is in contrib/infback9, code libz does not contain; the pin clears the scanners' critical).
 # A later update removes the pinned version from the mirror; then raise or drop the line.
 # curl is not used (the health check uses busybox wget) and carries its own CVEs.
 # /internal-ca receives the public root of the internal authority (ADR 0112); /proxy-status the

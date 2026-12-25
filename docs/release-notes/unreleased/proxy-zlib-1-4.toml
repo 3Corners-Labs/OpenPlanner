@@ -1,4 +1,4 @@
 [[note]]
 kind = "security"
-nl = "De proxy bevat zlib 1.4, met de oplossing voor een kritieke kwetsbaarheid in de basisimage."
-en = "The proxy carries zlib 1.4, which fixes a critical vulnerability in its base image."
+nl = "De proxy bevat zlib 1.4. Scanners meldden een kritieke kwetsbaarheid in de oudere versie; de getroffen code zat niet in de bibliotheek die de proxy gebruikt."
+en = "The proxy carries zlib 1.4. Scanners reported a critical vulnerability in the older version; the affected code was not in the library the proxy uses."
