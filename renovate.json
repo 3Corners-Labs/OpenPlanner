@@ -89,6 +89,14 @@
       "groupName": "caddy"
     },
     {
+      "description": "The patched modules the proxy's build takes from waflog/go.mod until Caddy's own go.mod carries them (deploy/proxy/Dockerfile). They are indirect there, which the gomod manager skips by default; these four are tracked so a newer release is proposed, the other indirect modules stay unmanaged.",
+      "matchManagers": ["gomod"],
+      "matchFileNames": ["deploy/proxy/waflog/go.mod"],
+      "matchDepTypes": ["indirect"],
+      "matchPackageNames": ["github.com/smallstep/certificates", "go.step.sm/crypto", "github.com/go-jose/go-jose/v4", "golang.org/x/net"],
+      "enabled": true
+    },
+    {
       "description": "CI tooling: actions and their pinned digests in one weekly PR, unless a major.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],

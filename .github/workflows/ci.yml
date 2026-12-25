@@ -317,6 +317,16 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           severity: HIGH,CRITICAL
+      # trivy passes a module whose advisories have no fixed release (ignore-unfixed), such as
+      # go-jose/v3. The deny list (scripts/sbom_denylist.json) is checked against what the image
+      # is: its SBOM and the Go build information of its Caddy binary. It fails on a denied
+      # module, and on an SBOM that lists no Go module at all.
+      - name: deny list (proxy SBOM and Go build information)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            "anchore/syft:${SYFT_VERSION}" docker:openplanner-proxy:ci -o cyclonedx-json > sbom-proxy.cdx.json
+          docker run --rm --entrypoint caddy openplanner-proxy:ci build-info > caddy-build-info.txt
+          python3 -m scripts.check_sbom_denylist sbom-proxy.cdx.json caddy-build-info.txt
       - name: proxy check (certificate over ACME, redirect, body limit)
         run: scripts/check-proxy.sh
       - name: start read-only, non-root

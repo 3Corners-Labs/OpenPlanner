@@ -104,6 +104,15 @@ runs:
       env:
         SBOM_FILE: ${{ inputs.sbom-file }}
       run: python3 -m scripts.vendor_sbom "$SBOM_FILE"
+    # The deny list (scripts/sbom_denylist.json) on the SBOM of the pushed digest: this image is
+    # built here, not promoted from CI, so CI's check alone does not cover it. A failure stops the
+    # release before the attestation and the release notes; the pushed tag stays and is deleted
+    # by hand (docs/runbook.md, Releasing a version).
+    - name: deny list (SBOM of the pushed digest)
+      shell: bash
+      env:
+        SBOM_FILE: ${{ inputs.sbom-file }}
+      run: python3 -m scripts.check_sbom_denylist "$SBOM_FILE"
     - name: attest SBOM
       shell: bash
       env:
