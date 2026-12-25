@@ -4,12 +4,19 @@
 # The release binary of the official image lags behind Go security fixes, so Caddy is rebuilt
 # with a pinned Go toolchain (GOTOOLCHAIN, fetched and checksum-verified like any module) and
 # patched dependencies. Raise GOTOOLCHAIN when trivy reports the Go stdlib; drop it once the
-# builder image ships that Go or later. Drop each replace once Caddy's own go.mod carries that
-# version or later:
-#   golang.org/x/net v0.64.0 (CVE-2026-78661, DoS in x/net/html; CVE-2026-97044 and
-#     CVE-2026-97047, IDNA length and HTTP/2 backend responses),
-#   github.com/go-jose/go-jose/v4 v4.1.6 (CVE-2026-116587, DoS when parsing JWKs with RSA keys),
-#   github.com/klauspost/compress v1.20.2 (CVE-2026-116591, zstd decoder).
+# builder image ships that Go or later. A patched version that Caddy's own go.mod does not carry
+# yet is required in waflog/go.mod, where Renovate tracks it and Go's minimal version selection
+# raises the whole build to it; a --replace pins one exactly and would also hold back a newer
+# version the graph needs, so it is only for a module the build must hold at one version.
+# Drop each requirement once Caddy's own go.mod carries that version or later:
+#   github.com/smallstep/certificates v0.31.0 and go.step.sm/crypto v0.96.1 (waflog/go.mod):
+#     they no longer import github.com/go-jose/go-jose/v3, which has no fixed release for
+#     GO-2026-6810 to GO-2026-6813 (CVE-2026-116585, -116586, -116587); Caddy's main branch moved
+#     in commits 31f9f0cb and e3716ae1, with no change to Caddy's code,
+#   golang.org/x/net v0.65.0 (waflog/go.mod; CVE-2026-78661, CVE-2026-97044, CVE-2026-97047),
+#   github.com/go-jose/go-jose/v4 v4.1.9 (waflog/go.mod; CVE-2026-116587 from v4.1.6),
+#   github.com/klauspost/compress v1.20.2 (replace; CVE-2026-116591, zstd decoder).
+# The build fails when the binary still contains go-jose/v3 (the check after xcaddy build).
 # The build fetches modules from proxy.golang.org and verifies them against sum.golang.org,
 # which now and then fails with a transient HTTP/2 stream error. The build is therefore tried
 # up to 3 times (waits of 10 s and 30 s); the module cache is a BuildKit cache mount, so a retry
@@ -42,15 +49,17 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     attempt=1; \
     until xcaddy build v2.11.9 \
         --with github.com/3Corners-Labs/OpenPlanner/deploy/proxy/waflog=/src/waflog \
-        --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
-        --replace github.com/go-jose/go-jose/v4=github.com/go-jose/go-jose/v4@v4.1.6 \
         --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
         --output /out/caddy; do \
       if [ "$attempt" -ge 3 ]; then echo "xcaddy build failed after $attempt attempts" >&2; exit 1; fi; \
       delay=10; if [ "$attempt" -eq 2 ]; then delay=30; fi; \
       echo "xcaddy build attempt $attempt failed; retrying in ${delay}s" >&2; \
       sleep "$delay"; attempt=$((attempt + 1)); \
-    done
+    done \
+ && go version -m /out/caddy > /out/buildinfo.txt \
+ && if grep -F 'github.com/go-jose/go-jose/v3' /out/buildinfo.txt; then \
+      echo "go-jose/v3 is in the binary: it has no fixed release (waflog/go.mod)" >&2; exit 1; \
+    fi
 
 FROM caddy:2.11.9-alpine
 # Alpine's security updates the base tag does not carry yet, pinned like the Debian lines of
