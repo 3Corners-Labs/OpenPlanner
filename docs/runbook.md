@@ -2939,6 +2939,22 @@ Release on the day the fix is merged (ADR 0052 §6): run the same steps; `make r
 gives a PATCH when only fixes are waiting, otherwise a MINOR that also carries the features on
 `main`. Keep the release notes free of exploit details until installations have updated.
 
+### The vulnerability watch (ADR 0155)
+
+Every day `vulnerability-watch.yml` scans the published images and keeps the issue
+`Vulnerability watch <date>` with every finding from P0 to P2; it closes the issue when there
+are none. A red run means a P0 (the issue says which) or a feed it could not read (the run's
+log says which; run it again by hand once CISA or FIRST answers).
+
+| Priority | Means | What to do |
+|---|---|---|
+| P0 | On CISA's list of exploited vulnerabilities | The same day: contain with the switch of the component (the call page: `EMBEDDED_CALL_ENABLED` off; the machine API: `AGENT_API_ENABLED=false`; anything else: `PROXY_WAF_MODE=block` or maintenance mode), then the fix as a patch release (above) |
+| P1 | EPSS ≥ 0.10, critical, or severe without a fix | Within 7 days, as a patch. Without a fix: raise past it, replace or remove the dependency, and put it on `scripts/sbom_denylist.json` |
+| P2 | High, with a fix | Within 30 days, with the next release; usually a Renovate PR is already open |
+| P3 | Medium, low, unknown | Nothing beyond the Renovate updates |
+
+Never add a scanner exclusion to make the issue close (ADR 0051).
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`
