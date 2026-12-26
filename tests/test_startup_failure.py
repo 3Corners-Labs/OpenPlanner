@@ -81,13 +81,23 @@ async def test_a_close_that_fails_does_not_keep_the_others_from_closing(
     assert len(attempts) == 2  # the second client was closed although the first close raised
 
 
-async def test_a_stop_that_is_cancelled_itself_passes_the_cancel_on() -> None:
-    slow = asyncio.create_task(asyncio.sleep(60))
-    waiting = asyncio.create_task(main_module._ended(slow, "slow"))
+async def test_a_stop_that_is_cancelled_itself_ends_the_task_and_passes_the_cancel_on() -> None:
+    cleaned_up = asyncio.Event()
+
+    async def holds_a_connection() -> None:
+        try:
+            await asyncio.sleep(60)
+        finally:
+            await asyncio.sleep(0.01)  # returning the connection takes a moment
+            cleaned_up.set()
+
+    task = asyncio.create_task(holds_a_connection())
+    waiting = asyncio.create_task(main_module._ended(task, "slow"))
     await asyncio.sleep(0)
     waiting.cancel()
 
     with pytest.raises(asyncio.CancelledError):
         await waiting
-    await asyncio.wait({slow})
-    assert slow.cancelled()  # the task ends with its stop, never outlives the engine
+    # Before the stop returns: the task is over and its cleanup ran, so the engine can go.
+    assert task.cancelled()
+    assert cleaned_up.is_set()
