@@ -1474,16 +1474,6 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
-        "web.task_failed",
-        _OPS,
-        "warning",
-        "task error",
-        "The background task {task} of the web process had ended with {error}.",
-        "Seen when the process stops: the task (settings_reload, log_shipping or load_flush)"
-        " had stopped earlier, and its work was not done from then on.",
-        "Look for the cause around the time the task ended; a restart starts it again.",
-    ),
-    _e(
         "webex.move_failed",
         _OPS,
         "warning",
