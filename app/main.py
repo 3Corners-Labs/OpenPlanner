@@ -214,7 +214,11 @@ async def _ended(task: asyncio.Task[None], name: str) -> None:
 
     A stop never hides the reason the app is stopping, and a task that had died is still seen.
     """
-    await asyncio.wait({task})  # raises nothing of the task's; a cancel of the caller still does
+    try:
+        await asyncio.wait({task})  # raises nothing of the task's own outcome
+    except asyncio.CancelledError:  # the stop itself is cancelled: the task ends with it
+        task.cancel()
+        raise
     error = None if task.cancelled() else task.exception()
     if isinstance(error, Exception):
         structlog.get_logger().warning("web.task_failed", task=name, error=type(error).__name__)

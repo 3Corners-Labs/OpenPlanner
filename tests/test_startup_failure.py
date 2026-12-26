@@ -89,6 +89,5 @@ async def test_a_stop_that_is_cancelled_itself_passes_the_cancel_on() -> None:
 
     with pytest.raises(asyncio.CancelledError):
         await waiting
-    assert not slow.done()  # cancelling the stop does not decide for the task
-    slow.cancel()
     await asyncio.wait({slow})
+    assert slow.cancelled()  # the task ends with its stop, never outlives the engine
