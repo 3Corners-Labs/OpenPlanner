@@ -410,11 +410,14 @@ async def test_a_failure_after_the_shipper_starts_leaves_no_tap_on_it() -> None:
 
     class Refusing(AsyncExitStack):
         def callback(self, *_args: object, **_kwargs: object) -> NoReturn:
-            raise MemoryError
+            raise MemoryError  # stands in for "registering the tap removal fails"
 
-    with pytest.raises(MemoryError):
-        async with Refusing() as closing:
-            ship_lines(closing, Shipper())  # type: ignore[arg-type]
+    try:
+        with pytest.raises(MemoryError):
+            async with Refusing() as closing:
+                ship_lines(closing, Shipper())  # type: ignore[arg-type]
 
-    tap_line("after the stop")
-    assert offered == []
+        tap_line("after the stop")
+        assert offered == []
+    finally:
+        set_line_tap(None)  # a regression fails this test only, not the ones after it
