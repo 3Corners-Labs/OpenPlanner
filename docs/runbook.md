@@ -2966,6 +2966,11 @@ log says which; run it again by hand once CISA or FIRST answers).
 
 Never add a scanner exclusion to make the issue close (ADR 0051).
 
+CVE-2026-154739 and CVE-2026-154740 (SQLite's full-text search, which the application does not use)
+stay in the issue on purpose: they wait for SQLite's fix (ADR 0156). Look every week whether Alpine
+has it (the column *Fixed in*); then raise `sqlite-libs` in the `Dockerfile` and ship it as a P1. Any
+other P1 without a fix is answered as the table says.
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`
