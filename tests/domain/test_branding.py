@@ -10,13 +10,12 @@ from app.domain.branding import (
     FontFile,
     FontRef,
     FontRole,
-    HeaderStyle,
     Logo,
     LogoRef,
     contrast_with_white,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.theme import Theme
+from app.domain.theme import HeaderStyle, Theme
 from tests.fakes.woff2 import make_woff2, uint_base128
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -253,3 +252,13 @@ def test_contrast_failure_covers_the_accent_and_the_theme() -> None:
     assert Branding().contrast_failure() is None
     dark_page = Branding(theme=Theme.of({"color-page": "#202020"}))
     assert dark_page.contrast_failure() == "color_page"
+
+
+def test_contrast_failure_knows_the_header_style() -> None:
+    light_text = Theme.of({"color-header-text": "#FFFFFF"})
+    assert Branding(theme=light_text).contrast_failure() == "color_header_text"
+    assert Branding(theme=light_text, header_style=HeaderStyle.ACCENT).contrast_failure() is None
+    # "Logo only" without a logo shows the standard header, and is judged as that.
+    assert Branding(theme=light_text, header_style=HeaderStyle.LOGO).contrast_failure() == (
+        "color_header_text"
+    )

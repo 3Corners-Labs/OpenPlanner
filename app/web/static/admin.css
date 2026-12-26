@@ -119,8 +119,10 @@ body.admin {
   line-height: 1.55;
 }
 
-/* site.css gives headings the organisation's heading font; the portal keeps its own. */
+/* site.css gives headings the organisation's heading font and, when its theme is loaded for the
+   branding preview, its heading colour (ADR 0153); the portal keeps its own. */
 .admin :is(h1, h2, h3) {
+  color: inherit;
   font-family: inherit;
   font-weight: 700;
 }
@@ -2862,7 +2864,7 @@ fieldset.card {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  border-bottom: 4px solid var(--booking-color-accent);
+  border-bottom: var(--booking-header-line-width) solid var(--booking-color-accent);
   background: var(--booking-color-background);
   font-family: var(--booking-font-family-heading);
   font-weight: var(--booking-font-weight-heading);
@@ -2873,16 +2875,42 @@ fieldset.card {
   color: var(--booking-color-on-accent);
 }
 
+/* The header choices of ADR 0153, as site.css shows them on participant pages. */
+.brand-preview__header--custom {
+  background: var(--booking-color-header-background, var(--booking-color-background));
+  color: var(--booking-color-header-text, var(--booking-color-text));
+}
+
+.brand-preview__header--accent.brand-preview__header--custom {
+  background: var(--booking-color-header-background, var(--booking-color-accent));
+  color: var(--booking-color-header-text, var(--booking-color-on-accent));
+}
+
+.brand-preview__header--logo-centre {
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.brand-preview__header--logo-top {
+  padding-top: 0;
+}
+
+.brand-preview__header--logo-top:not(.brand-preview__header--logo-centre) {
+  align-items: start;
+}
+
 .brand-preview__logo {
+  --logo-height: var(--booking-logo-height, 2.5rem);
+
   width: auto;
-  max-width: 10rem;
-  height: 2.5rem;
+  max-width: min(100%, calc(var(--logo-height) * 4));
+  height: var(--logo-height);
   object-fit: contain;
 }
 
 .brand-preview__header--logo .brand-preview__logo {
-  max-width: 14rem;
-  height: 3.5rem;
+  --logo-height: var(--booking-logo-height, 3.5rem);
 }
 
 .brand-preview__page {
@@ -2897,6 +2925,7 @@ fieldset.card {
 .brand-preview__heading {
   margin: 0 0 0.25rem;
   font-family: var(--booking-font-family-heading);
+  color: var(--booking-color-heading, var(--booking-color-text));
   font-size: 1.25rem;
   font-weight: var(--booking-font-weight-heading);
 }
@@ -2933,7 +2962,7 @@ fieldset.card {
 }
 
 .brand-preview__link {
-  color: var(--booking-color-accent);
+  color: var(--booking-color-link);
   text-decoration: underline;
 }
 

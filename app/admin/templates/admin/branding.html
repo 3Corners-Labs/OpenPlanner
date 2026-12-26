@@ -15,7 +15,7 @@
     <p class="card__lead">{{ _("admin.branding.preview_lead") }}</p>
   </div>
   <div class="brand-preview">
-    <div class="brand-preview__header brand-preview__header--{{ brand.header_style }}">
+    <div class="brand-preview__header{% for modifier in brand.header_modifiers %} brand-preview__header--{{ modifier }}{% endfor %}">
       {% if brand.header_style == "logo" %}<img class="brand-preview__logo" src="{{ brand.logo_href }}" alt="{{ _("admin.branding.logo_alt", name=organisation.name) }}">
       {%- else -%}
       {% if brand.logo_href %}<img class="brand-preview__logo" src="{{ brand.logo_href }}" alt="{{ _("admin.branding.logo_alt", name=organisation.name) }}">{% endif %}
@@ -39,6 +39,11 @@
   </div>
   <div class="form-grid">
     {% for f in name_fields %}{{ field(f) }}{% endfor %}
+  </div>
+  <h3>{{ _("admin.branding.header_layout") }}</h3>
+  <p class="hint">{{ _("admin.branding.header_layout_lead") }}</p>
+  <div class="form-grid">
+    {% for f in header_fields %}{{ field(f) }}{% endfor %}
   </div>
   <h3>{{ _("admin.branding.colours") }}</h3>
   <p class="hint">{{ _("admin.branding.colours_lead") }}</p>

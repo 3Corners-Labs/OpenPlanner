@@ -2611,6 +2611,78 @@ msgstr "Logo and name on a bar in the accent colour"
 msgid "admin.branding.header.logo"
 msgstr "Logo only (the name is in its text alternative)"
 
+msgid "admin.branding.header_layout"
+msgstr "Header layout"
+
+msgid "admin.branding.header_layout_lead"
+msgstr "Where the logo sits, how large it is and which colours the header has. The order of the parts is the same in every layout; on a narrow screen the logo comes above the language choice."
+
+msgid "admin.branding.token.logo_position"
+msgstr "Position of the logo"
+
+msgid "admin.branding.token.logo_position_hint"
+msgstr "At the start of the line or in the middle of the header."
+
+msgid "admin.branding.logo_position.start"
+msgstr "At the start"
+
+msgid "admin.branding.logo_position.centre"
+msgstr "In the middle"
+
+msgid "admin.branding.token.logo_edge"
+msgstr "Logo and top edge"
+
+msgid "admin.branding.token.logo_edge_hint"
+msgstr "With space above it, or against the top edge of the page."
+
+msgid "admin.branding.logo_edge.inset"
+msgstr "With space above it"
+
+msgid "admin.branding.logo_edge.top"
+msgstr "Against the top edge"
+
+msgid "admin.branding.token.logo_height"
+msgstr "Height of the logo (pixels)"
+
+msgid "admin.branding.token.logo_height_hint"
+msgstr "From {low} to {high}. The width follows, up to four times the height."
+
+msgid "admin.branding.token.header_line_width"
+msgstr "Thickness of the line under the header (pixels)"
+
+msgid "admin.branding.token.header_line_width_hint"
+msgstr "From {low} to {high}; 0 leaves the line out."
+
+msgid "admin.branding.token.color_header_background"
+msgstr "Header background"
+
+msgid "admin.branding.token.color_header_background_hint"
+msgstr "Follows the choice under Header until you choose a colour here. With a dark background, also choose a light text colour."
+
+msgid "admin.branding.token.color_header_text"
+msgstr "Header text"
+
+msgid "admin.branding.token.color_header_text_hint"
+msgstr "The name and the language choice. At least 4.5:1 contrast with the header background."
+
+msgid "admin.branding.token.color_heading"
+msgstr "Headings"
+
+msgid "admin.branding.token.color_heading_hint"
+msgstr "Follows the text colour until you choose a colour here."
+
+msgid "admin.branding.token.color_link"
+msgstr "Links in text"
+
+msgid "admin.branding.token.color_link_hint"
+msgstr "Follows the accent colour until you choose a colour here. Buttons and the chosen day keep the accent colour; links stay underlined."
+
+msgid "admin.branding.token.color_accent_subtle"
+msgstr "Subtle accent colour"
+
+msgid "admin.branding.token.color_accent_subtle_hint"
+msgstr "Background of chosen and highlighted parts. Follows the accent colour (mixed lightly with white) until you choose a colour here."
+
 msgid "admin.branding.colours"
 msgstr "Colours"
 

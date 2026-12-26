@@ -9,6 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from app.domain.theme import DERIVED_FROM, REM_PX, SUBTLE_SHARE, HeaderStyle, Theme
+from app.web.branding import HEADER_COLOURS
+
 ADMIN_TEMPLATES = Path("app/admin/templates/admin")
 SHARED_TEMPLATES = Path("app/web/templates")
 STATIC = Path("app/web/static")
@@ -262,3 +265,55 @@ def test_the_flow_checklist_sticks_only_in_a_window_tall_enough_to_show_it() -> 
     assert tall is not None
     assert "position: sticky" in tall.group(1)
     assert "position: sticky" not in _rule(".flow-editor__aside")
+
+
+# --- ADR 0153: what a derived token follows is written in Python and in CSS -----------------
+
+
+def _css(name: str) -> str:
+    return CSS_COMMENT.sub("", (STATIC / name).read_text())
+
+
+def test_the_stylesheet_and_the_contrast_check_agree_on_what_a_token_follows() -> None:
+    """``Theme.derived`` judges contrast and fills the form; ``site.css`` is what people see."""
+    site = _css("site.css")
+    root = site.split(":root {", 1)[1].split("}", 1)[0]
+
+    share = round(SUBTLE_SHARE * 100)
+    mix = f"color-mix(in srgb, var(--booking-color-accent) {share}%, #ffffff)"
+    assert f"--booking-color-accent-subtle: {mix};" in root
+    assert f"--booking-color-link: var(--booking-{DERIVED_FROM['color-link']});" in root
+    # A heading and the header's colours fall back in the rule that uses them.
+    assert "color: var(--booking-color-heading, inherit);" in site
+    filled = Theme.of({"color-on-accent": "#000001"})
+    assert filled.derived("color-header-background", "#000002", HeaderStyle.ACCENT) == "#000002"
+    assert filled.derived("color-header-text", "#000002", HeaderStyle.ACCENT) == "#000001"
+    preview = _css("admin.css")
+    for sheet, block in ((site, "site-header"), (preview, "brand-preview__header")):
+        own = sheet.split(f".{block}--custom {{", 1)[1].split("}", 1)[0]
+        on_accent = sheet.split(f".{block}--accent.{block}--custom {{", 1)[1].split("}", 1)[0]
+        for token in HEADER_COLOURS:
+            assert f"var(--booking-{token}, var(--booking-{DERIVED_FROM[token]}))" in own
+        assert "var(--booking-color-header-background, var(--booking-color-accent))" in on_accent
+        assert "var(--booking-color-header-text, var(--booking-color-on-accent))" in on_accent
+    heights = re.findall(r"--logo-height: var\(--booking-logo-height, ([\d.]+)rem\)", site)
+    assert [f"{float(height) * REM_PX:g}px" for height in heights] == [
+        Theme().derived("logo-height", "#000002", style)
+        for style in (HeaderStyle.STANDARD, HeaderStyle.LOGO)
+    ]
+
+
+def test_a_heading_colour_has_no_value_until_a_theme_sets_it() -> None:
+    """A value in ``:root`` is fixed before the portal sets its own text colour (dark theme)."""
+    site, admin = _css("site.css"), _css("admin.css")
+
+    assert "--booking-color-heading:" not in site
+    portal_headings = admin.split(".admin :is(h1, h2, h3) {", 1)[1].split("}", 1)[0]
+    assert "color: inherit;" in portal_headings
+
+
+def test_the_preview_shows_the_header_choices_the_participant_page_has() -> None:
+    site, admin = _css("site.css"), _css("admin.css")
+    for modifier in ("custom", "logo-centre", "logo-top"):
+        assert f".site-header--{modifier}" in site
+        assert f".brand-preview__header--{modifier}" in admin

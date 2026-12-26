@@ -245,6 +245,15 @@ def test_branding_is_normalised_and_the_theme_is_stored_sorted() -> None:
     assert change.values["theme_tokens"] == {"color-text": "#222222", "radius": "8px"}
 
 
+def test_the_header_choices_travel_in_the_package_and_stay_a_closed_set() -> None:
+    layout = {"logo-position": "centre", "logo-edge": "top", "logo-height": "120px"}
+
+    (change,) = plan(only(theme_tokens=layout)).changes
+
+    assert change.values["theme_tokens"] == layout
+    assert refusals(plan(only(theme_tokens={"logo-position": "right"})))[0][2] == "logo_position"
+
+
 def test_a_contrast_failure_is_checked_only_when_branding_changes() -> None:
     legacy = org(theme_tokens={"color-text": "#F0F0F0"})
 

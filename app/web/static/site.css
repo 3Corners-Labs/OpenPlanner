@@ -2,8 +2,9 @@
  * Participant pages (and the shared base of every page). All design decisions are --booking-*
  * custom properties, the same tokens the embeddable widget will read (docs/widget.md). An
  * organisation's branding (/o/{slug}/theme.css) overrides an allow-list of them (ADR 0041):
- * colours, fonts, font size, line height, corners, width and shadow; the domain checks the
- * contrast between them before they are saved. Spacing, target size and focus colours stay. Defaults follow NL Design System conventions: system font,
+ * colours, fonts, font size, line height, corners, width and shadow, and the header's layout
+ * (ADR 0153: logo height, line width; logo centred or at the top edge as classes); the domain
+ * checks the contrast between them before they are saved. Spacing, target size and focus colours stay. Defaults follow NL Design System conventions: system font,
  * high contrast, a focus ring that is always visible (3:1), targets of at least 44x44 px.
  */
 :root {
@@ -18,6 +19,9 @@
   --booking-color-on-accent: #ffffff;
   --booking-color-accent-hover: color-mix(in srgb, var(--booking-color-accent) 82%, #000000);
   --booking-color-accent-subtle: color-mix(in srgb, var(--booking-color-accent) 8%, #ffffff);
+  --booking-color-link: var(--booking-color-accent);
+  --booking-color-link-hover: color-mix(in srgb, var(--booking-color-link) 82%, #000000);
+  --booking-header-line-width: 4px;
   --booking-color-focus: #1a1a1a;
   --booking-color-focus-background: #ffbf47;
   --booking-color-error: #c22a1e;
@@ -82,12 +86,12 @@ body {
 }
 
 a {
-  color: var(--booking-color-accent);
+  color: var(--booking-color-link);
   text-underline-offset: 0.15em;
 }
 
 a:hover {
-  color: var(--booking-color-accent-hover);
+  color: var(--booking-color-link-hover);
   text-decoration-thickness: 2px;
 }
 
@@ -114,6 +118,15 @@ h3,
 .site-name {
   font-family: var(--booking-font-family-heading);
   font-weight: var(--booking-font-weight-heading);
+}
+
+/* An organisation's heading colour (ADR 0153). Unset, a heading keeps the colour of its
+   surroundings: the token has no value in :root on purpose, because a value there would be
+   fixed before a page (the admin portal, a dark panel) sets its own text colour. */
+h1,
+h2,
+h3 {
+  color: var(--booking-color-heading, inherit);
 }
 
 h1 {
@@ -198,7 +211,7 @@ h2 {
   justify-content: space-between;
   gap: var(--booking-space-m);
   padding: var(--booking-space-s) max(var(--booking-space-m), calc((100% - var(--booking-max-width)) / 2));
-  border-bottom: 4px solid var(--booking-color-accent);
+  border-bottom: var(--booking-header-line-width) solid var(--booking-color-accent);
   background: var(--booking-color-background);
 }
 
@@ -221,17 +234,86 @@ h2 {
   color: var(--booking-color-on-accent);
 }
 
-.site-header--logo .site-logo {
-  max-width: 14rem;
-  height: 3.5rem;
-}
-
+/* The logo's height is a token (ADR 0153); unset, it follows the header style. Its box is four
+   times as wide as high at most, and never wider than the header. */
 .site-logo {
+  --logo-height: var(--booking-logo-height, 2.5rem);
+
   display: block;
   width: auto;
-  max-width: 10rem;
-  height: 2.5rem;
+  max-width: min(100%, calc(var(--logo-height) * 4));
+  height: var(--logo-height);
   object-fit: contain;
+}
+
+.site-header--logo .site-logo {
+  --logo-height: var(--booking-logo-height, 3.5rem);
+}
+
+/* Own header colours (ADR 0153 §2): set, they win over the style's fill; a colour left out
+   keeps what the style gives. Links take the header's text colour and keep their underline. */
+.site-header--custom {
+  background: var(--booking-color-header-background, var(--booking-color-background));
+  color: var(--booking-color-header-text, var(--booking-color-text));
+}
+
+.site-header--accent.site-header--custom {
+  background: var(--booking-color-header-background, var(--booking-color-accent));
+  color: var(--booking-color-header-text, var(--booking-color-on-accent));
+}
+
+.site-header--custom a:not(:focus-visible),
+.site-header--custom a:not(:focus-visible):hover {
+  color: inherit;
+}
+
+/* Logo centred: the name in the middle column, the language switcher at the end. The markup
+   and so the reading order are the same as in every other layout. */
+.site-header--logo-centre {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+/* The name sits under the centred logo, so the pair stays centred at every width. */
+.site-header--logo-centre .site-name {
+  flex-direction: column;
+  grid-column: 2;
+  gap: var(--booking-space-xs);
+  min-width: 0;
+  text-align: center;
+}
+
+.site-header--logo-centre .language-switcher {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Logo at the top edge of the page: no padding above it. */
+.site-header--logo-top {
+  align-items: start;
+  padding-top: 0;
+}
+
+.site-header--logo-top:not(.site-header--logo-centre) .site-name {
+  align-items: start;
+}
+
+.site-header--logo-top:not(.site-header--logo-centre) .site-name > span {
+  padding-top: var(--booking-space-s);
+}
+
+/* Narrow or zoomed (WCAG 1.4.10): one column, the logo above the language switcher. */
+@media (max-width: 40rem) {
+  .site-header--logo-centre {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .site-header--logo-centre .site-name,
+  .site-header--logo-centre .language-switcher {
+    grid-column: 1;
+    justify-self: center;
+  }
 }
 
 .language-switcher ul {
