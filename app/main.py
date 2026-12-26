@@ -4,8 +4,8 @@ Run with ``uvicorn app.main:create_app --factory``.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack, asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 from functools import partial
 
@@ -209,6 +209,51 @@ from app.web.webhook_ledger import install_webhook_ledger
 from app.web.widgets import WIDGETS
 
 
+async def _ended(task: asyncio.Task[None], name: str) -> None:
+    """Wait until ``task`` has ended; log the error it ended with instead of raising it.
+
+    A stop never hides the reason the app is stopping, and a task that had died is still seen.
+    """
+    try:
+        await asyncio.wait({task})  # raises nothing of the task's own outcome
+    except asyncio.CancelledError:  # the stop itself is cancelled: the task ends with it
+        if not task.cancelling():  # a task already being cancelled is cleaning up: let it
+            task.cancel()
+        # Its cleanup runs before the stack closes the engine; a second cancel gives up on it.
+        await asyncio.shield(asyncio.wait({task}))
+        raise
+    error = None if task.cancelled() else task.exception()
+    if isinstance(error, Exception):
+        structlog.get_logger().warning("web.task_failed", task=name, error=type(error).__name__)
+
+
+async def _cancelled(task: asyncio.Task[None], name: str) -> None:
+    """Cancel ``task`` and wait until its cleanup has run (see ``_ended``)."""
+    task.cancel()
+    await _ended(task, name)
+
+
+def _run_until_closed(
+    closing: AsyncExitStack,
+    name: str,
+    run: Callable[[asyncio.Event], Coroutine[object, object, None]],
+) -> None:
+    """Start ``run(stop)`` as a task; ``closing`` sets ``stop`` and waits for the task to end.
+
+    The stop is registered as the task starts, so a start-up that fails later stops it too. As
+    with ``_cancelled``, an error the task ended with is logged, not raised over the reason to
+    stop.
+    """
+    stop = asyncio.Event()
+    task = asyncio.create_task(run(stop))
+
+    async def stopped() -> None:
+        stop.set()
+        await _ended(task, name)
+
+    closing.push_async_callback(stopped)
+
+
 def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
@@ -387,7 +432,7 @@ def create_app(
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
     @asynccontextmanager
-    async def serving(app: FastAPI) -> AsyncIterator[None]:
+    async def serving(app: FastAPI, closing: AsyncExitStack) -> AsyncIterator[None]:
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
@@ -505,6 +550,9 @@ def create_app(
         )
         await app.state.live_settings.refresh()
         reloader = asyncio.create_task(keep_current(app.state.live_settings))
+        # Each background task is stopped by ``closing`` from the moment it runs, so a start
+        # that fails further down stops it too and no database connection is left in use.
+        closing.push_async_callback(_cancelled, reloader, "settings_reload")
         # ADR 0085: copies of the log lines go to the destinations the superuser configured.
         shipper = LogShipper(
             LogDestinationCredentialStore(app.state.engine, secret_box(settings)),
@@ -516,13 +564,13 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        shipping_stop = asyncio.Event()
-        shipping = asyncio.create_task(shipper.run(shipping_stop))
+        _run_until_closed(closing, "log_shipping", shipper.run)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
         )
         set_line_tap(shipper.offer)
+        closing.callback(set_line_tap, None)  # runs before the shipper stops
         app.state.security_log = SecurityLog(
             uow,
             clock,
@@ -1099,28 +1147,18 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.lab,
         )
-        # Started last, so a failing start-up above never leaves it running.
-        load_stop = asyncio.Event()
-        load_flushing = asyncio.create_task(
-            app.state.load_service.run(
-                load_stop,
+        # Its stop is registered last, so it runs first: the measurements are flushed early.
+        _run_until_closed(
+            closing,
+            "load_flush",
+            lambda stop: app.state.load_service.run(
+                stop,
                 lambda exc: structlog.get_logger().warning(
                     "db_load.flush_failed", error=type(exc).__name__
                 ),
-            )
+            ),
         )
-        try:
-            yield
-        finally:
-            set_line_tap(None)
-            shipping_stop.set()
-            await shipping
-            load_stop.set()
-            with suppress(Exception):  # measurements never keep the rest from closing
-                await load_flushing
-            reloader.cancel()
-            with suppress(asyncio.CancelledError):
-                await reloader
+        yield
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -1136,7 +1174,7 @@ def create_app(
             closing.push_async_callback(http.aclose)
             closing.push_async_callback(provider_http.aclose)
             closing.push_async_callback(dispose_engine)
-            async with serving(app):
+            async with serving(app, closing):
                 yield
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.

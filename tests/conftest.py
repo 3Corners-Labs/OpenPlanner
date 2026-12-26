@@ -20,6 +20,7 @@ from app.domain.event_context import set_service
 from app.domain.event_schema import detail_problem
 from app.domain.log_events import lookup
 from tests.fakes.smtp import FakeSmtpServer
+from tests.support import connection_origins
 from tests.support.admin_site import Site, running_site
 from tests.support.app_client import app_client
 from tests.support.audit_watch import checked_by_its_alert
@@ -69,6 +70,14 @@ def _audited_actions_are_registered() -> Iterator[None]:
     assert unknown == {}, "audited actions missing from app/domain/log_events.py"
     assert malformed == {}, "audit details that break the convention of app/domain/event_schema"
     assert unchecked == {}, "counted successes built outside AdminService.record_change"
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _unclosed_connections_name_their_origin() -> Iterator[None]:
+    """An aiosqlite connection that is never closed names the test that opened it."""
+    uninstall = connection_origins.install()
+    yield
+    uninstall()
 
 
 @pytest.fixture(autouse=True, scope="session")
