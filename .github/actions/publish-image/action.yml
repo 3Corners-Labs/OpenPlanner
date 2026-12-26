@@ -113,14 +113,29 @@ runs:
         docker run --rm --entrypoint caddy "$IMAGE_REF" build-info > "$RUNNER_TEMP/buildinfo.txt"
         python3 -m scripts.check_sbom_denylist "$SBOM_FILE" "$RUNNER_TEMP/buildinfo.txt"
     - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+    # The pushed digest in each package, built once for the signature and the attestation.
     # Expressions go through the environment, never into the script text (actionlint's
     # script-injection rule), although both values come from this repository.
+    - id: refs
+      name: references (the digest in each package)
+      shell: bash
+      env:
+        IMAGES: |
+          ${{ inputs.image }}
+          ${{ inputs.public-image }}
+        DIGEST: ${{ steps.build.outputs.digest }}
+      run: |
+        {
+          echo "list<<REFS_END"
+          while read -r image; do
+            [ -z "$image" ] || echo "$image@$DIGEST"
+          done <<< "$IMAGES"
+          echo "REFS_END"
+        } >> "$GITHUB_OUTPUT"
     - name: sign image (keyless)
       shell: bash
       env:
-        IMAGE_REFS: |
-          ${{ inputs.image }}@${{ steps.build.outputs.digest }}
-          ${{ inputs.public-image && format('{0}@{1}', inputs.public-image, steps.build.outputs.digest) || '' }}
+        IMAGE_REFS: ${{ steps.refs.outputs.list }}
       run: |
         while read -r ref; do
           [ -z "$ref" ] || cosign sign --yes "$ref"
@@ -128,9 +143,7 @@ runs:
     - name: attest SBOM
       shell: bash
       env:
-        IMAGE_REFS: |
-          ${{ inputs.image }}@${{ steps.build.outputs.digest }}
-          ${{ inputs.public-image && format('{0}@{1}', inputs.public-image, steps.build.outputs.digest) || '' }}
+        IMAGE_REFS: ${{ steps.refs.outputs.list }}
         SBOM_FILE: ${{ inputs.sbom-file }}
       run: |
         while read -r ref; do
