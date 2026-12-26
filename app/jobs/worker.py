@@ -14,7 +14,7 @@ once.
 
 import asyncio
 import signal
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from dataclasses import replace
 from datetime import datetime, timedelta
 from functools import partial
@@ -24,6 +24,7 @@ import structlog
 
 from app.adapters import internal_ca
 from app.adapters.alert_senders import BotSpacePoster, ConfiguredAlertSenders, alert_bots
+from app.adapters.background_tasks import cancelled
 from app.adapters.clock import SystemClock
 from app.adapters.db.engine import (
     engine_for,
@@ -49,7 +50,7 @@ from app.adapters.integrations import (
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
 from app.adapters.live_settings import LiveSettings
 from app.adapters.log_senders import build_sender
-from app.adapters.log_shipping import LogShipper, ship_settings
+from app.adapters.log_shipping import LogShipper, ship_lines, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.outbound import provider_client
 from app.adapters.releases import update_service
@@ -122,7 +123,7 @@ from app.keys import (
     management_token_key,
     management_token_key_previous,
 )
-from app.logging import configure_logging, set_line_tap, set_log_level, warn_loose_secret_files
+from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_watch, request_work
 from app.web.alert_text import alert_composer
 from app.web.digest_text import compose_digest
@@ -153,12 +154,34 @@ async def run_worker(
         integrations: Explicit adapters (tests); defaults to building them from the settings,
             and rebuilding them when the Webex settings change.
     """
+    # Every resource and task registers its close on ``closing`` as it is made, so a start that
+    # fails part way closes what had been opened, and every close runs even when another raises.
+    async with AsyncExitStack() as closing:
+        closing.callback(lambda: log.info("worker.stopped"))  # registered first, so it runs last
+        await run_with(closing, settings, stop, clock, transport, integrations)
+
+
+async def run_with(
+    closing: AsyncExitStack,
+    settings: Settings,
+    stop: asyncio.Event,
+    clock: Clock,
+    transport: httpx.AsyncBaseTransport | None,
+    integrations: Integrations | None,
+) -> None:
+    """Build the worker and poll until ``stop`` is set (see ``run_worker``).
+
+    Each resource and task registers its close on ``closing`` the moment it exists.
+    """
     configure_clock(settings.time_format)
     engine = engine_for(settings)
+    closing.push_async_callback(engine.dispose)
     http = httpx.AsyncClient(timeout=15.0, transport=traced_transport(transport))
+    closing.push_async_callback(http.aclose)
     # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
     # reached through the outbound guard at every use; the rest keeps the plain client.
     provider_http = provider_client(15.0, lab=settings.lab, transport=transport)
+    closing.push_async_callback(provider_http.aclose)
     # ADR 0034: committed audit events also go to stdout for the log platform.
     uow = SqlUnitOfWork(
         engine,
@@ -187,9 +210,7 @@ async def run_worker(
         enabled=lambda: live.settings.log_shipping_enabled,
         window=lambda: timedelta(minutes=live.settings.security_event_window_minutes),
     )
-    shipping_stop = asyncio.Event()
-    shipping = asyncio.create_task(shipper.run(shipping_stop))
-    set_line_tap(shipper.offer)
+    ship_lines(closing, shipper)
     security = SecurityLog(
         uow,
         clock,
@@ -492,6 +513,7 @@ async def run_worker(
         version,
     )
     flow_runs: set[asyncio.Task[None]] = set()
+    closing.push_async_callback(_stop_flow_runs, flow_runs)
     # ADR 0043 point 8: one system event per own-queue booking nobody claimed in time.
     unpicked = NotPickedUpWatch(uow, clock, system_log)
     # ADR 0121 step 5e: an alert while a service has work in recovery.
@@ -565,60 +587,53 @@ async def run_worker(
         release_check=settings.update_repository is not None or bool(settings.update_index_url),
     )
     await repair_default_flows(uow)  # ADR 0121 step 2e: groups an older image created
-    try:
-        while not stop.is_set():
-            if await is_reachable(engine):
-                if await live.refresh():  # the release repository or token may have changed
-                    updates = update_service(
-                        live.settings, uow, clock, http, live=lambda: live.settings
-                    )
-                    if webex_fingerprint(live.settings) != wired_with:  # ADR 0042 step 6b
-                        wired, runner, watch, health_watch = build_runner(live.settings)
-                        wired_with = webex_fingerprint(live.settings)
-                # One trace per round for housekeeping; every job gets its own inside it. The
-                # round works across organisations (sweeps, rollups, checks): platform work in
-                # the second lock's terms (ADR 0138 point 6); each job is narrowed again.
-                with trace_scope(), platform_work():
-                    try:
-                        await runner.run_due()
-                    except Exception as exc:  # e.g. schema not migrated yet; keep the loop alive
-                        log.warning("worker.run_failed", error=type(exc).__name__)
-                    # Before the group check, which reads it (ADR 0068).
-                    heartbeat_at = await _heartbeat(uow, clock, runner, version, heartbeat_at)
-                    await housekeeping.run()
-                    await backfill_usage(backfill)  # ADR 0117: bounded, until complete
-                    await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
-                    await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
-                    await _check_releases(updates, uow, clock, live)
-                    await _watch_maintenance(maintenance)
-                    await _watch_certificate(tls)
-                    await _watch_address(address)
-                    await _watch_domains(domains)
-                    await _watch_mail_domains(mail_domains)
-                    await _check_integrations(watch)
-                    await _watch_health(health_watch)
-                    await _notify(notifier)
-                    await _digest(digest, digest_texts)
-                    await _watch_waits(waits)
-                    _start_flow_check(flow, flow_runs)
-                    await _watch_unpicked(unpicked)
-                    await _watch_recovery(recovery)
-                settings.worker_heartbeat_path.write_text(clock.now().isoformat())
-            # Reads a file; only a burst writes to the database, and a failure is logged.
-            await proxy_lines.run()
-            with suppress(TimeoutError):
-                await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
-    finally:
-        set_line_tap(None)
-        shipping_stop.set()
-        await shipping
-        for flow_run in flow_runs:  # an update restarts the worker: stop the run, tidy up after it
-            flow_run.cancel()
-        await asyncio.gather(*flow_runs, return_exceptions=True)
-        await http.aclose()
-        await provider_http.aclose()
-        await engine.dispose()
-        log.info("worker.stopped")
+    while not stop.is_set():
+        if await is_reachable(engine):
+            if await live.refresh():  # the release repository or token may have changed
+                updates = update_service(
+                    live.settings, uow, clock, http, live=lambda: live.settings
+                )
+                if webex_fingerprint(live.settings) != wired_with:  # ADR 0042 step 6b
+                    wired, runner, watch, health_watch = build_runner(live.settings)
+                    wired_with = webex_fingerprint(live.settings)
+            # One trace per round for housekeeping; every job gets its own inside it. The
+            # round works across organisations (sweeps, rollups, checks): platform work in
+            # the second lock's terms (ADR 0138 point 6); each job is narrowed again.
+            with trace_scope(), platform_work():
+                try:
+                    await runner.run_due()
+                except Exception as exc:  # e.g. schema not migrated yet; keep the loop alive
+                    log.warning("worker.run_failed", error=type(exc).__name__)
+                # Before the group check, which reads it (ADR 0068).
+                heartbeat_at = await _heartbeat(uow, clock, runner, version, heartbeat_at)
+                await housekeeping.run()
+                await backfill_usage(backfill)  # ADR 0117: bounded, until complete
+                await close_slots(slot_closer)  # ADR 0117 step 3; logs, never raises
+                await roll_up_usage(usage)  # ADR 0117; logs a failure, never raises
+                await _check_releases(updates, uow, clock, live)
+                await _watch_maintenance(maintenance)
+                await _watch_certificate(tls)
+                await _watch_address(address)
+                await _watch_domains(domains)
+                await _watch_mail_domains(mail_domains)
+                await _check_integrations(watch)
+                await _watch_health(health_watch)
+                await _notify(notifier)
+                await _digest(digest, digest_texts)
+                await _watch_waits(waits)
+                _start_flow_check(flow, flow_runs)
+                await _watch_unpicked(unpicked)
+                await _watch_recovery(recovery)
+            settings.worker_heartbeat_path.write_text(clock.now().isoformat())
+        # Reads a file; only a burst writes to the database, and a failure is logged.
+        await proxy_lines.run()
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=live.settings.worker_poll_seconds)
+
+
+async def _stop_flow_runs(runs: set[asyncio.Task[None]]) -> None:
+    """Cancel the flow checks still running and wait for them (an update restarts the worker)."""
+    await asyncio.gather(*(cancelled(run, "flow_check") for run in tuple(runs)))
 
 
 def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timedelta | None:
