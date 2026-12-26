@@ -421,11 +421,12 @@ def ship_lines(closing: AsyncExitStack, shipper: LogShipper) -> None:
     """Run ``shipper`` and offer it every log line until ``closing`` closes.
 
     The tap is taken off before the shipper stops, so no line goes to a shipper that has ended;
-    the shipper's own last flush still delivers what it holds.
+    the shipper's own last flush still delivers what it holds. Its removal is registered before
+    the tap is set, so no failure in between can leave it pointing at a stopped shipper.
     """
     run_until_closed(closing, "log_shipping", shipper.run)
-    set_line_tap(shipper.offer)
     closing.callback(set_line_tap, None)
+    set_line_tap(shipper.offer)
 
 
 def _fingerprint(target: LogTarget) -> str:
