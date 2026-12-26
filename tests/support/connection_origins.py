@@ -7,6 +7,7 @@ connection, the test that was running and the frames of ``app/`` and ``tests/`` 
 and puts both in the warning, so the report points at the cause.
 """
 
+import os
 import traceback
 import warnings
 from collections.abc import Callable
@@ -21,18 +22,19 @@ OWN = (ROOT + "app/", ROOT + "tests/")
 FRAMES = 40
 """How far back the stack is read when a connection is opened."""
 
-current_test = "<outside a test>"
-"""The node id of the test that is running, set by ``tests/conftest.py``."""
-
 
 def opened_where() -> str:
-    """Return the running test and the frames of this repository that led here."""
+    """Return the running test and phase, and the frames of this repository that led here.
+
+    pytest names the test and its phase (setup, call, teardown) in ``PYTEST_CURRENT_TEST``.
+    """
+    running = os.environ.get("PYTEST_CURRENT_TEST", "<outside a test>")
     frames = [
         f"  {frame.filename.removeprefix(ROOT)}:{frame.lineno} in {frame.name}"
         for frame in traceback.extract_stack(limit=FRAMES)
         if frame.filename.startswith(OWN) and frame.filename != __file__
     ]
-    return "\n".join([f"opened in {current_test}", *frames])
+    return "\n".join([f"opened in {running}", *frames])
 
 
 def unclosed_message(connection: Connection) -> str:

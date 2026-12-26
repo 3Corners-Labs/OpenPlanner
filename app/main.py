@@ -4,7 +4,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from datetime import timedelta
 from functools import partial
@@ -210,10 +210,33 @@ from app.web.widgets import WIDGETS
 
 
 async def _cancelled(task: asyncio.Task[None]) -> None:
-    """Cancel ``task`` and wait until it has ended, so its cleanup has run."""
+    """Cancel ``task`` and wait until its cleanup has run.
+
+    An error the task ended with earlier is not raised again: a stop never hides the reason the
+    app is stopping.
+    """
     task.cancel()
-    with suppress(asyncio.CancelledError):
+    with suppress(asyncio.CancelledError, Exception):
         await task
+
+
+def _run_until_closed(
+    closing: AsyncExitStack, run: Callable[[asyncio.Event], Coroutine[object, object, None]]
+) -> None:
+    """Start ``run(stop)`` as a task; ``closing`` sets ``stop`` and waits for the task to end.
+
+    The stop is registered as the task starts, so a start-up that fails later stops it too. As
+    with ``_cancelled``, an error the task ended with is not raised over the reason to stop.
+    """
+    stop = asyncio.Event()
+    task = asyncio.create_task(run(stop))
+
+    async def stopped() -> None:
+        stop.set()
+        with suppress(Exception):
+            await task
+
+    closing.push_async_callback(stopped)
 
 
 def _public_host(public_base_url: str) -> str | None:
@@ -526,14 +549,7 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        shipping_stop = asyncio.Event()
-        shipping = asyncio.create_task(shipper.run(shipping_stop))
-
-        async def stop_shipping() -> None:
-            shipping_stop.set()
-            await shipping
-
-        closing.push_async_callback(stop_shipping)
+        _run_until_closed(closing, shipper.run)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
@@ -1117,22 +1133,15 @@ def create_app(
             enabled=settings.simulator_enabled and settings.lab,
         )
         # Its stop is registered last, so it runs first: the measurements are flushed early.
-        load_stop = asyncio.Event()
-        load_flushing = asyncio.create_task(
-            app.state.load_service.run(
-                load_stop,
+        _run_until_closed(
+            closing,
+            lambda stop: app.state.load_service.run(
+                stop,
                 lambda exc: structlog.get_logger().warning(
                     "db_load.flush_failed", error=type(exc).__name__
                 ),
-            )
+            ),
         )
-
-        async def stop_load_flushing() -> None:
-            load_stop.set()
-            with suppress(Exception):  # measurements never keep the rest from closing
-                await load_flushing
-
-        closing.push_async_callback(stop_load_flushing)
         yield
 
     @asynccontextmanager

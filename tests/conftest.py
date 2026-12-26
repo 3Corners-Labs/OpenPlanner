@@ -72,11 +72,6 @@ def _audited_actions_are_registered() -> Iterator[None]:
     assert unchecked == {}, "counted successes built outside AdminService.record_change"
 
 
-def pytest_runtest_setup(item: pytest.Item) -> None:
-    """Remember the running test, so an unclosed connection names where it was opened."""
-    connection_origins.current_test = item.nodeid
-
-
 @pytest.fixture(autouse=True, scope="session")
 def _unclosed_connections_name_their_origin() -> Iterator[None]:
     """An aiosqlite connection that is never closed names the test that opened it."""
