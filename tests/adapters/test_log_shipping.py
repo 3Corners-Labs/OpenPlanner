@@ -3,18 +3,20 @@
 import asyncio
 import io
 import json
+from contextlib import AsyncExitStack
 from dataclasses import replace
 from datetime import timedelta
+from typing import NoReturn
 
 import pytest
 import structlog
 
 from app.adapters.db.log_destinations import LogTarget
-from app.adapters.log_shipping import LogShipper, Pipeline, ShipSettings, probe_line
+from app.adapters.log_shipping import LogShipper, Pipeline, ShipSettings, probe_line, ship_lines
 from app.domain.audit import Outcome
 from app.domain.event_schema import SCHEMA
 from app.domain.log_destinations import HEALTH_EVENT, DeliveryError, Reason, State
-from app.logging import configure_logging, set_line_tap
+from app.logging import configure_logging, set_line_tap, tap_line
 from tests.fakes.clock import FixedClock
 from tests.fakes.log_destinations import FakeFactory, FakeSender, FakeTargets
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -394,3 +396,28 @@ def test_the_test_line_names_the_destination_and_carries_no_address() -> None:
     assert record["message"] == "Test line for log destination 4 (splunk_hec)."
     assert (record["event.category"], record["schema"]) == ("operations", SCHEMA)
     assert "splunk.example.org" not in text
+
+
+async def test_a_failure_after_the_shipper_starts_leaves_no_tap_on_it() -> None:
+    offered: list[str] = []
+
+    class Shipper:
+        async def run(self, stop: asyncio.Event) -> None:
+            await stop.wait()
+
+        def offer(self, text: str) -> None:
+            offered.append(text)
+
+    class Refusing(AsyncExitStack):
+        def callback(self, *_args: object, **_kwargs: object) -> NoReturn:
+            raise MemoryError  # stands in for "registering the tap removal fails"
+
+    try:
+        with pytest.raises(MemoryError):
+            async with Refusing() as closing:
+                ship_lines(closing, Shipper())  # type: ignore[arg-type]
+
+        tap_line("after the stop")
+        assert offered == []
+    finally:
+        set_line_tap(None)  # a regression fails this test only, not the ones after it
