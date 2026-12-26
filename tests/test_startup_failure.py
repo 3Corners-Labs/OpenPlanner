@@ -1,5 +1,7 @@
 """A start that fails still closes the outbound clients and the engine the app had built."""
 
+import asyncio
+
 import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -30,6 +32,9 @@ async def test_a_failing_start_closes_both_outbound_clients_and_the_engine(
         async with app.router.lifespan_context(app):
             pytest.fail("the lifespan must not start")
 
+    # The settings reloader and the log shipper had started; a task left running would keep a
+    # database connection in use after the engine was disposed.
+    assert asyncio.all_tasks() == {asyncio.current_task()}
     for client in (app.state.http, app.state.provider_http):
         assert isinstance(client, httpx.AsyncClient)
         assert client.is_closed

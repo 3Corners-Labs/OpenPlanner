@@ -209,6 +209,13 @@ from app.web.webhook_ledger import install_webhook_ledger
 from app.web.widgets import WIDGETS
 
 
+async def _cancelled(task: asyncio.Task[None]) -> None:
+    """Cancel ``task`` and wait until it has ended, so its cleanup has run."""
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+
+
 def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
@@ -387,7 +394,7 @@ def create_app(
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
     @asynccontextmanager
-    async def serving(app: FastAPI) -> AsyncIterator[None]:
+    async def serving(app: FastAPI, closing: AsyncExitStack) -> AsyncIterator[None]:
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
@@ -505,6 +512,9 @@ def create_app(
         )
         await app.state.live_settings.refresh()
         reloader = asyncio.create_task(keep_current(app.state.live_settings))
+        # Each background task is stopped by ``closing`` from the moment it runs, so a start
+        # that fails further down stops it too and no database connection is left in use.
+        closing.push_async_callback(_cancelled, reloader)
         # ADR 0085: copies of the log lines go to the destinations the superuser configured.
         shipper = LogShipper(
             LogDestinationCredentialStore(app.state.engine, secret_box(settings)),
@@ -518,11 +528,18 @@ def create_app(
         )
         shipping_stop = asyncio.Event()
         shipping = asyncio.create_task(shipper.run(shipping_stop))
+
+        async def stop_shipping() -> None:
+            shipping_stop.set()
+            await shipping
+
+        closing.push_async_callback(stop_shipping)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
         )
         set_line_tap(shipper.offer)
+        closing.callback(set_line_tap, None)  # runs before the shipper stops
         app.state.security_log = SecurityLog(
             uow,
             clock,
@@ -1099,7 +1116,7 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.lab,
         )
-        # Started last, so a failing start-up above never leaves it running.
+        # Its stop is registered last, so it runs first: the measurements are flushed early.
         load_stop = asyncio.Event()
         load_flushing = asyncio.create_task(
             app.state.load_service.run(
@@ -1109,18 +1126,14 @@ def create_app(
                 ),
             )
         )
-        try:
-            yield
-        finally:
-            set_line_tap(None)
-            shipping_stop.set()
-            await shipping
+
+        async def stop_load_flushing() -> None:
             load_stop.set()
             with suppress(Exception):  # measurements never keep the rest from closing
                 await load_flushing
-            reloader.cancel()
-            with suppress(asyncio.CancelledError):
-                await reloader
+
+        closing.push_async_callback(stop_load_flushing)
+        yield
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -1136,7 +1149,7 @@ def create_app(
             closing.push_async_callback(http.aclose)
             closing.push_async_callback(provider_http.aclose)
             closing.push_async_callback(dispose_engine)
-            async with serving(app):
+            async with serving(app, closing):
                 yield
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.
