@@ -1152,6 +1152,16 @@ _OPERATIONS = (
         "Check the address and the proxy.",
     ),
     _e(
+        "process.task_failed",
+        _OPS,
+        "warning",
+        "task error",
+        "The background task {task} had ended with {error}.",
+        "Seen when the web or worker process stops: the task (settings_reload, log_shipping or"
+        " load_flush) had stopped earlier, and its work was not done from then on.",
+        "Look for the cause around the time the task ended; a restart starts it again.",
+    ),
+    _e(
         "proxy.document.written",
         _OPS,
         "info",
@@ -1461,16 +1471,6 @@ _OPERATIONS = (
         "The running version could not be noted: {error}.",
         "At start-up the version change was not written to the audit log.",
         _CHECK_HOST,
-    ),
-    _e(
-        "web.task_failed",
-        _OPS,
-        "warning",
-        "task error",
-        "The background task {task} of the web process had ended with {error}.",
-        "Seen when the process stops: the task (settings_reload, log_shipping or load_flush)"
-        " had stopped earlier, and its work was not done from then on.",
-        "Look for the cause around the time the task ended; a restart starts it again.",
     ),
     _e(
         "webex.move_failed",

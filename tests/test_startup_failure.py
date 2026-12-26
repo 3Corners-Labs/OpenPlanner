@@ -54,7 +54,7 @@ async def test_a_failing_start_closes_both_outbound_clients_and_the_engine(
         assert isinstance(client, httpx.AsyncClient)
         assert client.is_closed
     assert disposed == [app.state.engine]
-    failed = {(e["task"], e["error"]) for e in logs if e["event"] == "web.task_failed"}
+    failed = {(e["task"], e["error"]) for e in logs if e["event"] == "process.task_failed"}
     expected = {("settings_reload", "ValueError"), ("log_shipping", "ValueError")}
     assert failed == (expected if tasks_broke else set())
 
@@ -79,26 +79,3 @@ async def test_a_close_that_fails_does_not_keep_the_others_from_closing(
             pass
 
     assert len(attempts) == 2  # the second client was closed although the first close raised
-
-
-async def test_a_stop_that_is_cancelled_itself_ends_the_task_and_passes_the_cancel_on() -> None:
-    cleaned_up = asyncio.Event()
-
-    async def holds_a_connection() -> None:
-        try:
-            await asyncio.sleep(60)
-        finally:
-            await asyncio.sleep(0.01)  # returning the connection takes a moment
-            cleaned_up.set()
-
-    task = asyncio.create_task(holds_a_connection())
-    await asyncio.sleep(0)
-    waiting = asyncio.create_task(main_module._cancelled(task, "slow"))
-    await asyncio.sleep(0.001)  # the task is in its cleanup now
-    waiting.cancel()  # a second cancel must not cut that cleanup off
-
-    with pytest.raises(asyncio.CancelledError):
-        await waiting
-    # Before the stop returns: the task is over and its cleanup ran, so the engine can go.
-    assert task.cancelled()
-    assert cleaned_up.is_set()

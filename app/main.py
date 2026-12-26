@@ -4,7 +4,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 from functools import partial
@@ -17,6 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import service_wiring as wiring
 from app.adapters import internal_ca
 from app.adapters.alert_senders import BotSpacePoster, ConfiguredAlertSenders, alert_bots
+from app.adapters.background_tasks import cancelled, run_until_closed
 from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
@@ -207,51 +208,6 @@ from app.web.public_links import PublicRedirectMiddleware
 from app.web.static_assets import ASSETS, VersionedStaticFiles
 from app.web.webhook_ledger import install_webhook_ledger
 from app.web.widgets import WIDGETS
-
-
-async def _ended(task: asyncio.Task[None], name: str) -> None:
-    """Wait until ``task`` has ended; log the error it ended with instead of raising it.
-
-    A stop never hides the reason the app is stopping, and a task that had died is still seen.
-    """
-    try:
-        await asyncio.wait({task})  # raises nothing of the task's own outcome
-    except asyncio.CancelledError:  # the stop itself is cancelled: the task ends with it
-        if not task.cancelling():  # a task already being cancelled is cleaning up: let it
-            task.cancel()
-        # Its cleanup runs before the stack closes the engine; a second cancel gives up on it.
-        await asyncio.shield(asyncio.wait({task}))
-        raise
-    error = None if task.cancelled() else task.exception()
-    if isinstance(error, Exception):
-        structlog.get_logger().warning("web.task_failed", task=name, error=type(error).__name__)
-
-
-async def _cancelled(task: asyncio.Task[None], name: str) -> None:
-    """Cancel ``task`` and wait until its cleanup has run (see ``_ended``)."""
-    task.cancel()
-    await _ended(task, name)
-
-
-def _run_until_closed(
-    closing: AsyncExitStack,
-    name: str,
-    run: Callable[[asyncio.Event], Coroutine[object, object, None]],
-) -> None:
-    """Start ``run(stop)`` as a task; ``closing`` sets ``stop`` and waits for the task to end.
-
-    The stop is registered as the task starts, so a start-up that fails later stops it too. As
-    with ``_cancelled``, an error the task ended with is logged, not raised over the reason to
-    stop.
-    """
-    stop = asyncio.Event()
-    task = asyncio.create_task(run(stop))
-
-    async def stopped() -> None:
-        stop.set()
-        await _ended(task, name)
-
-    closing.push_async_callback(stopped)
 
 
 def _public_host(public_base_url: str) -> str | None:
@@ -552,7 +508,7 @@ def create_app(
         reloader = asyncio.create_task(keep_current(app.state.live_settings))
         # Each background task is stopped by ``closing`` from the moment it runs, so a start
         # that fails further down stops it too and no database connection is left in use.
-        closing.push_async_callback(_cancelled, reloader, "settings_reload")
+        closing.push_async_callback(cancelled, reloader, "settings_reload")
         # ADR 0085: copies of the log lines go to the destinations the superuser configured.
         shipper = LogShipper(
             LogDestinationCredentialStore(app.state.engine, secret_box(settings)),
@@ -564,7 +520,7 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        _run_until_closed(closing, "log_shipping", shipper.run)
+        run_until_closed(closing, "log_shipping", shipper.run)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
@@ -1148,7 +1104,7 @@ def create_app(
             enabled=settings.simulator_enabled and settings.lab,
         )
         # Its stop is registered last, so it runs first: the measurements are flushed early.
-        _run_until_closed(
+        run_until_closed(
             closing,
             "load_flush",
             lambda stop: app.state.load_service.run(

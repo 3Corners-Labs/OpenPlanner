@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Als de workercontainer niet kan starten, sluit hij nu ook de databaseverbinding en de uitgaande verbindingen die hij al had geopend, en stopt hij het doorsturen van logregels."
+en = "When the worker container fails to start, it now also closes the database and outgoing connections it had already opened, and stops forwarding log lines."
