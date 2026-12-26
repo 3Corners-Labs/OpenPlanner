@@ -1,4 +1,0 @@
-[[note]]
-kind = "improved"
-nl = "De proxy bevat zlib 1.4, zodat beveiligingsscanners geen kritieke melding meer geven over de oudere versie. De gemelde code zat niet in de bibliotheek die de proxy gebruikt."
-en = "The proxy carries zlib 1.4, so security scanners no longer report a critical finding for the older version. The reported code was not in the library the proxy uses."
