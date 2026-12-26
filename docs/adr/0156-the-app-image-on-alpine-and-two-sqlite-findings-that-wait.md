@@ -1,9 +1,9 @@
 # 0156. The app image on Alpine, and two SQLite findings that wait for a fix
 
 Status: proposed (2026-12-26), requested by the product owner, who decided point 3 in the
-conversation of 2026-12-26 ("wait for the fix and record the decision"). Partly built: steps 0 and 1 in the pull request
-that adds this ADR; see *Build status*. Amends ADR 0155 point 6 for the two findings of point 3
-only.
+conversation of 2026-12-26 ("wait for the fix and record the decision"). Partly built: steps 0 and 1 in
+the pull request that adds this ADR; see *Build status*. Amends ADR 0155 point 6 for the two
+findings of point 3 only.
 
 ## Context
 
@@ -30,9 +30,11 @@ newest one, so no base image is without them.
 ## Decision
 
 1. **The app image is built on `python:3.12-alpine3.25`**, both the build and the runtime stage.
-   It is the official Python image with a numbered Alpine release, so it is pinned and followed by
-   Renovate like today's. Security updates the tag does not carry yet are pinned in the
-   Dockerfile, as in the proxy image.
+   It is the official Python image with a numbered Alpine release, pinned by tag and digest.
+   Renovate proposes new digests of that tag, not the next Alpine release, because it keeps the
+   suffix `-alpine3.25`: a person raises it within a month after the official image offers the
+   next one (runbook). Security updates the tag does not carry yet are pinned in the Dockerfile,
+   as in the proxy image.
 2. **Not chosen.** Debian 13 keeps 67 findings. Wolfi has no numbered releases and its Python is a
    snapshot build; it is the fallback if Alpine's C library (musl) gives trouble.
 3. **CVE-2026-154739 and CVE-2026-154740 wait for SQLite's fix.** This is an exception to ADR 0155
@@ -76,6 +78,6 @@ needs a decision of its own.
 - musl replaces glibc. Every compiled dependency in `uv.lock` has a ready-made wheel for it on
   amd64 and arm64; a new dependency without one would have to be compiled in the build.
 - There is no `bash` and no `apt` in the container. The scripts of this repository call only
-  `python`, `alembic` and `sh` in it.
+  `python`, `alembic`, `sh` and basic commands that BusyBox has, such as `rm` and `printenv`.
 - SQLite goes from 3.40.1 to 3.54.1. The file format stays the same: an empty database made by v0.8.0
   was opened, migrated down and up, and opened again by v0.8.0. No migration is part of this change.
