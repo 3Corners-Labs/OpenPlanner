@@ -217,7 +217,8 @@ async def _ended(task: asyncio.Task[None], name: str) -> None:
     try:
         await asyncio.wait({task})  # raises nothing of the task's own outcome
     except asyncio.CancelledError:  # the stop itself is cancelled: the task ends with it
-        task.cancel()
+        if not task.cancelling():  # a task already being cancelled is cleaning up: let it
+            task.cancel()
         # Its cleanup runs before the stack closes the engine; a second cancel gives up on it.
         await asyncio.shield(asyncio.wait({task}))
         raise

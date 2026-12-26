@@ -92,9 +92,10 @@ async def test_a_stop_that_is_cancelled_itself_ends_the_task_and_passes_the_canc
             cleaned_up.set()
 
     task = asyncio.create_task(holds_a_connection())
-    waiting = asyncio.create_task(main_module._ended(task, "slow"))
     await asyncio.sleep(0)
-    waiting.cancel()
+    waiting = asyncio.create_task(main_module._cancelled(task, "slow"))
+    await asyncio.sleep(0.001)  # the task is in its cleanup now
+    waiting.cancel()  # a second cancel must not cut that cleanup off
 
     with pytest.raises(asyncio.CancelledError):
         await waiting
