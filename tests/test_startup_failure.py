@@ -79,3 +79,16 @@ async def test_a_close_that_fails_does_not_keep_the_others_from_closing(
             pass
 
     assert len(attempts) == 2  # the second client was closed although the first close raised
+
+
+async def test_a_stop_that_is_cancelled_itself_passes_the_cancel_on() -> None:
+    slow = asyncio.create_task(asyncio.sleep(60))
+    waiting = asyncio.create_task(main_module._ended(slow, "slow"))
+    await asyncio.sleep(0)
+    waiting.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    assert not slow.done()  # cancelling the stop does not decide for the task
+    slow.cancel()
+    await asyncio.wait({slow})

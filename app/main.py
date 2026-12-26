@@ -5,7 +5,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 
 import asyncio
 from collections.abc import AsyncIterator, Callable, Coroutine
-from contextlib import AsyncExitStack, asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 from functools import partial
 
@@ -214,11 +214,10 @@ async def _ended(task: asyncio.Task[None], name: str) -> None:
 
     A stop never hides the reason the app is stopping, and a task that had died is still seen.
     """
-    with suppress(asyncio.CancelledError):
-        try:
-            await task
-        except Exception as exc:
-            structlog.get_logger().warning("web.task_failed", task=name, error=type(exc).__name__)
+    await asyncio.wait({task})  # raises nothing of the task's; a cancel of the caller still does
+    error = None if task.cancelled() else task.exception()
+    if isinstance(error, Exception):
+        structlog.get_logger().warning("web.task_failed", task=name, error=type(error).__name__)
 
 
 async def _cancelled(task: asyncio.Task[None], name: str) -> None:
