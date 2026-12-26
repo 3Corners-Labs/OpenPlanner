@@ -209,32 +209,41 @@ from app.web.webhook_ledger import install_webhook_ledger
 from app.web.widgets import WIDGETS
 
 
-async def _cancelled(task: asyncio.Task[None]) -> None:
-    """Cancel ``task`` and wait until its cleanup has run.
+async def _ended(task: asyncio.Task[None], name: str) -> None:
+    """Wait until ``task`` has ended; log the error it ended with instead of raising it.
 
-    An error the task ended with earlier is not raised again: a stop never hides the reason the
-    app is stopping.
+    A stop never hides the reason the app is stopping, and a task that had died is still seen.
     """
+    with suppress(asyncio.CancelledError):
+        try:
+            await task
+        except Exception as exc:
+            structlog.get_logger().warning("web.task_failed", task=name, error=type(exc).__name__)
+
+
+async def _cancelled(task: asyncio.Task[None], name: str) -> None:
+    """Cancel ``task`` and wait until its cleanup has run (see ``_ended``)."""
     task.cancel()
-    with suppress(asyncio.CancelledError, Exception):
-        await task
+    await _ended(task, name)
 
 
 def _run_until_closed(
-    closing: AsyncExitStack, run: Callable[[asyncio.Event], Coroutine[object, object, None]]
+    closing: AsyncExitStack,
+    name: str,
+    run: Callable[[asyncio.Event], Coroutine[object, object, None]],
 ) -> None:
     """Start ``run(stop)`` as a task; ``closing`` sets ``stop`` and waits for the task to end.
 
     The stop is registered as the task starts, so a start-up that fails later stops it too. As
-    with ``_cancelled``, an error the task ended with is not raised over the reason to stop.
+    with ``_cancelled``, an error the task ended with is logged, not raised over the reason to
+    stop.
     """
     stop = asyncio.Event()
     task = asyncio.create_task(run(stop))
 
     async def stopped() -> None:
         stop.set()
-        with suppress(Exception):
-            await task
+        await _ended(task, name)
 
     closing.push_async_callback(stopped)
 
@@ -537,7 +546,7 @@ def create_app(
         reloader = asyncio.create_task(keep_current(app.state.live_settings))
         # Each background task is stopped by ``closing`` from the moment it runs, so a start
         # that fails further down stops it too and no database connection is left in use.
-        closing.push_async_callback(_cancelled, reloader)
+        closing.push_async_callback(_cancelled, reloader, "settings_reload")
         # ADR 0085: copies of the log lines go to the destinations the superuser configured.
         shipper = LogShipper(
             LogDestinationCredentialStore(app.state.engine, secret_box(settings)),
@@ -549,7 +558,7 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        _run_until_closed(closing, shipper.run)
+        _run_until_closed(closing, "log_shipping", shipper.run)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
@@ -1135,6 +1144,7 @@ def create_app(
         # Its stop is registered last, so it runs first: the measurements are flushed early.
         _run_until_closed(
             closing,
+            "load_flush",
             lambda stop: app.state.load_service.run(
                 stop,
                 lambda exc: structlog.get_logger().warning(
