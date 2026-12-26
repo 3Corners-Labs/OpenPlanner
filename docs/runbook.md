@@ -2600,11 +2600,15 @@ Do **not** use "Draft a new release" on GitHub: `main.yml` creates the release i
 the image is signed, and a hand-made release would make that step fail.
 
 If the publish job stops at *deny list (SBOM and Go build information of the pushed digest)*,
-the proxy image holds a module of `scripts/sbom_denylist.json`. Its tags are pushed but the
-image is not signed, so the updater and the installer refuse it. Delete those tags in the
-package's settings on GitHub (*Package settings*, *Manage versions*: the version with that
-digest), fix the build in a PR and tag again with the next patch number; never remove the
-entry from the deny list to get the release through.
+the proxy image holds a module of `scripts/sbom_denylist.json`. The image was pushed by digest
+only: it has no tag and no signature. `:latest` still names the previous release, the new
+version tag does not exist, and the GitHub release is not created, so no installation is
+offered the version. The application image of the same run may already be tagged and signed;
+an updater pointed at that version by hand on a host with the proxy finds no proxy image and
+stops with `image_not_found` before it changes anything. Fix the build in
+a PR and tag again with the next patch number; never remove the entry from the deny list to get
+the release through. The untagged digest can be deleted in the package's settings on GitHub
+(*Package settings*, *Manage versions*), but it does no harm where it is.
 
 ### Laptop fallback
 
