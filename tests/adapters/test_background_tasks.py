@@ -16,7 +16,6 @@ async def test_the_error_a_task_ended_with_is_logged_not_raised() -> None:
     with structlog.testing.capture_logs() as logs:
         async with AsyncExitStack() as closing:
             run_until_closed(closing, "demo", broken)
-            await asyncio.sleep(0)  # the task runs and breaks before the stack closes
 
     assert [(e["event"], e["task"], e["error"]) for e in logs] == [
         ("process.task_failed", "demo", "ValueError")
