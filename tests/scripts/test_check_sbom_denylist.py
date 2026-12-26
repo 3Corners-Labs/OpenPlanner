@@ -160,8 +160,10 @@ def test_an_image_gets_its_tags_only_after_the_deny_list_and_the_signature() -> 
     action = (root / ".github/actions/publish-image/action.yml").read_text(encoding="utf-8")
     build = action[action.index("id: build") : action.index("SBOM (CycloneDX)")]
     assert "push-by-digest=true" in build
+    assert 'type=image,"name=' in build  # quoted: unquoted, a second package name is dropped
     assert "tags:" not in build
     tagging = action.index("docker buildx imagetools create")
     assert action.index("python3 -m scripts.check_sbom_denylist") < tagging
     assert action.index("cosign sign") < tagging
     assert action.index("cosign attest") < tagging
+    assert tagging < action.index("docker buildx imagetools inspect")  # each tag is checked

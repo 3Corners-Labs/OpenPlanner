@@ -2,10 +2,10 @@ name: publish image
 description: >-
   Build one of OpenPlanner's images, push it to ghcr.io by digest, sign it keyless, attest its
   SBOM (ADR 0006) and only then give it its tags, so a tag never names an image that a check
-  stopped or that has no signature. Shared by the release and the release-candidate jobs of main.yml (ADR 0059), so
-  both produce the same images: the application (APP_VERSION and APP_COMMIT, ADR 0052) and the
-  TLS proxy from deploy/proxy (ADR 0064 step 2). Leaves the SBOM in the workspace for the
-  release page.
+  stopped or that has no signature. Shared by the release and the release-candidate jobs of
+  main.yml (ADR 0059), so both produce the same images: the application (APP_VERSION and
+  APP_COMMIT, ADR 0052) and the TLS proxy from deploy/proxy (ADR 0064 step 2). Leaves the SBOM
+  in the workspace for the release page.
 
 inputs:
   image:
