@@ -26,12 +26,13 @@ import asyncio
 import json
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from hashlib import sha256
 from typing import Protocol
 
+from app.adapters.background_tasks import run_until_closed
 from app.adapters.db.log_destinations import LogTarget
 from app.config import Settings
 from app.domain.audit import Outcome
@@ -49,6 +50,7 @@ from app.domain.log_destinations import (
 from app.domain.log_events import LogCategory, describe
 from app.domain.ports import Clock, LogDestinationSender, UnitOfWork
 from app.domain.system_log import SystemLog
+from app.logging import set_line_tap
 
 RELOAD_SECONDS = 15.0
 """How often the destinations are read again."""
@@ -413,6 +415,17 @@ class LogShipper:
         await self.store_status()
         for destination_id in tuple(self._pipelines):
             await self._stop(destination_id)
+
+
+def ship_lines(closing: AsyncExitStack, shipper: LogShipper) -> None:
+    """Run ``shipper`` and offer it every log line until ``closing`` closes.
+
+    The tap is taken off before the shipper stops, so no line goes to a shipper that has ended;
+    the shipper's own last flush still delivers what it holds.
+    """
+    run_until_closed(closing, "log_shipping", shipper.run)
+    set_line_tap(shipper.offer)
+    closing.callback(set_line_tap, None)
 
 
 def _fingerprint(target: LogTarget) -> str:

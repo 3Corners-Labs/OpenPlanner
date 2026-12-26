@@ -5,12 +5,12 @@ import asyncio
 import httpx
 import pytest
 import structlog
-from sqlalchemy.ext.asyncio import AsyncEngine
 
 import app.main as main_module
 from app.adapters.log_shipping import LogShipper
 from app.config import Settings
 from app.main import create_app
+from tests.support.closes import record_closes
 
 
 async def _broken(*_args: object, **_kwargs: object) -> None:
@@ -21,17 +21,11 @@ async def _broken(*_args: object, **_kwargs: object) -> None:
 async def test_a_failing_start_closes_both_outbound_clients_and_the_engine(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, tasks_broke: bool
 ) -> None:
-    disposed: list[AsyncEngine] = []
-    real_dispose = AsyncEngine.dispose
-
-    async def dispose(self: AsyncEngine, close: bool = True) -> None:
-        disposed.append(self)
-        await real_dispose(self, close)
+    closes = record_closes(monkeypatch)
 
     def refuse(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("start-up refused")
 
-    monkeypatch.setattr(AsyncEngine, "dispose", dispose)
     monkeypatch.setattr(main_module, "update_service", refuse)
     # The app's own logging setup would replace the capture below.
     monkeypatch.setattr(main_module, "configure_logging", lambda *_a, **_k: None)
@@ -50,10 +44,8 @@ async def test_a_failing_start_closes_both_outbound_clients_and_the_engine(
     # The settings reloader and the log shipper had started; a task left running would keep a
     # database connection in use after the engine was disposed.
     assert asyncio.all_tasks() == {asyncio.current_task()}
-    for client in (app.state.http, app.state.provider_http):
-        assert isinstance(client, httpx.AsyncClient)
-        assert client.is_closed
-    assert disposed == [app.state.engine]
+    assert set(closes.clients) == {app.state.http, app.state.provider_http}
+    assert closes.engines == [app.state.engine]
     failed = {(e["task"], e["error"]) for e in logs if e["event"] == "process.task_failed"}
     expected = {("settings_reload", "ValueError"), ("log_shipping", "ValueError")}
     assert failed == (expected if tasks_broke else set())

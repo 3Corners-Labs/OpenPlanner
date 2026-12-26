@@ -14,7 +14,7 @@ from contextlib import AsyncExitStack
 import structlog
 
 
-async def ended(task: asyncio.Task[None], name: str) -> None:
+async def _ended(task: asyncio.Task[None], name: str) -> None:
     """Wait until ``task`` has ended; log the error it ended with instead of raising it.
 
     A stop never hides the reason the process is stopping, and a task that had died is still
@@ -34,9 +34,9 @@ async def ended(task: asyncio.Task[None], name: str) -> None:
 
 
 async def cancelled(task: asyncio.Task[None], name: str) -> None:
-    """Cancel ``task`` and wait until its cleanup has run (see ``ended``)."""
+    """Cancel ``task`` and wait until its cleanup has run (see ``_ended``)."""
     task.cancel()
-    await ended(task, name)
+    await _ended(task, name)
 
 
 def run_until_closed(
@@ -55,6 +55,6 @@ def run_until_closed(
 
     async def stopped() -> None:
         stop.set()
-        await ended(task, name)
+        await _ended(task, name)
 
     closing.push_async_callback(stopped)

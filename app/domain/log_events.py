@@ -1157,8 +1157,8 @@ _OPERATIONS = (
         "warning",
         "task error",
         "The background task {task} had ended with {error}.",
-        "Seen when the web or worker process stops: the task (settings_reload, log_shipping or"
-        " load_flush) had stopped earlier, and its work was not done from then on.",
+        "Seen when the web or worker process stops: the task (settings_reload, log_shipping,"
+        " load_flush or flow_check) had stopped earlier, and its work was not done from then on.",
         "Look for the cause around the time the task ended; a restart starts it again.",
     ),
     _e(

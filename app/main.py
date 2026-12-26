@@ -46,7 +46,13 @@ from app.adapters.integrations import (
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
 from app.adapters.live_settings import LiveSettings, keep_current
 from app.adapters.log_senders import build_sender
-from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
+from app.adapters.log_shipping import (
+    LogShipper,
+    LogTester,
+    SenderFactory,
+    ship_lines,
+    ship_settings,
+)
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
 from app.adapters.outbound import provider_client
@@ -193,7 +199,7 @@ from app.keys import (
     management_token_key_previous,
     session_secret,
 )
-from app.logging import configure_logging, set_line_tap, set_log_level, warn_loose_secret_files
+from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_services, request_work
 from app.web.alert_text import alert_composer
 from app.web.authz_labels import ROLE_LABELS
@@ -520,13 +526,11 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        run_until_closed(closing, "log_shipping", shipper.run)
+        ship_lines(closing, shipper)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
         )
-        set_line_tap(shipper.offer)
-        closing.callback(set_line_tap, None)  # runs before the shipper stops
         app.state.security_log = SecurityLog(
             uow,
             clock,

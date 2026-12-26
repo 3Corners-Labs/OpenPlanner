@@ -24,7 +24,7 @@ import structlog
 
 from app.adapters import internal_ca
 from app.adapters.alert_senders import BotSpacePoster, ConfiguredAlertSenders, alert_bots
-from app.adapters.background_tasks import run_until_closed
+from app.adapters.background_tasks import cancelled
 from app.adapters.clock import SystemClock
 from app.adapters.db.engine import (
     engine_for,
@@ -50,7 +50,7 @@ from app.adapters.integrations import (
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
 from app.adapters.live_settings import LiveSettings
 from app.adapters.log_senders import build_sender
-from app.adapters.log_shipping import LogShipper, ship_settings
+from app.adapters.log_shipping import LogShipper, ship_lines, ship_settings
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.outbound import provider_client
 from app.adapters.releases import update_service
@@ -123,7 +123,7 @@ from app.keys import (
     management_token_key,
     management_token_key_previous,
 )
-from app.logging import configure_logging, set_line_tap, set_log_level, warn_loose_secret_files
+from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_watch, request_work
 from app.web.alert_text import alert_composer
 from app.web.digest_text import compose_digest
@@ -210,9 +210,7 @@ async def run_with(
         enabled=lambda: live.settings.log_shipping_enabled,
         window=lambda: timedelta(minutes=live.settings.security_event_window_minutes),
     )
-    run_until_closed(closing, "log_shipping", shipper.run)
-    set_line_tap(shipper.offer)
-    closing.callback(set_line_tap, None)  # runs before the shipper stops
+    ship_lines(closing, shipper)
     security = SecurityLog(
         uow,
         clock,
@@ -635,10 +633,7 @@ async def run_with(
 
 async def _stop_flow_runs(runs: set[asyncio.Task[None]]) -> None:
     """Cancel the flow checks still running and wait for them (an update restarts the worker)."""
-    running = tuple(runs)
-    for run in running:
-        run.cancel()
-    await asyncio.gather(*running, return_exceptions=True)
+    await asyncio.gather(*(cancelled(run, "flow_check") for run in tuple(runs)))
 
 
 def staff_absence_allowed(live: LiveSettings, organisation: str | None) -> timedelta | None:
