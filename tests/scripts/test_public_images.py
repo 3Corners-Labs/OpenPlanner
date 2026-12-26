@@ -116,29 +116,24 @@ def test_every_release_tag_and_no_candidate_selects_the_public_packages() -> Non
     )
 
 
-def test_the_action_signs_and_attests_every_reference_it_pushed() -> None:
+@pytest.mark.parametrize("public", ["ghcr.io/o/r-public", ""], ids=["release", "candidate"])
+def test_the_action_signs_and_attests_every_reference_it_pushed(
+    tmp_path: Path, public: str
+) -> None:
     action = yaml.safe_load((REPO / ".github/actions/publish-image/action.yml").read_text())
     assert action["inputs"]["public-image"]["default"] == ""
-    steps = {s.get("name", s.get("id")): s for s in action["runs"]["steps"]}
-    assert "public-image" in steps["references (the digest in each package)"]["env"]["IMAGES"]
-    for name in ("sign image (keyless)", "attest SBOM"):
-        assert steps[name]["env"]["IMAGE_REFS"] == "${{ steps.refs.outputs.list }}"
-
-
-@pytest.mark.parametrize("public", ["ghcr.io/o/r-public", ""], ids=["release", "candidate"])
-def test_the_references_name_the_digest_in_each_pushed_package(tmp_path: Path, public: str) -> None:
-    action = yaml.safe_load((REPO / ".github/actions/publish-image/action.yml").read_text())
-    step = next(s for s in action["runs"]["steps"] if s.get("id") == "refs")
-    output = tmp_path / "output"
+    step = next(s for s in action["runs"]["steps"] if "cosign sign" in s.get("run", ""))
+    assert "public-image" in step["env"]["IMAGES"]
+    calls = tmp_path / "calls"
+    cosign = tmp_path / "cosign"
+    # records the verb and the reference (the last argument) of each call
+    cosign.write_text(f'#!/bin/sh\nfor ref; do :; done\necho "$1 $ref" >> {calls}\n')
+    cosign.chmod(cosign.stat().st_mode | stat.S_IEXEC)
     digest = "sha256:" + "c" * 64
-    images = f"ghcr.io/o/r\n{public}\n"
-    env = {
-        "IMAGES": images,
-        "DIGEST": digest,
-        "GITHUB_OUTPUT": str(output),
-        "PATH": "/usr/bin:/bin",
-    }
-    result = run_step(step["run"], env)
+    env = {"IMAGES": f"ghcr.io/o/r\n{public}\n", "DIGEST": digest, "SBOM_FILE": "sbom.cdx.json"}
+    result = run_step(step["run"], env | {"PATH": f"{tmp_path}:/usr/bin:/bin"})
     assert result.returncode == 0, result.stderr
-    expected = [f"ghcr.io/o/r@{digest}"] + ([f"{public}@{digest}"] if public else [])
-    assert output.read_text().splitlines() == ["list<<REFS_END", *expected, "REFS_END"]
+    refs = [f"ghcr.io/o/r@{digest}"] + ([f"{public}@{digest}"] if public else [])
+    assert calls.read_text().splitlines() == [
+        f"{verb} {ref}" for ref in refs for verb in ("sign", "attest")
+    ]
