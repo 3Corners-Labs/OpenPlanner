@@ -1,7 +1,8 @@
 name: publish image
 description: >-
-  Build one of OpenPlanner's images, push it to ghcr.io, sign it keyless and attest its SBOM
-  (ADR 0006). Shared by the release and the release-candidate jobs of main.yml (ADR 0059), so
+  Build one of OpenPlanner's images, push it to ghcr.io by digest, sign it keyless, attest its
+  SBOM (ADR 0006) and only then give it its tags, so a tag never names an image that a check
+  stopped or that has no signature. Shared by the release and the release-candidate jobs of main.yml (ADR 0059), so
   both produce the same images: the application (APP_VERSION and APP_COMMIT, ADR 0052) and the
   TLS proxy from deploy/proxy (ADR 0064 step 2). Leaves the SBOM in the workspace for the
   release page.
@@ -74,12 +75,13 @@ runs:
           ${{ inputs.public-image }}
         tags: ${{ inputs.tags }}
         flavor: ${{ inputs.flavor }}
+    # Pushed by digest to both packages, without a tag: the last step tags it.
     - id: build
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: ${{ inputs.context }}
-        push: true
-        tags: ${{ steps.meta.outputs.tags }}
+        outputs: >-
+          type=image,"name=${{ inputs.image }}${{ inputs.public-image && format(',{0}', inputs.public-image) || '' }}",push-by-digest=true,name-canonical=true,push=true
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ inputs.build-args }}
         provenance: mode=max
@@ -98,10 +100,9 @@ runs:
       env:
         SBOM_FILE: ${{ inputs.sbom-file }}
       run: python3 -m scripts.vendor_sbom "$SBOM_FILE"
-    # The deny list on the pushed digest, before it is signed: this image is built here, not
-    # promoted from CI, so CI's check alone does not cover it. A denied image keeps its pushed
-    # tags but gets no signature, so the updater and the installer refuse it (ADR 0006); its tags
-    # are deleted by hand (docs/runbook.md, Releasing a version).
+    # The deny list on the pushed digest, before it is signed and tagged: this image is built
+    # here, not promoted from CI, so CI's check alone does not cover it. A denied image stays an
+    # untagged, unsigned digest that nothing pulls.
     - name: deny list (SBOM and Go build information of the pushed digest)
       if: inputs.go-denylist == 'true'
       shell: bash
@@ -135,3 +136,17 @@ runs:
         while read -r ref; do
           [ -z "$ref" ] || cosign attest --yes --type cyclonedx --predicate "$SBOM_FILE" "$ref"
         done <<< "$IMAGE_REFS"
+    # Last: the tags of docker/metadata-action, each in its own package, onto the signed digest.
+    # imagetools copies the manifest unchanged; the check refuses a tag on any other digest.
+    - name: tags (after the deny list and the signature)
+      shell: bash
+      env:
+        TAGS: ${{ steps.meta.outputs.tags }}
+        DIGEST: ${{ steps.build.outputs.digest }}
+      run: |
+        while read -r tag; do
+          [ -n "$tag" ] || continue
+          docker buildx imagetools create -t "$tag" "${tag%:*}@$DIGEST"
+          got=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest.Digest}}')
+          [ "$got" = "\"$DIGEST\"" ] || { echo "::error::$tag names $got, not $DIGEST"; exit 1; }
+        done <<< "$TAGS"
