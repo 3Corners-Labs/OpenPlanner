@@ -7,7 +7,7 @@ image:
   # candidate is only in the private package, which needs imagePullSecrets.
   repository: ghcr.io/3corners-labs/openplanner-public
   # Required: the release, for example 0.4.0. A digest is better (image.digest overrides the tag).
-  tag: ""
+  tag: "@sha256:4de64abc81cce79f5baad392d73c394f85e4c0311bfb35e726a98308f6003797"
   digest: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
