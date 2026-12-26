@@ -44,6 +44,13 @@ inputs:
     description: Where the CycloneDX SBOM is written, relative to the workspace.
     required: false
     default: sbom.cdx.json
+  go-denylist:
+    description: >-
+      "true" for an image with Go binaries (the proxy): its SBOM and its Go build information
+      must pass the deny list (scripts/sbom_denylist.json) before the image is signed. The
+      check fails on an input that lists no Go module, so it is off for the application image.
+    required: false
+    default: "false"
 
 outputs:
   digest:
@@ -76,19 +83,6 @@ runs:
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ inputs.build-args }}
         provenance: mode=max
-    - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-    # Expressions go through the environment, never into the script text (actionlint's
-    # script-injection rule), although both values come from this repository.
-    - name: sign image (keyless)
-      shell: bash
-      env:
-        IMAGE_REFS: |
-          ${{ inputs.image }}@${{ steps.build.outputs.digest }}
-          ${{ inputs.public-image && format('{0}@{1}', inputs.public-image, steps.build.outputs.digest) || '' }}
-      run: |
-        while read -r ref; do
-          [ -z "$ref" ] || cosign sign --yes "$ref"
-        done <<< "$IMAGE_REFS"
     - name: SBOM (CycloneDX)
       uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
       with:
@@ -104,6 +98,32 @@ runs:
       env:
         SBOM_FILE: ${{ inputs.sbom-file }}
       run: python3 -m scripts.vendor_sbom "$SBOM_FILE"
+    # The deny list on the pushed digest, before it is signed: this image is built here, not
+    # promoted from CI, so CI's check alone does not cover it. A denied image keeps its pushed
+    # tags but gets no signature, so the updater and the installer refuse it (ADR 0006); its tags
+    # are deleted by hand (docs/runbook.md, Releasing a version).
+    - name: deny list (SBOM and Go build information of the pushed digest)
+      if: inputs.go-denylist == 'true'
+      shell: bash
+      env:
+        IMAGE_REF: ${{ inputs.image }}@${{ steps.build.outputs.digest }}
+        SBOM_FILE: ${{ inputs.sbom-file }}
+      run: |
+        docker run --rm --entrypoint caddy "$IMAGE_REF" build-info > "$RUNNER_TEMP/buildinfo.txt"
+        python3 -m scripts.check_sbom_denylist "$SBOM_FILE" "$RUNNER_TEMP/buildinfo.txt"
+    - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+    # Expressions go through the environment, never into the script text (actionlint's
+    # script-injection rule), although both values come from this repository.
+    - name: sign image (keyless)
+      shell: bash
+      env:
+        IMAGE_REFS: |
+          ${{ inputs.image }}@${{ steps.build.outputs.digest }}
+          ${{ inputs.public-image && format('{0}@{1}', inputs.public-image, steps.build.outputs.digest) || '' }}
+      run: |
+        while read -r ref; do
+          [ -z "$ref" ] || cosign sign --yes "$ref"
+        done <<< "$IMAGE_REFS"
     - name: attest SBOM
       shell: bash
       env:

@@ -2599,6 +2599,13 @@ features, enterprise) and correct the site in a PR before the release PR merges.
 Do **not** use "Draft a new release" on GitHub: `main.yml` creates the release itself after
 the image is signed, and a hand-made release would make that step fail.
 
+If the publish job stops at *deny list (SBOM and Go build information of the pushed digest)*,
+the proxy image holds a module of `scripts/sbom_denylist.json`. Its tags are pushed but the
+image is not signed, so the updater and the installer refuse it. Delete those tags in the
+package's settings on GitHub (*Package settings*, *Manage versions*: the version with that
+digest), fix the build in a PR and tag again with the next patch number; never remove the
+entry from the deny list to get the release through.
+
 ### Laptop fallback
 
 When the forge cannot run the workflow, the same scripts work in a checkout on `main`:

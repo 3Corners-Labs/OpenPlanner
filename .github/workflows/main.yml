@@ -144,6 +144,7 @@ jobs:
           registry-token: ${{ secrets.GITHUB_TOKEN }}
           context: deploy/proxy
           sbom-file: sbom-proxy.cdx.json
+          go-denylist: "true"
           tags: |
             type=raw,value=${{ steps.candidate.outputs.version }}
             type=sha,format=long
@@ -251,6 +252,7 @@ jobs:
           flavor: latest=${{ steps.where.outputs.latest == 'true' && 'auto' || 'false' }}
           context: deploy/proxy
           sbom-file: sbom-proxy.cdx.json
+          go-denylist: "true"
           tags: |
             type=sha,format=long
             type=semver,pattern={{version}}

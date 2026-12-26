@@ -134,6 +134,11 @@ def test_build_work_has_no_reasons() -> None:
     assert reasons(paths, "feat(domain): x", lambda _: (None, None)) == []
 
 
+@pytest.mark.parametrize("path", ["scripts/check_sbom_denylist.py", "scripts/sbom_denylist.json"])
+def test_the_deny_list_of_image_modules_and_its_check_are_a_decision(path: str) -> None:
+    assert reasons([path], "fix(proxy): x", lambda _: (None, None)) != []
+
+
 def test_every_decision_path_and_the_release_title_are_named() -> None:
     paths = [
         "CLAUDE.md",
