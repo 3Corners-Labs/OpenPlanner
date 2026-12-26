@@ -11,12 +11,18 @@ minimum level.
         ─► a failed send is retried after 1, 5 and 15 minutes, then waits for the repeat;
            each failure is the system event ``alert.delivery_failed``, never an alert itself
 
+A *signal* (ADR 0156) happened, it does not last: it goes out again only when it happened again
+since the last message, at most every ``alert_repeat_hours``. An organisation's signal goes to
+the platform's targets as well when no target of its own takes it, or when each one that does has
+used up its retries (``recipients``): a warning about a possible leak must not end at a broken
+address.
+
 What goes out holds codes only: level, source action, reason, organisation and group slugs,
 counts, the version and a link into the portal (ADR 0082 point 10). Never a participant's data.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -29,7 +35,7 @@ from app.domain.alert_model import (
     RenderedAlert,
 )
 from app.domain.alerts import (
-    ALERT_RULES,
+    RULES_BY_ACTION,
     Alert,
     AlertLevel,
     condition_events,
@@ -72,6 +78,31 @@ def takes(target: AlertTarget, alert: Alert) -> bool:
     return alert.level.rank >= AlertLevel(target.min_level).rank
 
 
+def recipients(
+    alert: Alert,
+    targets: Sequence[AlertTarget],
+    slugs: Mapping[int | None, str | None],
+    failing: Container[int],
+) -> list[AlertTarget]:
+    """Return the targets that get ``alert`` (the one routing rule).
+
+    Those of its own scope that take it. An organisation's signal goes to the platform's as well
+    when none of these works (ADR 0156).
+
+    Args:
+        alert: The open alert.
+        targets: Every stored target.
+        slugs: The organisation slug per organisation id, ``None`` (the platform) included; a
+            target of an unknown organisation gets nothing.
+        failing: Ids of the targets that used up their retries for this alert.
+    """
+    taking = [t for t in targets if t.organisation_id in slugs and takes(t, alert)]
+    own = [t for t in taking if slugs[t.organisation_id] == alert.organisation]
+    if not alert.signal or alert.organisation is None or any(_id(t) not in failing for t in own):
+        return own
+    return [*own, *(t for t in taking if t.organisation_id is None)]
+
+
 class Action(StrEnum):
     """What the notifier does with one alert for one target now."""
 
@@ -84,16 +115,17 @@ def step(alert: Alert, state: DeliveryState | None, now: datetime, repeat: timed
 
     A new streak or a higher level (a new token) goes out at once. The same one again only
     after ``repeat`` since it was last sent. A failed delivery waits for its ``retry_at``.
+    A signal goes out again once ``repeat`` passed, and only if it happened again since then.
     """
     if state is None:
         return Action.SEND
     if state.retry_at is not None:
         return Action.SEND if now >= state.retry_at else Action.WAIT
-    if state.token != alert.token:
-        return Action.SEND
-    if state.sent_at is not None and now - state.sent_at >= repeat:
-        return Action.SEND
-    return Action.WAIT
+    told = state.token == alert.report_token
+    rested = state.sent_at is not None and now - state.sent_at >= repeat
+    if alert.signal:
+        return Action.SEND if rested and not told else Action.WAIT
+    return Action.SEND if rested or not told else Action.WAIT
 
 
 def outcome(
@@ -101,10 +133,15 @@ def outcome(
 ) -> DeliveryState:
     """Return the state after a try: sent, the next retry, or (retries used up) the repeat."""
     if sent:
-        return replace(state, token=alert.token, sent_at=now, attempts=0, retry_at=None)
+        return replace(state, token=alert.report_token, sent_at=now, attempts=0, retry_at=None)
     attempts = state.attempts + 1
     wait = RETRY_AFTER[attempts - 1] if attempts <= len(RETRY_AFTER) else repeat
-    return replace(state, token=alert.token, attempts=attempts, retry_at=now + wait)
+    return replace(state, token=alert.report_token, attempts=attempts, retry_at=now + wait)
+
+
+def _exhausted(state: DeliveryState) -> bool:
+    """Whether the pending delivery failed on its first try and on every retry."""
+    return state.attempts > len(RETRY_AFTER)
 
 
 def trial_alert(now: datetime, organisation: str | None) -> Alert:
@@ -125,6 +162,8 @@ class AlertNotifier:
             default locale of the target's organisation (Dutch for the platform's), ``reports``
             being the condition's reports since the previous message.
         repeat: How long before a lasting alert is sent again (``alert_repeat_hours``).
+        signal_open: How long a signal stays open after its latest event
+            (``signal_open_hours``).
     """
 
     def __init__(
@@ -134,6 +173,7 @@ class AlertNotifier:
         senders: AlertSenders,
         compose: Callable[[Alert, AlertTarget, int, str], RenderedAlert],
         repeat: timedelta | Callable[[], timedelta],
+        signal_open: timedelta | Callable[[], timedelta],
     ) -> None:
         """Store the collaborators; the first run is on the first ask."""
         self._uow = uow
@@ -141,6 +181,7 @@ class AlertNotifier:
         self._senders = senders
         self._compose = compose
         self._repeat = repeat
+        self._signal_open = signal_open
         self._ran_at: datetime | None = None
 
     async def run(self) -> int | None:
@@ -151,24 +192,24 @@ class AlertNotifier:
         self._ran_at = now
         repeat = value_of(self._repeat)
         async with self._uow.read() as tx:
-            events = await condition_events(tx, (rule.action for rule in ALERT_RULES))
+            events = await condition_events(tx, RULES_BY_ACTION)
             targets = await tx.all_alert_targets()
-            organisations = {o.id: o for o in await tx.list_organisations(Scope(True))}
+            organisations = await tx.list_organisations(Scope(True))
             states = {(s.target_id, s.key): s for s in await tx.alert_delivery_states()}
-        alerts = open_alerts(events)
+        stays = value_of(self._signal_open)
+        slugs: dict[int | None, str | None] = {None: None}
+        slugs.update((o.id, o.slug) for o in organisations)
+        locales: dict[int | None, str] = {o.id: o.default_locale for o in organisations}
         sent = 0
-        for target in targets:
-            owner = organisations.get(target.organisation_id) if target.organisation_id else None
-            if target.organisation_id is not None and owner is None:
-                continue
-            slug = owner.slug if owner else None
-            locale = owner.default_locale if owner else DEFAULT_LOCALE
-            for alert in alerts:
-                if alert.organisation != slug or not takes(target, alert):
-                    continue
+        for alert in open_alerts(events, now, stays, held=repeat):
+            failing = {i for (i, key), s in states.items() if key == alert.key and _exhausted(s)}
+            for target in recipients(alert, targets, slugs, failing):
                 state = states.get((_id(target), alert.key))
+                if state is None and alert.signal and now - alert.latest >= stays:
+                    continue  # already closed: only a target that waited still hears of it
                 if step(alert, state, now, repeat) is Action.WAIT:
                     continue
+                locale = locales.get(target.organisation_id, DEFAULT_LOCALE)
                 since = state.sent_at if state and state.sent_at else alert.since
                 reports = reports_since(events, alert, since) if state and state.sent_at else 0
                 sent += await self._deliver(target, alert, state, now, repeat, locale, reports)
@@ -186,7 +227,7 @@ class AlertNotifier:
     ) -> int:
         """Send ``alert`` to ``target`` and store the outcome; return 1 when it went out."""
         error = await send(self._senders, target, self._compose(alert, target, reports, locale))
-        base = state or DeliveryState(_id(target), alert.key, alert.token)
+        base = state or DeliveryState(_id(target), alert.key, alert.report_token)
         async with self._uow.locked() as tx:
             await tx.save_alert_delivery(outcome(base, alert, error is None, now, repeat))
             if error is not None:

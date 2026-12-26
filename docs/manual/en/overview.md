@@ -28,6 +28,10 @@ The overview never shows participants' personal data: only counts, group names a
   a wait that is too long in an own queue and a worker that gives no heartbeat. You only see
   alerts your role may see: platform alerts only with the right to the system status, a queue
   alert only for those who work that queue.
+  Three alerts are about something that happened: one staff member viewed many contact details, a
+  request for another organisation's data was refused, or one caller made many attack attempts.
+  They go away by themselves when it does not happen again for a while (24 hours by default). So
+  that they are gone does not mean someone looked into them.
 - **My role and reach**: your roles and the first rights with the reach where they apply.
   **Open the full list** opens the page *My rights*.
 - **Bookings today per group**: the number of confirmed bookings today per group within your

@@ -1240,6 +1240,18 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=168,
     ),
     S(
+        "signal_open_hours",
+        K.INT,
+        24,
+        _C,
+        T.OPERATIONS,
+        "A security signal (many contact details opened, a refused read of another organisation's "
+        "data, an attack burst) stays an open alert this many hours after it last happened "
+        "(ADR 0156).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
         "integration_probe_timeout_seconds",
         K.INT,
         60,

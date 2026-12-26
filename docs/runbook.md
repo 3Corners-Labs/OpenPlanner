@@ -284,7 +284,9 @@ mode (`off`, `detect`, `block`; default `detect`); the portal's `proxy_waf_mode`
 - *`waf.burst` in the audit log*: one caller pseudonym had `waf_burst_findings` findings within
   `waf_burst_minutes`. To tie it to an address from the edge's own logs, run
   `docker compose exec web python -m app.cli client-pseudonym ADDRESS` and compare. Block the
-  address at the edge or raise the mode to `block`.
+  address at the edge or raise the mode to `block`. The burst is also an alert in the portal and
+  at the platform's alert targets, at most one message per `alert_repeat_hours` (ADR 0156); raise
+  `waf_burst_findings` when scanners make it too frequent.
 - Reading findings: one request gives several. Each matching rule is a finding with action
   `warned`, also in block mode; the anomaly evaluation (rule 949110) adds them up and, in block
   mode, is the one with action `blocked`, its phase and score. So `waf_burst_findings` counts

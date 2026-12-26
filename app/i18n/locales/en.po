@@ -17114,3 +17114,24 @@ msgstr "This page could not be updated for a while. What you see may be out of d
 
 msgid "live.stale.announce"
 msgstr "This page could not be updated. What you see may be out of date."
+
+msgid "settings.field.signal_open_hours.label"
+msgstr "A security signal stays an open alert until (hours after it last happened)"
+
+msgid "admin.alerts.source.contact_reveals"
+msgstr "Many contact details viewed at {group}"
+
+msgid "admin.alerts.text.contact_reveals"
+msgstr "At {time}, one staff member had asked for participants' contact details more often within an hour than the limit. Nothing was blocked. Ask them whether this is right; if not, end all sessions on their page under Staff."
+
+msgid "admin.alerts.source.tenant_boundary"
+msgstr "Access to another organisation's data refused"
+
+msgid "admin.alerts.text.tenant_boundary"
+msgstr "At {time}, a request or job tried to read or change data of another organisation. It was refused. It points to a fault in the software: report it with the line from the log."
+
+msgid "admin.alerts.source.waf_burst"
+msgstr "Many attack attempts from one caller"
+
+msgid "admin.alerts.text.waf_burst"
+msgstr "At {time}, the proxy's firewall had seen many suspicious requests from one caller in a short time. Check in the log whether they were stopped."

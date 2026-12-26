@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from app.domain import audit
+from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.admin import AdminService
 from app.domain.alert_delivery import (
     DELIVERY_FAILED,
@@ -14,6 +15,7 @@ from app.domain.alert_delivery import (
     AlertNotifier,
     AlertTargetService,
     outcome,
+    recipients,
     step,
 )
 from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState, RenderedAlert
@@ -22,6 +24,7 @@ from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.connection_health import HEALTH_EVENT
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import IntegrationError
+from app.domain.security_log import WAF_BURST
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeAlertSenders, FakeBotTokens
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -29,6 +32,7 @@ from tests.support.admin import ORG_ADMIN, OUTSIDER, SUPER, two_organisations
 from tests.support.domain import NOW
 
 REPEAT = timedelta(hours=4)
+STAYS = timedelta(hours=24)
 
 
 def compose(alert: Alert, target: AlertTarget, suppressed: int, locale: str) -> RenderedAlert:
@@ -103,7 +107,7 @@ async def test_the_notifier_sends_once_counts_and_repeats(uow: InMemoryUnitOfWor
         await tx.add_alert_target(target(None))  # the platform's: not the organisation's alert
     uow.state.audit.append(down())
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS)
     assert await notifier.run() == 1
     for minutes in (5, 6, 7):  # three more reports while the alert lasts
         uow.state.audit.append(down(at=timedelta(minutes=minutes)))
@@ -134,7 +138,7 @@ async def test_the_level_and_the_scope_decide_who_gets_an_alert(uow: InMemoryUni
     )
     uow.state.audit.append(degraded)
     senders = FakeAlertSenders()
-    assert await AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT).run() == 0
+    assert await AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS).run() == 0
 
 
 async def test_a_failed_delivery_is_an_event_and_never_an_alert(uow: InMemoryUnitOfWork) -> None:
@@ -144,7 +148,7 @@ async def test_a_failed_delivery_is_an_event_and_never_an_alert(uow: InMemoryUni
     senders = FakeAlertSenders()
     senders.error = IntegrationError("unreachable", retryable=True)
     clock = FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS)
     assert await notifier.run() == 0
     (failed,) = [e for e in uow.state.audit if e.action == DELIVERY_FAILED]
     assert (failed.reason, failed.organisation) == ("unreachable", "demo")
@@ -223,3 +227,136 @@ async def test_a_target_is_known_by_its_kind_and_address_within_its_scope(
     assert caught.value.code is ErrorCode.ALERT_TARGET_TAKEN
     assert caught.value.field == "address"
     await service.add(SUPER, None, *EMAIL)  # the platform's list is another scope
+
+
+def signal(
+    org: str | None = "demo", at: timedelta = timedelta(), action: str = REVEALS_ALERT.action
+) -> AuditEvent:
+    outcome = Outcome.DENIED if action == WAF_BURST else Outcome.FAILURE
+    return AuditEvent(
+        NOW + at, SYSTEM_ACTOR, action, outcome, "too_many", org, None, "", Source.SYSTEM
+    )
+
+
+async def notifier_for(
+    uow: InMemoryUnitOfWork,
+    *targets: AlertTarget,
+    repeat: timedelta = REPEAT,
+    stays: timedelta = STAYS,
+) -> tuple[AlertNotifier, FakeAlertSenders, FixedClock]:
+    async with uow.locked() as tx:
+        for one in targets:
+            await tx.add_alert_target(one)
+    senders, clock = FakeAlertSenders(), FixedClock(NOW)
+    return AlertNotifier(uow, clock, senders, compose, repeat, stays), senders, clock
+
+
+async def test_a_signal_is_sent_again_only_when_it_happened_again(uow: InMemoryUnitOfWork) -> None:
+    notifier, senders, clock = await notifier_for(uow, target())
+    uow.state.audit.append(signal())
+    assert await notifier.run() == 1
+    clock.advance(REPEAT)
+    assert await notifier.run() == 0  # still open, but nothing new to tell
+    uow.state.audit.append(signal(at=REPEAT + timedelta(minutes=1)))
+    clock.advance(timedelta(minutes=1))
+    assert await notifier.run() == 1
+    uow.state.audit.append(signal(at=REPEAT + timedelta(minutes=2)))
+    clock.advance(timedelta(minutes=1))
+    assert await notifier.run() == 0  # again within the repeat interval: counted, sent later
+    clock.advance(REPEAT)
+    assert await notifier.run() == 1
+    assert senders.sent[-1][1].text.endswith("|demo|1|nl")
+
+
+async def test_a_signal_held_back_outlives_a_repeat_longer_than_it_stays_open(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    week = timedelta(hours=168)
+    notifier, _, clock = await notifier_for(
+        uow, target(None), repeat=week, stays=timedelta(hours=1)
+    )
+    uow.state.audit.append(signal(None, action=WAF_BURST))
+    assert await notifier.run() == 1
+    uow.state.audit.append(signal(None, timedelta(minutes=5), WAF_BURST))
+    clock.advance(week)
+    assert await notifier.run() == 1
+
+
+async def test_a_flood_of_signals_sends_one_message_per_repeat(uow: InMemoryUnitOfWork) -> None:
+    notifier, senders, clock = await notifier_for(uow, target(None))
+    for second in range(1, 1801):  # more than the events that are read: the start is lost
+        uow.state.audit.append(signal(None, timedelta(seconds=second), WAF_BURST))
+        clock.advance(timedelta(seconds=1))
+        await notifier.run()
+    assert len(senders.sent) == 1
+
+
+async def test_a_signal_without_a_target_of_its_own_goes_to_the_platform(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    notifier, senders, _ = await notifier_for(uow, target(None), target(1, level="outage"))
+    uow.state.audit += [signal(), down()]
+    assert await notifier.run() == 2
+    # The organisation asked for outages only, so nobody there gets the signal: the platform
+    # does. The lasting alert (an outage) keeps to its own scope.
+    assert {(m.subject, m.text.split("|")[2]) for _, m in senders.sent} == {
+        (REVEALS_ALERT.action, "demo"),
+        (HEALTH_EVENT, "demo"),
+    }
+
+
+async def test_a_signal_an_organisation_takes_itself_stays_there(uow: InMemoryUnitOfWork) -> None:
+    notifier, _, _ = await notifier_for(uow, target(None), target(1))
+    uow.state.audit.append(signal())
+    assert await notifier.run() == 1
+
+
+async def test_a_failed_signal_is_retried(uow: InMemoryUnitOfWork) -> None:
+    notifier, senders, clock = await notifier_for(uow, target())
+    uow.state.audit.append(signal())
+    senders.error = IntegrationError("unreachable", retryable=True)
+    assert await notifier.run() == 0
+    senders.error = None
+    clock.advance(RETRY_AFTER[0])
+    assert await notifier.run() == 1
+
+
+async def test_a_signal_that_the_own_targets_cannot_deliver_goes_to_the_platform(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    space = target(1, AlertChannelKind.WEBEX_SPACE)
+    notifier, senders, clock = await notifier_for(uow, target(None), space)
+    senders.missing = {AlertChannelKind.WEBEX_SPACE}  # its bot token was removed
+    uow.state.audit += [signal(), down()]
+    for _ in range(30):
+        await notifier.run()
+        clock.advance(timedelta(minutes=1))
+    # The first try and the three retries (after 1, 5 and 15 minutes) come first; the lasting
+    # alert stays in its own scope.
+    assert [m.subject for _, m in senders.sent] == [REVEALS_ALERT.action]
+
+
+async def test_a_new_target_gets_no_signal_that_has_closed(uow: InMemoryUnitOfWork) -> None:
+    notifier, senders, clock = await notifier_for(uow, target(), stays=timedelta(hours=1))
+    uow.state.audit.append(signal())
+    assert await notifier.run() == 1
+    async with uow.locked() as tx:
+        await tx.add_alert_target(target(1, AlertChannelKind.WEBEX_SPACE))
+    clock.advance(timedelta(hours=1))
+    assert await notifier.run() == 0
+    assert len(senders.sent) == 1
+
+
+async def test_a_signal_stored_late_is_still_sent(uow: InMemoryUnitOfWork) -> None:
+    notifier, _, clock = await notifier_for(uow, target())
+    uow.state.audit.append(signal(at=-timedelta(seconds=2)))
+    assert await notifier.run() == 1
+    # Stamped before that run, but its transaction committed after the run had read the log.
+    uow.state.audit.append(signal(at=-timedelta(seconds=1)))
+    clock.advance(REPEAT)
+    assert await notifier.run() == 1
+
+
+def test_a_target_of_an_unknown_organisation_gets_nothing() -> None:
+    alert = Alert(WAF_BURST, AlertLevel.WARNING, "", None, None, "", NOW, NOW, signal=True)
+    assert recipients(alert, [target(99)], {None: None, 1: "demo"}, set()) == []

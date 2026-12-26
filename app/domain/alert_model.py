@@ -58,7 +58,8 @@ class DeliveryState:
     """What was sent of one alert to one target.
 
     Attributes:
-        token: The streak and level that was last sent (``Alert.token``).
+        token: What was last sent (``Alert.report_token``): a streak and level, or for a signal
+            its latest event.
         sent_at: When it was last delivered, ``None`` while it never was.
         attempts: Failed tries of the pending delivery.
         retry_at: When the next try may run after a failure (after the last retry: the repeat).

@@ -17127,3 +17127,24 @@ msgstr "Deze pagina kon een tijd niet worden bijgewerkt. Wat u ziet kan verouder
 
 msgid "live.stale.announce"
 msgstr "Deze pagina kon niet worden bijgewerkt. Wat u ziet kan verouderd zijn."
+
+msgid "settings.field.signal_open_hours.label"
+msgstr "Beveiligingssignaal blijft een open melding tot (uren na de laatste keer)"
+
+msgid "admin.alerts.source.contact_reveals"
+msgstr "Veel contactgegevens bekeken bij {group}"
+
+msgid "admin.alerts.text.contact_reveals"
+msgstr "Eén medewerker vroeg op {time} binnen een uur vaker contactgegevens van deelnemers op dan de grens. Er is niets geblokkeerd. Vraag de medewerker of dit klopt; zo niet, beëindig dan alle sessies op de pagina van de medewerker."
+
+msgid "admin.alerts.source.tenant_boundary"
+msgstr "Toegang tot gegevens van een andere organisatie geweigerd"
+
+msgid "admin.alerts.text.tenant_boundary"
+msgstr "Op {time} wilde een verzoek of taak gegevens van een andere organisatie lezen of wijzigen. Dat is geweigerd. Het wijst op een fout in de software: meld het met de regel uit het log."
+
+msgid "admin.alerts.source.waf_burst"
+msgstr "Veel aanvalspogingen van één afzender"
+
+msgid "admin.alerts.text.waf_burst"
+msgstr "De firewall van de proxy zag op {time} veel verdachte verzoeken van één afzender in korte tijd. Bekijk in het log of ze zijn tegengehouden."

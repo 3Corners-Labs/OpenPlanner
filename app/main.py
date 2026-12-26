@@ -867,6 +867,7 @@ def create_app(
             clock,
             lambda: read_heartbeat(live().worker_heartbeat_path),
             lambda: timedelta(seconds=live().worker_heartbeat_max_age_seconds),
+            lambda: timedelta(hours=live().signal_open_hours),
         )
         app.state.diagnostics_service = DiagnosticsService(
             uow,

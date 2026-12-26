@@ -870,9 +870,9 @@ flowchart LR
     job["dispatch job failed for good"] --> fbq["FallbackService:<br/>booking to the own queue"]
     fb -->|"dispatch.fallback on, off"| events
     other["failed jobs, worker heartbeat,<br/>certificates, storage, ..."] --> events
-    events --> rules{"ALERT_RULES:<br/>open alerts"}
+    events --> rules{"ALERT_RULES and SIGNAL_RULES:<br/>open alerts"}
     rules --> portal["portal: banner, pop-ups,<br/>overview (ADR 0061)"]
-    rules --> notifier["AlertNotifier (worker)<br/>once per streak, again after<br/>alert_repeat_hours"]
+    rules --> notifier["AlertNotifier (worker)<br/>once per streak, again after<br/>alert_repeat_hours; a signal only<br/>when it happened again"]
     notifier --> senders{{"AlertSenders: one AlertSender<br/>per target"}}
     senders -->|email| mail["EmailAlertSender<br/>organisation's mail channel"]
     senders -->|webex_space| bot["WebexSpaceSender<br/>bot token, POST /v1/messages"]
@@ -880,6 +880,11 @@ flowchart LR
     fb --> poster["BotSpacePoster: team space<br/>group in fallback, queue link"]
     fbq --> poster2["BotSpacePoster: one line<br/>start time, first name, queue link<br/>(never the host join link)"]
 ```
+
+A *signal* (ADR 0156) is an event without an end: many contact details by one person, a refused
+read of another organisation's data, an attack burst. It stays an open alert for
+`signal_open_hours` after it last happened, and goes to the platform's targets when no target of
+its organisation takes it or can deliver it.
 
 The health is derived only from requests OpenPlanner made itself and from its own checks, never
 from an inbound webhook, so a crafted webhook cannot start or end a fallback. An alert carries
