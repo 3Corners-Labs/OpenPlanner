@@ -231,7 +231,7 @@ async def test_at_the_limit_every_session_ends_and_nothing_shows(
     assert live == [ORG_ADMIN.subject]
     signals = [e for e in uow.state.audit if e.action == PROOF_EVENT]
     assert [(e.actor, e.group, e.detail, e.source) for e in signals] == [
-        (SYSTEM_ACTOR, "demo", "actor:g-1,sessions:2", Source.SYSTEM)
+        (GROUP_ADMIN.subject, "demo", "sessions:2", Source.SYSTEM)
     ]
 
 
@@ -243,15 +243,22 @@ async def test_a_real_login_starts_a_new_count_for_that_session_only(
     booking_id = await _book(bookings)
     for _ in range(2):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
     clock.advance(timedelta(minutes=1))
     proven = clock.now()
+    claims = LoginClaims(GROUP_ADMIN.subject, "x")
+    await AdminSessionService(uow, clock).start(claims, "platform", POLICY, proven_at=proven)
 
     assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven) is not None
     with pytest.raises(LoginProofRequired):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    assert uow.state.admin_sessions[0].ended_at is None  # it cannot throw the person out
     assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven) is not None
     with pytest.raises(LoginProofRequired):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven)
+    assert uow.state.admin_sessions[0].ended_at is not None
+    assert len([e for e in uow.state.audit if e.action == PROOF_EVENT]) == 2
 
 
 async def test_requests_older_than_the_period_no_longer_count_against_the_limit(

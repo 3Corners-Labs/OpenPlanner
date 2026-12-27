@@ -35,7 +35,6 @@ from app.domain.alert_model import (
     RenderedAlert,
 )
 from app.domain.alerts import (
-    EVENTS_PER_RULE,
     RULES_BY_ACTION,
     Alert,
     AlertLevel,
@@ -176,7 +175,7 @@ class AlertNotifier:
         compose: Callable[[Alert, AlertTarget, int, str], RenderedAlert],
         repeat: timedelta | Callable[[], timedelta],
         signal_open: timedelta | Callable[[], timedelta],
-        depth: int | Callable[[], int] = EVENTS_PER_RULE,
+        depth: int | Callable[[], int],
     ) -> None:
         """Store the collaborators; the first run is on the first ask."""
         self._uow = uow

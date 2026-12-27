@@ -1001,22 +1001,33 @@ def test_only_a_verified_plausible_email_claim_becomes_the_login_address(
     assert "voorbeeld.nl" not in repr(found)
 
 
+ASKED = datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
+
+
 @pytest.mark.parametrize(
-    ("claim", "expected"),
+    ("auth_time", "accepted"),
     [
-        (1_700_000_000, datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)),
-        (None, None),
-        ("yesterday", None),
-        (True, None),
-        (10**30, None),
+        (1_700_000_000, True),
+        (1_700_000_000 - 60, True),  # the clock difference the token checks allow
+        (1_700_000_000 - 61, False),  # single sign-on: the login was earlier
+        (None, False),
+        ("yesterday", False),
+        (True, False),
+        (10**30, False),
     ],
 )
-async def test_the_moment_of_the_real_login_comes_from_auth_time(
-    oidc: OidcIdentityProvider, provider: FakeProvider, claim: object, expected: datetime | None
+async def test_a_login_that_must_be_real_needs_a_fresh_auth_time(
+    oidc: OidcIdentityProvider, provider: FakeProvider, auth_time: object, accepted: bool
 ) -> None:
-    """ADR 0158: with single sign-on it lies before this login; nonsense counts as absent."""
-    provider.claims["auth_time"] = claim
+    """ADR 0158."""
+    provider.claims["auth_time"] = auth_time
+    start = await oidc.start_login(REDIRECT, fresh=True)
+    provider.nonce = start.nonce
+    answer = {"code": "c", "redirect_uri": REDIRECT, "code_verifier": start.code_verifier}
 
-    _, claims = await login(oidc, provider)
-
-    assert claims.authenticated_at == expected
+    if accepted:
+        await oidc.finish_login(**answer, nonce=start.nonce, authenticated_after=ASKED)
+        return
+    with pytest.raises(IdentityError) as caught:
+        await oidc.finish_login(**answer, nonce=start.nonce, authenticated_after=ASKED)
+    assert caught.value.code == "login_not_proven"

@@ -23,6 +23,7 @@ from app.domain.admin import AdminService
 from app.domain.authorization import Principal
 from app.domain.booking import MeetingRef
 from app.domain.calls import EventKind
+from app.domain.entitlements import LoginClaims
 from app.domain.event_context import bind_booking, bind_level, trace_scope
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobType
@@ -31,6 +32,7 @@ from app.domain.ports import RequestRecord
 from app.domain.request_log import RequestEvents
 from app.domain.scheduling import DispatchFallback, DispatchKind
 from app.domain.services import BookingService, ContactInput
+from tests.fakes.identity import FakeIdentityProvider
 from tests.support.admin_site import (
     AUDITOR,
     GROUP_ADMIN,
@@ -46,7 +48,7 @@ from tests.support.admin_site import (
     site_uow,
 )
 from tests.support.domain import ADA, FRIDAY_0900, TEST_TOKEN_KEY, book_confirmed
-from tests.support.principals import legacy_claims
+from tests.support.organisation_login import route_domain
 
 
 async def _book_quietly(site: Site, slug: str, contact: ContactInput = ADA) -> int:
@@ -608,10 +610,11 @@ async def test_the_contact_details_need_a_recent_login(site: Site) -> None:
     assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
 
 
-async def _real_login(site: Site, age: timedelta | None) -> httpx.Response:
+async def _real_login(
+    site: Site, age: timedelta | None, idp: FakeIdentityProvider | None = None
+) -> httpx.Response:
     """Come back from the provider with a login made ``age`` ago; ``None``: it does not say."""
-    at = None if age is None else site.clock.now() - age
-    site.idp.next_claims = replace(legacy_claims(GROUP_ADMIN), authenticated_at=at)
+    (idp or site.idp).authenticated_at = None if age is None else site.clock.now() - age
     return await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
 
 
@@ -642,23 +645,66 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
             silent = await _real_login(site, age)
             assert silent.status_code == 401
             assert "echt opnieuw inloggen" in silent.text
-            assert (await site.client.get(page)).status_code == 303
+            assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
             await site.login_as(GROUP_ADMIN)  # an ordinary login still opens the page
             again = await site.client.get(show, headers=_from(page))
             assert again.headers["location"] == "https://idp.test/authorize?x=1"
 
         site.clock.advance(timedelta(minutes=1))
-        back = await _real_login(site, timedelta())
-        assert (back.status_code, back.headers["location"]) == (303, page)
-        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+        await site.client.get(show, headers=_from(page))
+        asked = httpx.Cookies(site.client.cookies)
+        site.clock.advance(timedelta(minutes=1))
+        for answer in range(2):  # the same question answered twice starts one count, not two
+            site.client.cookies = httpx.Cookies(asked)
+            back = await _real_login(site, timedelta())
+            assert (back.status_code, back.headers["location"]) == (303, page)
+            text = (await site.client.get(show, headers=_from(page))).text
+            assert "ada@example.org" in text, answer
+        assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
 
         site.client.cookies.clear()
         site.client.cookies.update(stolen)
         assert (await site.client.get(page)).status_code == 303
         signals = [e for e in await audit_log(site) if e.action == PROOF_EVENT]
 
-    assert len(signals) == 3
+    assert len(signals) == 2  # the first time, and when the real login was used up
     assert {(e.group, e.reason) for e in signals} == {("demo", "contact_limit_reached")}
+
+
+async def test_a_real_login_is_also_checked_at_an_organisation_s_own_provider(
+    settings: Settings, admin_db: str
+) -> None:
+    """ADR 0158: the login goes to the provider of the session, which must report it."""
+    limited = settings.model_copy(
+        update={"contact_reveals_login_limit": 1, "organisation_idps_enabled": True}
+    )
+    async with running_site(limited, admin_db) as site:
+        booking_id = await _book(site, "demo")
+        await route_domain(site)
+        idp = site.providers.adapters["org-a"] = FakeIdentityProvider()
+        idp.next_claims = LoginClaims(
+            "idp:org-a:1", "Jan", entitlements=frozenset({"openplanner:org_admin:demo"})
+        )
+        idp.email = "jan@acme-a.nl"
+        await site.client.post("/admin/login", data={"identifier": idp.email}, headers=SAME_ORIGIN)
+        assert (await _real_login(site, None, idp)).status_code == 303  # an ordinary login
+        page = f"/admin/groups/demo/bookings/{booking_id}"
+        show = f"{page}?contact=show"
+        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+
+        for age in (timedelta(hours=2), None):
+            await site.client.get(show, headers=_from(page))
+            assert idp.fresh[-1] is True
+            assert (await _real_login(site, age, idp)).status_code == 401
+            await site.client.post(
+                "/admin/login", data={"identifier": idp.email}, headers=SAME_ORIGIN
+            )
+            await _real_login(site, None, idp)
+        site.clock.advance(timedelta(minutes=1))
+        await site.client.get(show, headers=_from(page))
+        assert (await _real_login(site, timedelta(), idp)).status_code == 303
+
+        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
 
 
 async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:

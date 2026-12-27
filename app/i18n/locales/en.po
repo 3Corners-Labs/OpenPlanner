@@ -17161,7 +17161,7 @@ msgid "admin.alerts.source.api_misuse"
 msgstr "API secret used from a wrong network"
 
 msgid "admin.alerts.text.api_misuse"
-msgstr "At {time}, a valid secret or token of an API client was used from a network that is not allowed. It was refused and the client's tokens were revoked. Replace the secret, or change the allowed networks if the client has moved."
+msgstr "At {time}, a valid secret or token of API client {client} was used from a network that is not allowed. It was refused and the client's tokens were revoked. Replace the secret, or change the allowed networks if the client has moved."
 
 msgid "audit.event.contact_proof_required"
 msgstr "Sessions ended after many requests for contact details"

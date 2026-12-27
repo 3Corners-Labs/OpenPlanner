@@ -51,7 +51,9 @@ async def test_b5_a_callback_for_a_provider_that_is_not_known_is_refused(
 ) -> None:
     original = routes.save_login_start
 
-    def elsewhere(req: Request, start: LoginStart, next_url: str, provider: str = PLATFORM) -> None:
+    def elsewhere(
+        req: Request, start: LoginStart, next_url: str, provider: str = PLATFORM, **_: object
+    ) -> None:
         original(req, start, next_url, provider="org-x")
 
     monkeypatch.setattr(routes, "save_login_start", elsewhere)

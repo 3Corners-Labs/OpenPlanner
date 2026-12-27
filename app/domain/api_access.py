@@ -552,15 +552,17 @@ class ApiAccessService:
         """Revoke the client's tokens and raise the signal when a credential leaked (ADR 0158).
 
         Only ``WRONG_NETWORK`` counts: it is decided after the secret or token proved valid, so
-        a stranger who knows the client id alone sets nothing off.
+        a stranger who knows the client id alone sets nothing off. Both happen at most once per
+        ``api_misuse_alert_minutes``: whoever holds a leaked secret could otherwise keep the
+        client itself without a token, while the caller is refused in any case.
         """
         if reason != WRONG_NETWORK:
             return
-        await tx.revoke_access_tokens(client.client_id)
         now = self._clock.now()
         since = now - self._misuse_quiet()
         if await tx.count_audit_events(MISUSE_EVENT, since, actor=client.client_id):
             return
+        await tx.revoke_access_tokens(client.client_id)
         await tx.add_audit_event(
             AuditEvent(
                 now,
@@ -568,6 +570,7 @@ class ApiAccessService:
                 MISUSE_EVENT,
                 Outcome.FAILURE,
                 MISUSE_REASON,
+                detail=f"client:{client.client_id}",
                 source=Source.SYSTEM,
             )
         )

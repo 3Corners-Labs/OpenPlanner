@@ -29,7 +29,7 @@ count covers every scope the person works in. The warning on contact details is 
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission
@@ -55,6 +55,12 @@ class ActivityAlert:
     reason: str
     counted: str
 
+    async def count(self, tx: Transaction, actor: str, since: datetime) -> int:
+        """Return how many of these events ``actor`` caused since then."""
+        return await tx.count_audit_events(
+            self.permission.value, since, actor=actor, outcome=Outcome.SUCCESS
+        )
+
     async def check(self, tx: Transaction, event: AuditEvent, threshold: int) -> None:
         """Warn when ``event``, just recorded, takes its actor one above ``threshold``.
 
@@ -62,9 +68,7 @@ class ActivityAlert:
         ``event.at``, ``event`` included.
         """
         since = event.at - WINDOW
-        count = await tx.count_audit_events(
-            self.permission.value, since, actor=event.actor, outcome=Outcome.SUCCESS
-        )
+        count = await self.count(tx, event.actor, since)
         if count != threshold + 1:
             return
         await tx.add_audit_event(

@@ -24,7 +24,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote_plus, urlencode
 
@@ -34,7 +34,7 @@ import structlog
 
 from app.adapters.outbound import OutboundRefusedError, Resolver, guarded_request, system_resolver
 from app.domain.authorization import Role
-from app.domain.entitlements import LoginClaims
+from app.domain.entitlements import NOT_PROVEN, LoginClaims
 from app.domain.identity import PLATFORM, SubjectRefusedError, qualify
 from app.domain.identity_providers import ASYMMETRIC_ALGORITHMS, ClientAuth, issuer_of
 from app.domain.mfa import MFA_AMR_VALUES, MFA_REQUIRED, MfaPolicy, shows_mfa
@@ -219,7 +219,6 @@ def login_claims(
     name = claims.get("name") or claims.get("preferred_username") or claims["sub"]
     found = LoginClaims(
         email=verified_email(claims),
-        authenticated_at=_auth_time(claims.get("auth_time")),
         subject=subject,
         display_name=str(name)[:200],
         roles=roles,
@@ -350,15 +349,21 @@ class OidcIdentityProvider:
         return LoginStart(f"{metadata['authorization_endpoint']}?{query}", state, nonce, verifier)
 
     async def finish_login(
-        self, *, code: str, redirect_uri: str, code_verifier: str, nonce: str
+        self,
+        *,
+        code: str,
+        redirect_uri: str,
+        code_verifier: str,
+        nonce: str,
+        authenticated_after: datetime | None = None,
     ) -> LoginClaims:
         """Exchange the code, verify the ID token and return what it says about the admin.
 
         Raises:
             IdentityError: ``token_exchange_failed``, ``invalid_token``, ``nonce_mismatch``,
-                ``mfa_required`` or ``too_many_entitlements``.
+                ``login_not_proven``, ``mfa_required`` or ``too_many_entitlements``.
         """
-        claims = await self._claims(code, redirect_uri, code_verifier, nonce)
+        claims = await self._claims(code, redirect_uri, code_verifier, nonce, authenticated_after)
         found = login_claims(
             claims, value_of(self._config.mapping), provider=self._config.provider_key
         )
@@ -400,6 +405,7 @@ class OidcIdentityProvider:
         code_verifier: str,
         nonce: str,
         response_issuer: str | None,
+        authenticated_after: datetime | None = None,
     ) -> OrganisationLogin:
         """Complete a login through this organisation provider (ADR 0083 points 14 and 15).
 
@@ -414,7 +420,7 @@ class OidcIdentityProvider:
         ):
             log.warning("oidc.response_issuer_mismatch", provider=self._config.provider_key)
             raise IdentityError("issuer_mismatch")
-        claims = await self._claims(code, redirect_uri, code_verifier, nonce)
+        claims = await self._claims(code, redirect_uri, code_verifier, nonce, authenticated_after)
         found = login_claims(
             claims, value_of(self._config.mapping), provider=self._config.provider_key
         )
@@ -433,13 +439,14 @@ class OidcIdentityProvider:
         code_verifier: str,
         nonce: str,
         trial: Mapping[str, str],
+        authenticated_after: datetime | None = None,
     ) -> tuple[LoginClaims, LoginClaims]:
         """Return the claims under the current mapping and under the ``trial`` one (§8).
 
         Raises:
             IdentityError: As ``finish_login``.
         """
-        claims = await self._claims(code, redirect_uri, code_verifier, nonce)
+        claims = await self._claims(code, redirect_uri, code_verifier, nonce, authenticated_after)
         mapping = value_of(self._config.mapping)
         provider = self._config.provider_key
         current = self._with_mfa(claims, login_claims(claims, mapping, provider=provider))
@@ -447,12 +454,21 @@ class OidcIdentityProvider:
         return current, login_claims(claims, tried, log_lockout=False, provider=provider)
 
     async def _claims(
-        self, code: str, redirect_uri: str, code_verifier: str, nonce: str
+        self,
+        code: str,
+        redirect_uri: str,
+        code_verifier: str,
+        nonce: str,
+        authenticated_after: datetime | None = None,
     ) -> dict[str, Any]:
         """Exchange the code and return the verified ID-token claims.
 
+        A login asked with ``max_age=0`` must bring ``auth_time`` (OIDC Core §2), at or after
+        ``authenticated_after``; one through single sign-on, or without it, is refused.
+
         Raises:
-            IdentityError: ``token_exchange_failed``, ``invalid_token`` or ``nonce_mismatch``.
+            IdentityError: ``token_exchange_failed``, ``invalid_token``, ``nonce_mismatch`` or
+                ``login_not_proven``.
         """
         metadata = await self._discover()
         data = {
@@ -478,6 +494,11 @@ class OidcIdentityProvider:
         claims = await self._verify(id_token, metadata)
         if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
             raise IdentityError("nonce_mismatch")
+        if authenticated_after is not None:
+            at = _auth_time(claims.get("auth_time"))
+            leeway = timedelta(seconds=self._config.leeway_seconds)
+            if at is None or at < authenticated_after - leeway:
+                raise IdentityError(NOT_PROVEN)
         return claims
 
     def _shows_mfa(self, claims: Mapping[str, Any]) -> bool:

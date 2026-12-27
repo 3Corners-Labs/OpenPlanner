@@ -118,7 +118,7 @@ async def test_a_real_login_outlives_an_ordinary_one_of_the_same_live_session(
     """ADR 0158: the hourly re-login keeps the proof; another person or an ended session not."""
     service = AdminSessionService(uow, clock)
     ada, eve = LoginClaims("ada", "Ada"), LoginClaims("eve", "Eve")
-    proven = await service.start(ada, "platform", POLICY, proven=True)
+    proven = await service.start(ada, "platform", POLICY, proven_at=NOW)
     clock.advance(timedelta(minutes=30))
 
     renewed = await service.start(ada, "platform", POLICY, replaces=proven)

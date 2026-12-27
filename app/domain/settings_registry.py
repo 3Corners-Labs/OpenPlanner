@@ -1268,8 +1268,8 @@ REGISTRY: tuple[SettingSpec, ...] = (
         60,
         _C,
         T.OPERATIONS,
-        "At most one signal per API client per this many minutes when its secret or token is "
-        "used from a network that is not allowed; its tokens are revoked each time (ADR 0158).",
+        "At most one signal, and one revocation of its tokens, per API client per this many "
+        "minutes when its secret or token is used from a network that is not allowed (ADR 0158).",
         minimum=5,
         maximum=1440,
     ),
@@ -2672,7 +2672,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _C,
         T.PLANNER,
         "Requests for participants' contact details by one person that one real login allows; "
-        "above it their sessions end and they log in with password or second factor (ADR 0158).",
+        "above it their sessions end and the login provider asks them to log in anew (ADR 0158).",
         minimum=10,
         maximum=1000,
     ),

@@ -227,15 +227,15 @@ async def start_session(
     provider: str,
     policy: SessionPolicy,
     *,
-    proven: bool = False,
+    proven_at: datetime | None = None,
 ) -> None:
     """Replace the whole session with a fresh one for ``claims`` (no session fixation).
 
     The session the browser brought is ended (``replaced``), so a copy of the old cookie is
     dead after this login (ADR 0098 point 6). Only the theme, the menu width and the alert
     preferences carry over, so a fresh login (ADR 0015) keeps the admin's choices. The new
-    cookie holds the new reference and nothing about the person. ``proven``: the login was a
-    real one, asked for and checked (ADR 0158).
+    cookie holds the new reference and nothing about the person. ``proven_at``: when a login
+    that was checked to be a real one was asked for (ADR 0158).
     """
     old = _sid(request)
     theme = session_theme(request)
@@ -251,7 +251,7 @@ async def start_session(
         request.session[_ALERT_BANNER] = prefs.banner
         request.session[_ALERT_POPUPS] = prefs.popups
     request.session[_SID] = await service.start(
-        claims, provider, policy, replaces=old, proven=proven
+        claims, provider, policy, replaces=old, proven_at=proven_at
     )
 
 

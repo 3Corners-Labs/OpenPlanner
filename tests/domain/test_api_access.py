@@ -73,15 +73,21 @@ def uow() -> InMemoryUnitOfWork:
     return InMemoryUnitOfWork(state)
 
 
-@pytest.fixture
-def service(uow: InMemoryUnitOfWork, clock: FixedClock) -> ApiAccessService:
+def _service(
+    uow: InMemoryUnitOfWork, clock: FixedClock, *, available: bool = True
+) -> ApiAccessService:
     return ApiAccessService(
         uow,
         clock,
         AdminService(uow, clock),
-        available=True,
+        available=available,
         misuse_quiet=lambda: timedelta(hours=1),
     )
+
+
+@pytest.fixture
+def service(uow: InMemoryUnitOfWork, clock: FixedClock) -> ApiAccessService:
+    return _service(uow, clock)
 
 
 async def register(service: ApiAccessService, **overrides: object) -> IssuedSecret:
@@ -257,23 +263,11 @@ async def test_a_scope_not_granted_is_refused(
 async def test_the_switches_stop_tokens_and_calls(
     uow: InMemoryUnitOfWork, clock: FixedClock, available: bool, enabled: bool
 ) -> None:
-    on = ApiAccessService(
-        uow,
-        clock,
-        AdminService(uow, clock),
-        available=True,
-        misuse_quiet=lambda: timedelta(hours=1),
-    )
+    on = _service(uow, clock)
     issued = await on.create_client(SUPER, draft(), 180)
     token = await on.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
     uow.state.api_settings = ApiSettings(enabled=enabled)
-    service = ApiAccessService(
-        uow,
-        clock,
-        AdminService(uow, clock),
-        available=available,
-        misuse_quiet=lambda: timedelta(hours=1),
-    )
+    service = _service(uow, clock, available=available)
 
     error = await refused(service, issued.client.client_id, issued.secret, None, INSIDE)
     assert (error.code, error.reason) == ("temporarily_unavailable", "api_disabled")
@@ -556,6 +550,8 @@ async def test_a_secret_from_a_wrong_network_revokes_the_tokens_and_raises_one_s
     assert misuses(uow) == [client_id]
     assert uow.state.api_clients[client_id].enabled  # the bot itself goes on
     await service.issue_token(client_id, issued.secret, None, INSIDE)
+    await refused(service, client_id, issued.secret, None, OUTSIDE)
+    assert len(uow.state.access_tokens) == 1  # a leaked secret cannot keep the bot offline
 
     clock.advance(timedelta(hours=1, seconds=1))
     await refused(service, client_id, issued.secret, None, OUTSIDE)
