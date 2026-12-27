@@ -5,12 +5,13 @@ group asked for is in the answer, 0 when it has none, and no other group is.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 import pytest
 
 from app.adapters.db import agenda_queries
+from app.domain.booking import BookingStatus
 from app.domain.scheduling import ScheduleRule
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
@@ -114,3 +115,29 @@ async def test_a_long_list_of_groups_is_counted_in_parts(
     windows = {two.desk: MONDAY_WINDOW, two.kassa: MONDAY_WINDOW, 404: MONDAY_WINDOW}
 
     assert await _count(world, windows) == {two.desk: 1, two.kassa: 1, 404: 0}
+
+
+async def test_counts_the_new_bookings_per_period_by_the_moment_they_were_made(
+    world: World,
+) -> None:
+    """ADR 0160: pending counts, a move and a refused booking do not, a quiet group is absent."""
+    two = await _open_on_monday(world)
+    await book(two.service, SLOT_0900, "desk", participant(1))
+    pending = await book_pending(two.service, SLOT_0930, "desk", participant(2))
+    async with world.uow.locked() as tx:
+        first = pending.booking
+        for number, change in enumerate(
+            (
+                {"rescheduled_from_id": first.id},
+                {"status": BookingStatus.REFUSED},
+                {"created_at": NOW - timedelta(days=1)},
+            )
+        ):
+            copy = {"token_hash": f"copy{number}", "public_ref": f"copy{number}", **change}
+            await tx.add_booking(replace(first, id=None, **copy))
+    edges = [NOW + timedelta(days=d) for d in (-2, -1, 0, 1)]
+
+    async with world.uow.read() as tx:
+        counted = await tx.count_new_bookings(edges)
+
+    assert counted == {two.desk: [0, 1, 2]}

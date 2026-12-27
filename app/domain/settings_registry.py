@@ -2780,6 +2780,29 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=60,
     ),
     S(
+        "booking_wave_minimum",
+        K.INT,
+        20,
+        _D,
+        T.PLANNER,
+        "New bookings of one service in 24 hours that never raise the alert on a wave of "
+        "bookings, whatever is usual; keeps a small or new service quiet (ADR 0160).",
+        minimum=5,
+        maximum=200,
+    ),
+    S(
+        "booking_wave_factor",
+        K.INT,
+        3,
+        _D,
+        T.PLANNER,
+        "How many times the usual number of new bookings in a day a service may get before the "
+        "alert on a wave of bookings is raised; usual is the median of the 28 days before "
+        "(ADR 0160).",
+        minimum=2,
+        maximum=10,
+    ),
+    S(
         "meeting_status_refresh_seconds",
         K.INT,
         30,

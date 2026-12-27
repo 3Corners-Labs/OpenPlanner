@@ -425,6 +425,10 @@ class Settings(BaseSettings):
     # and the target the queue widget compares against. Class D organisation.
     queue_wait_warning_minutes: int = Field(default=8, ge=1, le=120)
     queue_wait_target_minutes: int = Field(default=5, ge=1, le=120)
+    # ADR 0160: when the new bookings of 24 hours are a wave: above this many, and above this
+    # many times the usual number of a day. Class D organisation.
+    booking_wave_minimum: int = Field(default=20, ge=5, le=200)
+    booking_wave_factor: int = Field(default=3, ge=2, le=10)
     # ADR 0010: how old a meeting status may be before the agenda asks the video provider, and
     # how often the agenda's live region asks the server. Class C platform.
     meeting_status_refresh_seconds: int = Field(default=30, ge=10, le=300)

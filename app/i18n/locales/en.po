@@ -10417,6 +10417,12 @@ msgstr "Alert when the wait exceeds (minutes)"
 msgid "settings.field.queue_wait_target_minutes.label"
 msgstr "Target wait (minutes)"
 
+msgid "settings.field.booking_wave_minimum.label"
+msgstr "Never an alert up to (new bookings per day)"
+
+msgid "settings.field.booking_wave_factor.label"
+msgstr "Alert above (times the usual number of bookings)"
+
 msgid "admin.alerts.source.storage"
 msgstr "Storage"
 
@@ -10441,6 +10447,9 @@ msgstr "Integration of {group}"
 msgid "admin.alerts.source.queue_wait"
 msgstr "Queue of {group}"
 
+msgid "admin.alerts.source.booking_wave"
+msgstr "Bookings at {group}"
+
 msgid "admin.alerts.source.worker"
 msgstr "Worker"
 
@@ -10455,6 +10464,9 @@ msgstr "Outage"
 
 msgid "admin.alerts.text.queue_wait"
 msgstr "Participants wait too long for a staff member: the longest wait was {minutes} minutes when this was reported."
+
+msgid "admin.alerts.text.booking_wave"
+msgstr "Far more new bookings than usual: {count} in 24 hours when this was reported, usually {usual} a day. A bot may be filling the places."
 
 msgid "admin.alerts.text.worker"
 msgstr "The worker has given no heartbeat since {time}: messages, meetings and the deletion of data have stopped."
@@ -10543,8 +10555,14 @@ msgstr "Almost full: {free}% free, database {size} MB"
 msgid "audit.event.queue_wait"
 msgstr "Queue wait"
 
+msgid "audit.event.booking_wave"
+msgstr "Far more bookings than usual"
+
 msgid "admin.audit.reason.wait_over_warning"
 msgstr "Participants wait longer than the set limit."
+
+msgid "admin.audit.reason.far_above_usual"
+msgstr "Far more new bookings than usual came in within 24 hours."
 
 msgid "admin.topbar.alerts.count_words"
 msgstr "open"

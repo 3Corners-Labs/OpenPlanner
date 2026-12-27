@@ -222,6 +222,8 @@ async def test_the_organisation_states_show_the_source() -> None:
         "trial_entry_wait_minutes",
         "queue_wait_warning_minutes",
         "queue_wait_target_minutes",
+        "booking_wave_minimum",
+        "booking_wave_factor",
         "reporting_org_min_cell_size",
         "reporting_staff_view_enabled",
         "reporting_wallboard_wait_alert_minutes",

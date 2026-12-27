@@ -19,7 +19,7 @@ from app.domain.alert_delivery import (
     step,
 )
 from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState, RenderedAlert
-from app.domain.alerts import Alert, AlertLevel
+from app.domain.alerts import BOOKING_WAVE_EVENT, BOOKING_WAVE_REASON, Alert, AlertLevel
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.connection_health import HEALTH_EVENT
 from app.domain.errors import DomainError, ErrorCode
@@ -305,6 +305,27 @@ async def test_a_signal_without_a_target_of_its_own_goes_to_the_platform(
         (REVEALS_ALERT.action, "demo"),
         (HEALTH_EVENT, "demo"),
     }
+
+
+async def test_a_wave_of_bookings_nobody_there_takes_goes_to_the_platform(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    """ADR 0160: a lasting condition, but nobody hearing of an attack is no option."""
+    wave = AuditEvent(
+        NOW,
+        SYSTEM_ACTOR,
+        BOOKING_WAVE_EVENT,
+        Outcome.FAILURE,
+        BOOKING_WAVE_REASON,
+        "demo",
+        "demo",
+        "count:90,usual:10",
+        Source.SYSTEM,
+    )
+    uow.state.audit.append(wave)
+    notifier, senders, _ = await notifier_for(uow, target(None))
+    assert await notifier.run() == 1
+    assert [m.subject for _, m in senders.sent] == [BOOKING_WAVE_EVENT]
 
 
 async def test_a_signal_an_organisation_takes_itself_stays_there(uow: InMemoryUnitOfWork) -> None:

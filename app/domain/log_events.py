@@ -874,6 +874,25 @@ _OPERATIONS = (
         "None; the alert is on the overview.",
     ),
     _e(
+        "booking.wave_watch_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The check for a wave of bookings did not run: {error}.",
+        "The worker could not compare the services' new bookings with what is usual (ADR 0160).",
+        _CHECK_HOST,
+    ),
+    _e(
+        "booking.wave_changed",
+        _OPS,
+        "info",
+        "groups",
+        "{groups} services started or stopped having a wave of bookings.",
+        "A service got far more new bookings than usual, or no longer; each change is a "
+        "`booking.wave` system event.",
+        "None; the alert is on the overview.",
+    ),
+    _e(
         "requests.recovery_watch_failed",
         _OPS,
         "warning",
@@ -2726,6 +2745,17 @@ _AUDIT = (
         "pool (failure, the alert), or none is left (success) (ADR 0121 step 5e).",
         "On failure: a supervisor of the queue completes the work listed under *Work in "
         "recovery* on the service's queue.",
+    ),
+    _e(
+        "booking.wave",
+        _SYS,
+        "outcome",
+        "count usual",
+        "Wave of bookings: {outcome} ({reason}); {count} new in 24 hours, usual {usual}.",
+        "A service got far more new bookings in 24 hours than usual (failure, the alert), or "
+        "it is over (success) (ADR 0160).",
+        "On failure: look at the service's agenda; a campaign explains it, or a bot books. See "
+        "*Far more bookings than usual* in the runbook.",
     ),
     _e(
         "queue.wait",

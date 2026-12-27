@@ -12,7 +12,7 @@ from app.admin.address_view import FINDING_LABELS as ADDRESS_FINDING_LABELS
 from app.admin.audit_routes import REASON_LABELS
 from app.config import Settings
 from app.domain.activity_alert import REVEALS_ALERT
-from app.domain.alerts import QUEUE_WAIT_EVENT
+from app.domain.alerts import BOOKING_WAVE_EVENT, QUEUE_WAIT_EVENT
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.calls import CallStatus
 from app.domain.integration_check import CHECK_EVENT
@@ -208,6 +208,29 @@ async def test_an_agent_sees_the_wait_alert_of_their_queue_with_a_link_to_it(sit
         await site.login_as(principal)
         text = (await site.client.get("/admin/overview/w/alerts")).text
         assert "Wachtrij van demo" not in text, principal.display_name
+
+
+async def test_a_planner_sees_a_wave_of_bookings_with_a_link_to_the_agenda(site: Site) -> None:
+    await _condition(
+        site,
+        BOOKING_WAVE_EVENT,
+        Outcome.FAILURE,
+        "far_above_usual",
+        organisation="demo",
+        group="demo",
+        detail="count:90,usual:12",
+    )
+    await site.login_as(ORG_ADMIN)
+    text = (await site.client.get("/admin/overview/w/alerts")).text
+
+    assert "Boekingen bij demo" in text
+    assert "90 in 24 uur" in text
+    assert "gewoonlijk 12 per dag" in text
+    assert 'href="/admin/groups/demo/agenda"' in text
+    for principal in (AGENT, OUTSIDER):  # no bookings.manage on the group: not in reach
+        await site.login_as(principal)
+        text = (await site.client.get("/admin/overview/w/alerts")).text
+        assert "Boekingen bij demo" not in text, principal.display_name
 
 
 async def test_a_live_widget_answers_204_while_nothing_changed(site: Site) -> None:

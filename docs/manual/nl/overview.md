@@ -27,9 +27,15 @@ tijden.
   niveau; als staaf of taart ziet u het aantal per niveau. Meldingen komen van de
   opslagcontrole, het certificaat, het publieke adres, een logbestemming, het verwijderen van
   gegevens na hun bewaartermijn, de automatische controle van een koppeling, een te lange
-  wachttijd in een eigen wachtrij en een worker die geen hartslag meer geeft. U ziet alleen
+  wachttijd in een eigen wachtrij, veel meer boekingen dan gebruikelijk en een worker die geen hartslag meer geeft. U ziet alleen
   meldingen waar uw rol bij mag: platformmeldingen alleen met recht op de systeemstatus, een
-  wachtrijmelding alleen wie die wachtrij bedient.
+  wachtrijmelding alleen wie die wachtrij bedient, een boekingsmelding alleen wie afspraken van
+  die groep mag wijzigen.
+  **Veel meer boekingen dan gebruikelijk** betekent dat een groep in 24 uur veel meer nieuwe
+  boekingen kreeg dan op een gewone dag. Dat kan door een campagne komen, maar ook door een bot die
+  plaatsen vol boekt. De titel opent de agenda van de groep: kijk of er veel boekingen nog op
+  bevestiging wachten of namen hebben die op elkaar lijken. OpenPlanner annuleert zelf niets. De grens
+  stelt de organisatie in met *Nooit een melding tot en met* en *Melding bij meer dan*.
   Drie meldingen gaan over iets dat is gebeurd: één medewerker bekeek veel contactgegevens, een
   verzoek om gegevens van een andere organisatie is geweigerd, of één afzender deed veel
   aanvalspogingen. Die verdwijnen vanzelf als het een tijd niet opnieuw gebeurt (standaard 24

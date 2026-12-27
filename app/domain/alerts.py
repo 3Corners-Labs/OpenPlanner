@@ -79,6 +79,13 @@ exists, a success once none is left; written by ``app.domain.request_recovery``.
 RECOVERY_REASON = "recovery_required"
 """Reason of a ``requests.recovery`` failure."""
 
+BOOKING_WAVE_EVENT = "booking.wave"
+"""System event of a service with far more new bookings than usual (ADR 0160): a failure when it
+starts, a success when it is over; written by ``app.domain.booking_wave``."""
+
+BOOKING_WAVE_REASON = "far_above_usual"
+"""Reason of a ``booking.wave`` failure."""
+
 WORKER_ALERT = "worker.heartbeat"
 """Action of the derived alert of a stale worker heartbeat; never stored as an event."""
 
@@ -142,12 +149,15 @@ class AlertRule:
         outage: Reasons that make the alert an outage; any other failure is a warning.
         subject: The ``detail`` key that tells two conditions of one action apart (a log
             destination, an address); empty when the organisation and group are enough.
+        platform_too: Whether the platform's targets get an organisation's alert when none of
+            its own works, as they do for every signal (``alert_delivery.recipients``).
     """
 
     action: str
     permission: Permission
     outage: frozenset[str] = frozenset()
     subject: str = ""
+    platform_too: bool = False
 
     def level_of(self, reason: str) -> AlertLevel:
         """Return the level of a failure with ``reason``."""
@@ -195,6 +205,8 @@ ALERT_RULES: tuple[AlertRule, ...] = (
     # ADR 0121 step 5e: started work passed its deadline and still holds a unit of its pool;
     # whoever supervises the queue (who may view its bookings) completes it.
     AlertRule(RECOVERY_EVENT, Permission.BOOKINGS_VIEW),
+    # ADR 0160: far more new bookings than usual, perhaps a bot; a planner cancels bookings.
+    AlertRule(BOOKING_WAVE_EVENT, Permission.BOOKINGS_MANAGE, platform_too=True),
 )
 """Every condition event that raises an alert; a test checks that each watch writes one."""
 

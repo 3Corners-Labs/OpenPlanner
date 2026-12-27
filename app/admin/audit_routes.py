@@ -65,7 +65,13 @@ from app.domain.admin_session_service import (
     SESSIONS_ENDED_BY_ADMIN_EVENT,
     SESSIONS_ENDED_BY_SELF_EVENT,
 )
-from app.domain.alerts import QUEUE_WAIT_EVENT, QUEUE_WAIT_OVER, RECOVERY_EVENT
+from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
+    BOOKING_WAVE_REASON,
+    QUEUE_WAIT_EVENT,
+    QUEUE_WAIT_OVER,
+    RECOVERY_EVENT,
+)
 from app.domain.api_access import CALL_EVENT, MISUSE_EVENT, TOKEN_EVENT
 from app.domain.audit import (
     SUBJECT_ACTIONS,
@@ -210,6 +216,8 @@ EVENT_LABELS: dict[str, str] = {
     QUEUE_WAIT_EVENT: "audit.event.queue_wait",
     # ADR 0121 step 5e: a service has work in recovery, or none any more (at the group).
     RECOVERY_EVENT: "audit.event.request_recovery",
+    # ADR 0160: a service got far more new bookings than usual, or no longer (at the group).
+    BOOKING_WAVE_EVENT: "audit.event.booking_wave",
     # ADR 0065: "Koppeling controleren", by hand or by the worker (at the group).
     CHECK_EVENT: "audit.event.integration_check",
     # ADR 0082: the Service App check from Koppelingen (global).
@@ -438,6 +446,7 @@ REASON_LABELS: dict[str, str] = {
     FREE_SPACE_LOW: "admin.audit.reason.free_space_low",
     FREE_SPACE_CRITICAL: "admin.audit.reason.free_space_critical",
     QUEUE_WAIT_OVER: "admin.audit.reason.wait_over_warning",
+    BOOKING_WAVE_REASON: "admin.audit.reason.far_above_usual",
     DATABASE_TOO_LARGE: "admin.audit.reason.database_too_large",
     INVALID_SIGNATURE: "admin.audit.reason.invalid_signature",
     "unauthorized": "admin.audit.reason.unauthorized",

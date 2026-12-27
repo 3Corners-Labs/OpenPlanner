@@ -495,7 +495,8 @@ nooit gegevens van deelnemers.
 Bekijkt één medewerker binnen een uur van veel deelnemers de contactgegevens, dan is dat ook een
 waarschuwing. Die komt alleen opnieuw als het opnieuw gebeurt. Neemt geen adres hier
 waarschuwingen aan, of blijft het versturen mislukken, dan gaat ze naar de adressen van het hele
-platform.
+platform. Dat laatste geldt ook voor de melding dat een groep veel meer boekingen krijgt dan
+gebruikelijk.
 
 **E-mail** gaat via het mailkanaal hierboven (of het reservekanaal van het platform).
 

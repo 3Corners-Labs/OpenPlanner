@@ -12,7 +12,14 @@ from zoneinfo import ZoneInfo
 
 from app.domain.alert_delivery import TEST_ALERT
 from app.domain.alert_model import AlertTarget, RenderedAlert
-from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, WORKER_ALERT, Alert, AlertLevel
+from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
+    QUEUE_WAIT_EVENT,
+    RECOVERY_EVENT,
+    WORKER_ALERT,
+    Alert,
+    AlertLevel,
+)
 
 LEVEL_KEYS: dict[AlertLevel, str] = {
     AlertLevel.INFO: "alert.message.level.info",
@@ -32,14 +39,17 @@ def alert_path(alert: Alert) -> str:
     """Return where an alert leads in the portal, the same for the banner and a message.
 
     The worker alert leads to *System status*, a queue wait and work in recovery to the group's
-    queue (where a supervisor lists and completes it), an event in a
-    trace to its chain in the log, and any other to the log's system problems (of its group).
+    queue (where a supervisor lists and completes it), a wave of bookings to the group's agenda,
+    an event in a trace to its chain in the log, and any other to the log's system problems (of
+    its group).
     Whether the reader may open the log is the banner's own check.
     """
     if alert.action == WORKER_ALERT:
         return STATUS_PATH
     if alert.action in (QUEUE_WAIT_EVENT, RECOVERY_EVENT) and alert.group:
         return f"/admin/groups/{alert.group}/queue"
+    if alert.action == BOOKING_WAVE_EVENT and alert.group:
+        return f"/admin/groups/{alert.group}/agenda"
     if alert.trace_id:
         return f"/admin/audit?trace={alert.trace_id}"
     narrow = {

@@ -87,7 +87,7 @@ def recipients(
     """Return the targets that get ``alert`` (the one routing rule).
 
     Those of its own scope that take it. An organisation's signal goes to the platform's as well
-    when none of these works (ADR 0156).
+    when none of these works (ADR 0156), and so does a condition whose rule says ``platform_too``.
 
     Args:
         alert: The open alert.
@@ -98,7 +98,9 @@ def recipients(
     """
     taking = [t for t in targets if t.organisation_id in slugs and takes(t, alert)]
     own = [t for t in taking if slugs[t.organisation_id] == alert.organisation]
-    if not alert.signal or alert.organisation is None or any(_id(t) not in failing for t in own):
+    rule = RULES_BY_ACTION.get(alert.action)
+    shared = alert.signal or (rule is not None and rule.platform_too)
+    if not shared or alert.organisation is None or any(_id(t) not in failing for t in own):
         return own
     return [*own, *(t for t in taking if t.organisation_id is None)]
 

@@ -61,8 +61,14 @@ from app.domain.address_check import AddressWatch
 from app.domain.admin import AdminService
 from app.domain.admin_session_service import AdminSessionService
 from app.domain.alert_delivery import AlertNotifier
-from app.domain.alerts import QUEUE_WAIT_EVENT, RECOVERY_EVENT, open_conditions
+from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
+    QUEUE_WAIT_EVENT,
+    RECOVERY_EVENT,
+    open_conditions,
+)
 from app.domain.booking_rollup_service import BookingRowRollup
+from app.domain.booking_wave import BookingWaveWatch, WaveLimits
 from app.domain.call_client import call_page_rule, chosen_client
 from app.domain.change_request_service import prune_change_requests
 from app.domain.data_migration_runner import DATA_MIGRATIONS, DataMigrationRunner
@@ -500,7 +506,7 @@ async def run_with(
                 live.organisation_id(organisation)
             ).queue_wait_warning_minutes
         ),
-        reported=partial(_open_waits, uow),
+        reported=partial(_open_groups, uow, QUEUE_WAIT_EVENT),
     )
     # ADR 0139 point 12: the test group's trial booking, after an update and on an interval.
     flow = FlowWatch(
@@ -517,7 +523,15 @@ async def run_with(
     # ADR 0043 point 8: one system event per own-queue booking nobody claimed in time.
     unpicked = NotPickedUpWatch(uow, clock, system_log)
     # ADR 0121 step 5e: an alert while a service has work in recovery.
-    recovery = RecoveryWatch(uow, system_log, partial(_open_recovery, uow))
+    recovery = RecoveryWatch(uow, system_log, partial(_open_groups, uow, RECOVERY_EVENT))
+    # ADR 0160: an alert when a service gets far more new bookings than usual.
+    waves = BookingWaveWatch(
+        uow,
+        clock,
+        system_log,
+        partial(_wave_limits, live),
+        partial(_open_groups, uow, BOOKING_WAVE_EVENT),
+    )
     # ADR 0082 point 9: the open alerts to their email addresses and Webex spaces.
     notifier = AlertNotifier(
         uow,
@@ -626,6 +640,7 @@ async def run_with(
                 _start_flow_check(flow, flow_runs)
                 await _watch_unpicked(unpicked)
                 await _watch_recovery(recovery)
+                await _watch_waves(waves)
             settings.worker_heartbeat_path.write_text(clock.now().isoformat())
         # Reads a file; only a burst writes to the database, and a failure is logged.
         await proxy_lines.run()
@@ -872,14 +887,26 @@ def _start_flow_check(watch: FlowWatch, running: set[asyncio.Task[None]]) -> Non
     task.add_done_callback(running.discard)
 
 
-async def _open_waits(uow: UnitOfWork) -> set[str]:
-    """Return the groups with an open wait alert, so a restarted watch continues from them."""
-    return {a.group for a in await open_conditions(uow, QUEUE_WAIT_EVENT) if a.group}
+async def _open_groups(uow: UnitOfWork, action: str) -> set[str]:
+    """Return the groups with an open alert of ``action``: a restarted watch continues there."""
+    return {a.group for a in await open_conditions(uow, action) if a.group}
 
 
-async def _open_recovery(uow: UnitOfWork) -> set[str]:
-    """Return the services with an open recovery alert, so a restarted watch continues."""
-    return {a.group for a in await open_conditions(uow, RECOVERY_EVENT) if a.group}
+def _wave_limits(live: LiveSettings, organisation: str) -> WaveLimits:
+    """Return when the new bookings of a day are a wave in ``organisation`` (ADR 0160)."""
+    own = live.for_organisation(live.organisation_id(organisation))
+    return WaveLimits(own.booking_wave_minimum, own.booking_wave_factor)
+
+
+async def _watch_waves(watch: BookingWaveWatch) -> None:
+    """Record the services whose wave of bookings started or ended; never stops the loop."""
+    try:
+        changed = await watch.check()
+    except Exception as exc:  # e.g. schema not migrated yet
+        log.warning("booking.wave_watch_failed", error=type(exc).__name__)
+        return
+    if changed:
+        log.info("booking.wave_changed", groups=len(changed))
 
 
 async def _watch_recovery(watch: RecoveryWatch) -> None:
