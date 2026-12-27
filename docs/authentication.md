@@ -22,6 +22,9 @@ widget endpoints; they are public and limited by rate limits and an origin allow
 **Flow.** `GET /admin/login` starts an authorisation request at the IdP (PingFederate in
 production, Keycloak in development; a registered provider per organisation, ADR 0083):
 `state`, `nonce` and a PKCE S256 verifier are generated and kept in the signed cookie.
+The answer is a page that moves on to the provider by itself, never a redirect: a form may have led
+to the login (a saved change with an expired login), and browsers apply `form-action 'self'` to
+every redirect that follows a form.
 `GET /admin/callback` checks `state` in constant time, exchanges the code, verifies the ID
 token and starts the session. Only `httpx` and `PyJWT` are used; no login bypass and no role
 switcher exist (CLAUDE.md).

@@ -33,6 +33,7 @@ from tests.support.admin_site import (
     SAME_ORIGIN,
     SUPER,
     Site,
+    goes_to_provider,
     running_site,
     site_uow,
 )
@@ -390,7 +391,7 @@ async def _try(site: Site, trial: Principal) -> str:
     assert response.headers["location"] == "/admin/login?next=/admin/settings/values&fresh=1"
     site.idp.trial_principal = trial
     start = await site.client.get(response.headers["location"])
-    assert start.status_code == 303
+    assert goes_to_provider(start)
     done = await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
     return done.headers["location"]
 

@@ -13,6 +13,7 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_log,
+    goes_to_provider,
     running_site,
 )
 
@@ -36,7 +37,7 @@ async def events(site: Site) -> list[tuple[str, str, Outcome, str, str | None, s
 
 async def login(client: httpx.AsyncClient, site: Site, claims: LoginClaims) -> httpx.Response:
     site.idp.next_claims = claims
-    assert (await client.get("/admin/login")).status_code == 303
+    assert goes_to_provider(await client.get("/admin/login"))
     return await client.get("/admin/callback", params={"code": "c", "state": "state-1"})
 
 

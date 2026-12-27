@@ -30,6 +30,10 @@ export function requireKeycloak(): void {
  * logins; a platform user name such as `super` goes to the platform provider.
  */
 async function passIdentifierPage(page: Page, identifier: string): Promise<void> {
+  // Without that question the same address shows a page that moves on to the provider by itself.
+  if (await page.locator('meta[http-equiv="refresh"]').count().catch(() => 1)) {
+    await page.waitForURL((url) => url.pathname !== '/admin/login');
+  }
   if (new URL(page.url()).pathname !== '/admin/login') return;
   // The rate limiter answers this address with a refusal page that has no field: say so at once
   // instead of waiting out the test's time limit.

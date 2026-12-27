@@ -42,6 +42,7 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_log,
+    goes_to_provider,
     post_form,
     running_site,
     set_settings,
@@ -635,10 +636,7 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
 
         over = await site.client.get(show, headers=_from(page))
 
-        assert (over.status_code, over.headers["location"]) == (
-            303,
-            "https://idp.test/authorize?x=1",
-        )
+        assert goes_to_provider(over)
         assert site.idp.fresh[-1] is True
         assert (await site.client.get(page)).status_code == 303  # the session has ended
 
@@ -649,7 +647,7 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
             assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
             await site.login_as(GROUP_ADMIN)  # an ordinary login still opens the page
             again = await site.client.get(show, headers=_from(page))
-            assert again.headers["location"] == "https://idp.test/authorize?x=1"
+            assert goes_to_provider(again)
 
         site.clock.advance(timedelta(minutes=1))
         await site.client.get(show, headers=_from(page))

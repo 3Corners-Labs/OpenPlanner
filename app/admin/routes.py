@@ -330,15 +330,23 @@ async def _go_to_provider(  # noqa: PLR0913
     next_url: str,
     *,
     fresh: bool = False,
+    login_hint: str | None = None,
     proof_from: datetime | None = None,
 ) -> Response:
-    """Start a login at ``provider`` and redirect to it, or say that it is out of reach."""
+    """Start a login at ``provider`` and move on to it, or say that it is out of reach.
+
+    Never a redirect: a form may have led here (a saved change or a filter with an expired
+    login, the address form), and browsers apply the CSP ``form-action 'self'`` to the redirects
+    of a form, so nothing would happen. The page moves on by itself, as the logout does.
+    """
     try:
-        start = await provider.start_login(_callback_url(request), fresh=fresh)
+        start = await provider.start_login(
+            _callback_url(request), fresh=fresh, login_hint=login_hint
+        )
     except IdentityError:
         return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
     save_login_start(request, start, next_url, key, proof_from=proof_from)
-    return RedirectResponse(start.url, status_code=303)
+    return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
 
 
 async def _session_provider(request: Request) -> tuple[str, IdentityProvider] | None:
@@ -389,14 +397,7 @@ async def login_identifier(request: Request, locale: Locale, _: SameOrigin) -> R
         return _message(
             request, locale, 503, "admin.not_configured.title", "admin.not_configured.text"
         )
-    try:
-        start = await provider.start_login(_callback_url(request), login_hint=identifier)
-    except IdentityError:
-        return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
-    save_login_start(request, start, next_url, key)
-    # Not a 303: browsers apply the CSP form-action to the redirect of a form post, so a redirect
-    # to the provider would be blocked. The page moves on by itself, as the logout does.
-    return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
+    return await _go_to_provider(request, locale, key, provider, next_url, login_hint=identifier)
 
 
 @router.get("/callback", response_class=HTMLResponse)

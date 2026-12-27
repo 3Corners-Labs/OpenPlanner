@@ -42,6 +42,10 @@ const adminMenu = (page: Page): Locator => page.getByRole('navigation', { name: 
  */
 export async function signIn(page: Page, account: StaffAccount, path = '/admin/'): Promise<void> {
   await page.goto(path);
+  // The page that moves on to the provider by itself has the same address as the question.
+  if (await page.locator('meta[http-equiv="refresh"]').count().catch(() => 1)) {
+    await page.waitForURL((url) => url.pathname !== '/admin/login');
+  }
   if (new URL(page.url()).pathname === '/admin/login') {
     await page.locator('#identifier').fill(account.username);
     await page.locator('#identifier').press('Enter');
