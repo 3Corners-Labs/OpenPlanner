@@ -76,7 +76,7 @@ protection off, and that is never a portal setting (ADR 0042).
 |---|---|---|---|
 | 0 | ADR proposed | #1261 | merged |
 | 1 | Signals: three security events as alerts in the portal and at the alert targets | #1261 | merged |
-| 2 | A recent login before contact details show. Stops a stolen session cookie; an unlocked computer only when the identity provider asks again, because a live single sign-on session answers by itself (ADR 0015) | #1263 | merged |
+| 2 | A recent login before contact details show. Stops a stolen session cookie; an unlocked computer only when the identity provider asks again, because a live single sign-on session answers by itself (ADR 0015) | #1270 | merged |
 | 3 | A second threshold per day, with a new login above it | | planned |
 | 4 | Audit events for a backup and a restore | | planned |
 | 5 | Participant fields sealed in the database (own ADR first) | | planned |
