@@ -1,7 +1,7 @@
 # 0156. Protection against data leaks in layers: prevent, limit, detect, respond
 
-Status: proposed (2026-12-26), requested by the product owner in the conversation of 2026-12-26.
-Partly built: steps 0 and 1 in the PR that adds it; steps 2 to 7 planned. Extends ADR 0044
+Status: accepted (2026-12-27), requested by the product owner in the conversation of 2026-12-26.
+Partly built: steps 0 to 2; steps 3 to 7 planned. Extends ADR 0044
 (contact details on request), ADR 0061 (alerts) and ADR 0082 (alerts outside the portal).
 
 ## Context
@@ -76,7 +76,7 @@ protection off, and that is never a portal setting (ADR 0042).
 |---|---|---|---|
 | 0 | ADR proposed | #1261 | merged |
 | 1 | Signals: three security events as alerts in the portal and at the alert targets | #1261 | merged |
-| 2 | A recent login before contact details show | | planned |
+| 2 | A recent login before contact details show. Stops a stolen session cookie; an unlocked computer only when the identity provider asks again, because a live single sign-on session answers by itself (ADR 0015) | #1263 | merged |
 | 3 | A second threshold per day, with a new login above it | | planned |
 | 4 | Audit events for a backup and a restore | | planned |
 | 5 | Participant fields sealed in the database (own ADR first) | | planned |

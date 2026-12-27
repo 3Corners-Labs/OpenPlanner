@@ -2078,7 +2078,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         60,
         _C,
         T.ADMIN_SESSION,
-        "Maximum login age for a change (ADR 0015).",
+        "Maximum login age for a change (ADR 0015) and for showing contact details (ADR 0156).",
         minimum=5,
         maximum=60,
     ),
