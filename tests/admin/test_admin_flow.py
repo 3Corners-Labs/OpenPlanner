@@ -61,7 +61,9 @@ async def test_a_form_sent_with_an_expired_login_reaches_the_provider(
     site.clock.advance(timedelta(hours=12))
 
     hop = await site.client.request(method, page, headers=SAME_ORIGIN)
-    while hop.status_code == 303:
+    for _ in range(3):
+        if hop.status_code != 303:
+            break
         assert hop.headers["location"].startswith("/admin/")
         hop = await site.client.get(hop.headers["location"])
 

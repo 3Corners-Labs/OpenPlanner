@@ -275,11 +275,13 @@ export async function chooseDay(page, iso = null) {
 /** Sign in at Keycloak as a development test user and wait until the portal answers. */
 export async function login(page, run, user, path = '/admin/') {
   await page.goto(path);
-  // The page that moves on to the provider by itself has the same address as the question.
-  if (await page.locator('meta[http-equiv="refresh"]').count().catch(() => 1)) {
-    await page.waitForURL((url) => url.pathname !== '/admin/login');
-  }
-  if (new URL(page.url()).pathname === '/admin/login') {
+  // Without the question the same address shows a page that moves on to the provider by itself:
+  // wait for whichever of the two comes.
+  const asked = page.locator('#identifier').waitFor({ timeout: 10_000 }).then(() => true);
+  const left = page
+    .waitForURL((url) => url.pathname !== '/admin/login', { timeout: 10_000 })
+    .then(() => false);
+  if (await Promise.any([asked, left]).catch(() => true)) {
     // The e-mail-first page, only when organisation identity providers route logins (ADR 0083).
     await page.locator('#identifier').fill(user);
     await page.locator('#identifier').press('Enter');
