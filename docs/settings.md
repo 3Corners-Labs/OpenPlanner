@@ -200,7 +200,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `AGENT_CHANGE_REQUESTS_PER_HOUR` | int | `20` | 1–120 | `settings.platform.manage` | Change requests per API client per hour, next to the machine API's call limit (ADR 0023 step 2); the off switch stays RATE_LIMIT_ENABLED. |
 | `AGENT_CHANGE_REQUEST_RETENTION_DAYS` | int | `30` | 1–365 | `settings.platform.manage` | Days after expiry that a bot's change request is kept, matched or not; then it is deleted and its status no longer found (ADR 0023 step 2b). |
 | `ADMIN_SESSION_HOURS` | int | `8` | 1–8 | `settings.platform.manage` | Lifetime of an admin session. |
-| `ADMIN_REAUTH_MINUTES` | int | `60` | 5–60 | `settings.platform.manage` | Maximum login age for a change (ADR 0015). |
+| `ADMIN_REAUTH_MINUTES` | int | `60` | 5–60 | `settings.platform.manage` | Maximum login age for a change (ADR 0015) and for showing contact details (ADR 0156). |
 | `ADMIN_IDLE_MINUTES` | int | `60` | 15–120 | `settings.platform.manage` | Idle time after which an admin session ends (ADR 0098). |
 | `ADMIN_MAX_SESSIONS_PER_PERSON` | int | `5` | 1–20 | `settings.platform.manage` | Admin sessions one person may hold at once; the one idle longest lapses (ADR 0098). |
 | `OIDC_ROLE_CLAIM` | string | `roles` | — | `settings.login.manage` | Claim holding the roles. |

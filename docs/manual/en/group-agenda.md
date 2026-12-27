@@ -107,6 +107,9 @@ number or the address calls or mails from your own program.
   details by one person*, naming who it was and how often. The same booking again counts too.
   The details still show; the superuser sets the limit (see
   [Advanced settings](advanced-settings.md)).
+- They need a recent login, as a change does (at most 60 minutes old by default). If yours is
+  older, you go through the login first and come back to this page; then choose **Show contact
+  details** again. If your organisation keeps you signed in, you notice little of it.
 - **Hide contact details** takes them off the screen again, for example before you take a
   screenshot for Webex support.
 - Only the button on the page itself shows them. When you open the page through a shared link

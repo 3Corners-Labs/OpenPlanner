@@ -584,6 +584,46 @@ async def test_the_contact_details_show_only_on_request_and_each_request_is_audi
     assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
 
 
+async def test_the_contact_details_need_a_recent_login(site: Site) -> None:
+    """ADR 0156 step 2: an older login goes past the identity provider first, as for a change."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    # Active in between, so only the age of the login counts and not the idle limit.
+    site.clock.advance(timedelta(minutes=40))
+    await site.client.get(page)
+    site.clock.advance(timedelta(minutes=21))
+
+    plain = await site.client.get(page)
+    refused = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert plain.status_code == 200
+    assert (refused.status_code, refused.headers["location"]) == (303, f"/admin/login?next={page}")
+    assert "ada@example.org" not in refused.text
+    assert await _contact_views(site) == []
+
+    await site.login_as(GROUP_ADMIN)
+    shown = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert "ada@example.org" in shown.text
+    assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:
+    """Only the button asks for the login; a planted link just opens the page."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    site.clock.advance(timedelta(minutes=40))
+    await site.client.get(page)
+    site.clock.advance(timedelta(minutes=21))
+
+    response = await site.client.get(f"{page}?contact=show", headers={"sec-fetch-site": "none"})
+
+    assert response.status_code == 200
+    assert "ada@example.org" not in response.text
+
+
 async def test_the_alert_on_many_requests_follows_the_platform_setting(
     settings: Settings, admin_db: str
 ) -> None:

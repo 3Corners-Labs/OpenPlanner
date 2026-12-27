@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Contactgegevens van een deelnemer tonen vraagt nu een recente login, net als een wijziging. Is de login ouder dan de ingestelde tijd (standaard 60 minuten), dan gaat de medewerker eerst langs de inlogpagina."
+en = "Showing a participant's contact details now needs a recent login, as a change does. When the login is older than the configured time (60 minutes by default), the staff member goes through the login first."

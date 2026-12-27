@@ -399,7 +399,7 @@ def require_recent_login(request: Request) -> None:
 
     For a change and its forms (``RequirePermission(fresh=True)``), and for a page that shows
     its forms only to who may change something: the reading admin of the same page is not
-    asked to sign in again.
+    asked to sign in again. Also for showing a participant's contact details (ADR 0156 step 2).
     """
     clock: Clock = request.app.state.clock
     limit = timedelta(minutes=request.app.state.settings.admin_reauth_minutes)
