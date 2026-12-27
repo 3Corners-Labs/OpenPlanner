@@ -407,7 +407,7 @@ class ApiAccessService:
             address: The caller's address, as the server derived it.
             count_refusal: Counts one refusal against the caller's budget and raises
                 ``CallsExceeded`` when that is used up; called only when the token is refused,
-                before the refusal is audited.
+                before the refusal is audited, and after the answer to a leaked token.
 
         Raises:
             ApiAuthError: ``temporarily_unavailable`` when switched off, ``invalid_token``
@@ -423,10 +423,11 @@ class ApiAccessService:
         try:
             _ensure_usable(client, address)
         except ApiAuthError as error:
+            # Before the budget: a caller that used it up first must not hide a leaked token.
+            await self._answer_misused_token(client, error.reason)
             count_refusal()
             async with self._uow.locked() as tx:
                 await self._audit_machine(tx, CALL_EVENT, client.client_id, client, error.reason)
-                await self._answer_misuse(tx, client, error.reason)
             raise ApiAuthError("invalid_token", error.reason) from error
         return ApiCaller(client, stored.scopes, stored.expires_at)
 
@@ -558,10 +559,9 @@ class ApiAccessService:
         """
         if reason != WRONG_NETWORK:
             return
-        now = self._clock.now()
-        since = now - self._misuse_quiet()
-        if await tx.count_audit_events(MISUSE_EVENT, since, actor=client.client_id):
+        if await self._misuse_answered(tx, client):
             return
+        now = self._clock.now()
         await tx.revoke_access_tokens(client.client_id)
         await tx.add_audit_event(
             AuditEvent(
@@ -574,6 +574,24 @@ class ApiAccessService:
                 source=Source.SYSTEM,
             )
         )
+
+    async def _answer_misused_token(self, client: ApiClient, reason: str) -> None:
+        """Answer a leaked token, which no budget holds back.
+
+        Reads before it takes the write lock, so repeated calls over the budget only read.
+        """
+        if reason != WRONG_NETWORK:
+            return
+        async with self._uow.read() as tx:
+            if await self._misuse_answered(tx, client):
+                return
+        async with self._uow.locked() as tx:
+            await self._answer_misuse(tx, client, reason)
+
+    async def _misuse_answered(self, tx: Transaction, client: ApiClient) -> bool:
+        """Return whether the client's misuse was answered in the last quiet period."""
+        since = self._clock.now() - self._misuse_quiet()
+        return bool(await tx.count_audit_events(MISUSE_EVENT, since, actor=client.client_id))
 
     async def _audit_machine(
         self,

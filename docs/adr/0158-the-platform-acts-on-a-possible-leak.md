@@ -42,6 +42,7 @@ is a weapon too: whoever can set it off can shut out staff or stop a working bot
    raises a signal that names the client, both at most once per `api_misuse_alert_minutes`. The
    client stays on, and the revocation does not repeat with every attempt: the caller elsewhere
    gets nothing anyway, and whoever holds the secret could otherwise keep a working bot offline.
+   A caller that used up its limit of refused calls first still sets this off with a leaked token.
 4. **The API is no weaker than the portal.** Today it returns no personal data at all; that stays
    the first protection. Where a person is asked for a login, a client has no such step, so its
    side is stricter. Planned: a client without allowed networks cannot be registered for

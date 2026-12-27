@@ -324,7 +324,7 @@ async def test_a_refusal_over_the_budget_is_rate_limited_and_not_audited(
         with pytest.raises(CallsExceeded):
             await service.authenticate(refused_token, OUTSIDE, over_budget)
 
-    assert len(uow.state.audit) == before
+    assert [e.action for e in uow.state.audit[before:]] == [MISUSE_EVENT]  # not the refusals
 
 
 async def test_a_valid_token_does_not_ask_the_budget_of_refusals(
@@ -569,6 +569,27 @@ async def test_a_token_from_a_wrong_network_revokes_the_tokens_and_raises_the_si
 
     assert not uow.state.access_tokens
     assert misuses(uow) == [issued.client.client_id]
+
+
+async def test_a_used_up_budget_does_not_hide_a_leaked_token(
+    service: ApiAccessService, uow: InMemoryUnitOfWork
+) -> None:
+    """Whoever makes many wrong calls first still sets off the counter action, once."""
+    issued = await register(service, networks=[WXCC_EGRESS])
+    client_id = issued.client.client_id
+    leaked = await service.issue_token(client_id, issued.secret, None, INSIDE)
+
+    with pytest.raises(CallsExceeded):
+        await service.authenticate(leaked.access_token, OUTSIDE, over_budget)
+
+    assert not uow.state.access_tokens
+    assert misuses(uow) == [client_id]
+
+    fresh = await service.issue_token(client_id, issued.secret, None, INSIDE)
+    with pytest.raises(CallsExceeded):
+        await service.authenticate(fresh.access_token, OUTSIDE, over_budget)
+    assert len(uow.state.access_tokens) == 1
+    assert misuses(uow) == [client_id]
 
 
 async def test_a_stranger_who_knows_only_the_client_id_sets_nothing_off(
