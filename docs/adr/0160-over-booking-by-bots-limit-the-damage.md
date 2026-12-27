@@ -31,8 +31,8 @@ can take.
    has a new IP address, a new email address and a real browser for every booking.
 2. **Alert on a wave of bookings, step 1.** The worker compares the new bookings of each service
    in the last 24 hours with a usual day.
-   - *Usual* is the median of the 28 days before, counted from the first day with a booking. An
-     attack of some days hardly moves it.
+   - *Usual* is the median of the 28 days before, counted from the first day with a booking but
+     always over at least a week. An attack of some days hardly moves it.
    - It is a wave above `booking_wave_factor` times the usual number, and never at or under
      `booking_wave_minimum`. The alert ends by itself halfway between usual and
      that limit, and when the service is archived.
@@ -77,7 +77,7 @@ can take.
 Class D: an organisation knows how busy its services are. The bounds keep the alert reachable; it
 has no off switch. Steps 3, 5 and 6 bring their own settings.
 
-**Fixed on purpose:** the 24 hours and the 28 days (they say what *usual* means, and whole weeks
+**Fixed on purpose:** the 24 hours, the 28 days and the week that always counts (they say what *usual* means, and whole weeks
 count each weekday as often), ending halfway, and counting every five minutes (a
 cadence of the worker, like its other rounds).
 
@@ -102,8 +102,9 @@ Step 4 must be live before a service keeps places back for callers in step 3.
   nothing.
 - A service that has many bookings a day but few places left can be full before the limit is
   reached. Only step 3 helps there.
-- An attack that goes on for more than two weeks becomes usual, and the alert ends. For a service
-  that is only a few days old that happens after a day or two.
+- An attack that goes on for more than two weeks becomes usual, and the alert ends. For a new
+  service, or one that had no bookings for weeks, that happens after about four days. A busy new
+  service gives a false alert for as long.
 - A service that gets its bookings on one day a week has a usual number of 0, so every such day
   above the minimum gives an alert. Raise the minimum there.
 - The portal does not show when a booking was made. Until step 2 a planner has to judge a wave by

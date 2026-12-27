@@ -4148,7 +4148,9 @@ caller by pseudonym (`client:<16 hex>`), never by IP address:
 more than `booking_wave_minimum`. The event names both numbers. What to do:
 
 1. Ask the team whether a campaign or a letter to participants explains it. Then it is no attack,
-   and the alert ends by itself.
+   and the alert ends by itself. The alert also ends when an attack lasts so long that it became
+   the usual number (about two weeks, or four days for a new or quiet service), so an ended alert
+   does not prove that it stopped.
 2. If not, open the service's agenda. Signs of a bot: many bookings still awaiting confirmation,
    names that look alike, days that are full at once. The portal does not show yet when a
    booking was made (ADR 0160 step 2).

@@ -14,6 +14,7 @@ from app.domain.booking_wave import (
     WaveLimits,
     day_edges,
     is_wave,
+    usual_day,
 )
 from app.domain.scheduling import Organisation
 from app.domain.system_log import SystemLog
@@ -146,17 +147,33 @@ async def test_a_new_service_is_quiet_up_to_the_minimum(
     assert await _watch(uow, clock).check() == ["loket"]
 
 
-async def test_a_busy_new_service_is_usual_from_its_second_day(
+@pytest.mark.parametrize(
+    ("days", "usual"),
+    [
+        ([], 0),
+        ([0] * 28, 0),
+        ([0] * 25 + [40] * 3, 0),  # three days of an attack on a quiet service: not usual yet
+        ([0] * 24 + [40] * 4, 40),
+        ([0] * 18 + [40] * 10, 40),  # open for ten days: the weeks before do not count
+        ([1] + [0] * 24 + [40] * 3, 0),
+        ([10] * 15 + [200] * 13, 10),
+    ],
+)
+def test_usual_counts_from_the_first_booking_but_always_a_week(days: list[int], usual: int) -> None:
+    assert usual_day(days) == usual
+
+
+async def test_an_attack_on_a_quiet_service_stays_visible_for_days(
     uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:
-    _made(uow, clock.now() - HOUR, 40)
     watch = _watch(uow, clock)
-    assert await watch.check() == ["balie"]  # nothing to compare with yet
+    changes = []
+    for _ in range(4):
+        _made(uow, clock.now(), 200)
+        clock.advance(DAY)
+        changes += await watch.check()
 
-    clock.advance(DAY)
-    _made(uow, clock.now() - HOUR, 40)
-    assert await watch.check() == ["balie"]
-    assert _events(uow)[-1] == (Outcome.SUCCESS, "balie", "", "count:40,usual:40")
+    assert changes == ["balie"]  # opened on the first day, not closed since
 
 
 async def test_archiving_the_service_ends_its_alert(
@@ -219,4 +236,4 @@ async def test_a_restart_continues_from_the_open_alert(
 
     clock.advance(DAY)
     assert await _watch(uow, clock, reported={"balie"}).check() == ["balie"]
-    assert _events(uow) == [(Outcome.SUCCESS, "balie", "", "count:0,usual:11")]
+    assert _events(uow) == [(Outcome.SUCCESS, "balie", "", "count:0,usual:0")]

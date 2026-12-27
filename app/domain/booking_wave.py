@@ -4,16 +4,17 @@ A bot that books from many addresses, with a new email address each time, passes
 that looks at the sender. What it cannot hide is the number: the service gets far more bookings
 than on a normal day. The worker compares the last 24 hours with the 28 days before:
 
-    counts per day, one query ─► usual = the median of the 28 days, from the first with bookings
+    counts per day, one query ─► usual = the median of the 28 days, from the first with bookings on
         ─► limit = the higher of ``booking_wave_minimum`` and usual x ``booking_wave_factor``
         ─► above the limit ─► system event ``booking.wave`` (failure, the alert)
         ─► at or under halfway between usual and the limit ─► one success, which ends it
 
 The median, not the mean: an attack of some days hardly moves it, so it does not make itself
-normal. Days before a service had its first booking do not count, else a busy new service would
-be a wave for two weeks. The alert ends halfway, not at the limit, so a number around the limit
-gives one alert and not a row of them; archiving the service ends it too. It only warns; a busy
-day after a campaign also raises it.
+normal. Days before the first booking do not count, else a busy new service would be a wave for
+two weeks; but a week always counts, else an attack on a quiet service would be usual the next
+day. So both last about four days there. The alert ends halfway, not at the limit, so a number
+around the limit gives one alert and not a row of them; archiving the service ends it too. It
+only warns; a busy day after a campaign also raises it.
 
 Counted is each booking of an appointment that a participant made and that held a place, also
 when it was cancelled or lapsed since. A move is not a new booking, and a booking refused for
@@ -35,6 +36,8 @@ DAY = timedelta(days=1)
 USUAL_DAYS = 28
 """Days before the last one that say what is usual: four whole weeks, so each weekday counts as
 often. Fixed, part of what *usual* means."""
+LEAST_DAYS = 7
+"""Days that always count, bookings or not. Fixed, part of what *usual* means."""
 CHECK_EVERY = timedelta(minutes=5)
 """How often the worker counts: a fixed cadence, like the other rounds of the worker."""
 
@@ -57,9 +60,12 @@ class WaveLimits:
 
 
 def usual_day(days: Sequence[int]) -> int:
-    """Return the usual number of new bookings in a day: the median since the first with any."""
+    """Return the usual number of new bookings in a day: the median of ``days``, oldest first.
+
+    Counted from the first day with any, but always over the last ``LEAST_DAYS``.
+    """
     first = next((i for i, count in enumerate(days) if count), len(days))
-    return median_high(days[first:] or [0])
+    return median_high(days[min(first, max(len(days) - LEAST_DAYS, 0)) :] or [0])
 
 
 def is_wave(count: int, usual: int, limit: int, already: bool) -> bool:
