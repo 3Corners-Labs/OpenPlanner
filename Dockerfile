@@ -12,7 +12,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY widget/src ./src
 RUN npm run build
 
-FROM python:3.12-slim-bookworm AS build
+FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -22,7 +22,7 @@ WORKDIR /srv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
 # Release version (ADR 0029), set by main.yml on a v*.*.* tag; anything else is no release.
 ARG APP_VERSION=""
 # The git commit of the build (ADR 0052), set by main.yml on every image; empty locally.
@@ -30,34 +30,19 @@ ARG APP_COMMIT=""
 # ADR 0116 point 6: a database last run by an older version upgrades through this release
 # first; the release PR raises it. Images before it know no stop.
 ARG MIN_UPGRADE_FROM="1.0.0"
-# Debian's security updates that the base tag (last built 2026-11-24) does not carry yet, all HIGH:
-# OpenSSL CVE-2026-84782, glibc CVE-2026-136270, util-linux CVE-2026-53613, PAM CVE-2025-6020,
-# shadow CVE-2026-150246, zstd CVE-2026-124851, zlib CVE-2026-85091.
-# Remove a line once the python:3.12-slim-bookworm image carries that version or a later one.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      bsdutils=1:2.38.1-5+deb12u4 \
-      libblkid1=2.38.1-5+deb12u4 \
-      libc-bin=2.36-9+deb12u15 \
-      libc6=2.36-9+deb12u15 \
-      libmount1=2.38.1-5+deb12u4 \
-      libpam-modules=1.5.2-6+deb12u3 \
-      libpam-modules-bin=1.5.2-6+deb12u3 \
-      libpam-runtime=1.5.2-6+deb12u3 \
-      libpam0g=1.5.2-6+deb12u3 \
-      libsmartcols1=2.38.1-5+deb12u4 \
-      libssl3=3.0.22-1~deb12u2 \
-      libuuid1=2.38.1-5+deb12u4 \
-      libzstd1=1.5.4+dfsg2-5+deb12u1 \
-      login=1:4.13.1+dfsg1-0+deb12u1 \
-      mount=2.38.1-5+deb12u4 \
-      passwd=1:4.13.1+dfsg1-0+deb12u1 \
-      util-linux=2.38.1-5+deb12u4 \
-      util-linux-extra=2.38.1-5+deb12u4 \
-      zlib1g=1:1.2.13.dfsg-1+deb12u1 \
- && rm -rf /var/lib/apt/lists/*
-RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+# Alpine's security updates the base tag does not carry yet, pinned: BusyBox
+# (CVE-2026-38753, CVE-2026-38755, CVE-2026-124747), Kerberos (CVE-2026-155441) and SQLite
+# (CVE-2026-119586). SQLite's CVE-2026-154739 and CVE-2026-154740 have no fix yet and wait for
+# it (ADR 0157). A later update removes the pinned version from the mirror; then raise
+# or drop the line.
+RUN apk add --no-cache \
+      busybox=1.38.0-r13 \
+      busybox-binsh=1.38.0-r13 \
+      krb5-libs=1.22.5-r0 \
+      sqlite-libs=3.54.1-r1 \
+      ssl_client=1.38.0-r13
+RUN addgroup -S -g 10001 app \
+ && adduser -S -D -H -u 10001 -G app -s /sbin/nologin app
 WORKDIR /srv
 COPY --from=build /srv/.venv /srv/.venv
 COPY alembic.ini ./

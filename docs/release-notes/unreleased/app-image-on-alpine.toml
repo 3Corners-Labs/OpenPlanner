@@ -1,0 +1,9 @@
+[[note]]
+kind = "security"
+nl = "De image van web en worker is nu gebouwd op Alpine in plaats van Debian 12. Daarmee verdwijnen bijna alle bekende ernstige kwetsbaarheden waarvoor Debian geen oplossing had. Twee meldingen in de zoekmodule van SQLite, die OpenPlanner niet gebruikt, wachten op een oplossing van SQLite."
+en = "The image of web and worker is now built on Alpine instead of Debian 12. This removes almost all known serious vulnerabilities that Debian had no fix for. Two findings in the search module of SQLite, which OpenPlanner does not use, wait for a fix from SQLite."
+
+[[note]]
+kind = "upgrade"
+nl = "Gebruikt u eigen scripts die in de container van web of worker een opdracht uitvoeren? Er is daar geen bash en geen apt meer; gebruik sh."
+en = "Do you run your own scripts inside the web or worker container? It no longer has bash or apt; use sh."
