@@ -38,8 +38,9 @@
   <p class="empty-state">{{ _("admin.booking.contact_deleted") }}</p>
   {% else %}
   {#- A link, not a form: an older login is redirected to the identity provider, and the CSP
-      form-action 'self' blocks that redirect for a form (ADR 0156 step 2). -#}
-  <p><a class="button button--secondary" href="?contact=show#contact">{{ _("admin.booking.contact_show") }}</a></p>
+      form-action 'self' blocks that redirect for a form (ADR 0156 step 2). On a shared address
+      that asks already, the anchor is left out: with it the browser would only scroll. -#}
+  <p><a class="button button--secondary" href="{{ contact_ask }}">{{ _("admin.booking.contact_show") }}</a></p>
   {% endif %}
 </section>
 {% if answers %}

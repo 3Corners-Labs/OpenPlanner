@@ -618,6 +618,8 @@ async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:
     assert response.status_code == 200
     assert "ada@example.org" not in response.text
     assert await _contact_views(site) == []
+    # Without the anchor: to the address it is on, a link with one only scrolls.
+    assert 'href="?contact=show">' in response.text
 
 
 async def test_the_alert_on_many_requests_follows_the_platform_setting(

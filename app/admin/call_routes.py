@@ -451,6 +451,7 @@ async def booking_detail(
             "retry_action": f"/admin/groups/{slug}/bookings/{booking_id}/retry",
             "contact": shown,
             "contact_deleted": deleted,
+            "contact_ask": "?contact=show" + ("" if contact else "#contact"),
             "contact_hide": f"/admin/groups/{slug}/bookings/{booking_id}#contact",
             "answers": labelled_answers(
                 booking.contact.answers if booking.contact else None,
