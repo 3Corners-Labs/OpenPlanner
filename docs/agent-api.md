@@ -49,6 +49,10 @@ grant_type=client_credentials
 {"access_token": "opa_…", "token_type": "Bearer", "expires_in": 600, "scope": "availability:read"}
 ```
 
+A valid secret or token used from a network that is not allowed is refused, and the
+tokens of the client are revoked, at most once an hour by default: request a new one from an
+allowed network (ADR 0158). List every address your bot can leave from, IPv6 included.
+
 A token lives 10 minutes. Request a new one when it expires (or on a `401`); a client has at
 most five live tokens, older ones are revoked automatically.
 

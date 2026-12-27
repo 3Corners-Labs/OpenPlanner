@@ -55,6 +55,7 @@ def _session(row: AdminSessionRow) -> AdminSession:
         last_seen_at=row.last_seen_at,
         ended_at=row.ended_at,
         end_reason=EndReason(row.end_reason) if row.end_reason else None,
+        proven_at=row.proven_at,
     )
 
 
@@ -73,6 +74,7 @@ class AdminSessionQueries:
                 claims=claims_json(session.claims),
                 login_at=session.login_at,
                 last_seen_at=session.last_seen_at,
+                proven_at=session.proven_at,
             )
         )
         await self._session.flush()

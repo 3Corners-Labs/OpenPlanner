@@ -107,7 +107,7 @@ async def test_the_notifier_sends_once_counts_and_repeats(uow: InMemoryUnitOfWor
         await tx.add_alert_target(target(None))  # the platform's: not the organisation's alert
     uow.state.audit.append(down())
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
     assert await notifier.run() == 1
     for minutes in (5, 6, 7):  # three more reports while the alert lasts
         uow.state.audit.append(down(at=timedelta(minutes=minutes)))
@@ -138,7 +138,9 @@ async def test_the_level_and_the_scope_decide_who_gets_an_alert(uow: InMemoryUni
     )
     uow.state.audit.append(degraded)
     senders = FakeAlertSenders()
-    assert await AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS).run() == 0
+    assert (
+        await AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200).run() == 0
+    )
 
 
 async def test_a_failed_delivery_is_an_event_and_never_an_alert(uow: InMemoryUnitOfWork) -> None:
@@ -148,7 +150,7 @@ async def test_a_failed_delivery_is_an_event_and_never_an_alert(uow: InMemoryUni
     senders = FakeAlertSenders()
     senders.error = IntegrationError("unreachable", retryable=True)
     clock = FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
     assert await notifier.run() == 0
     (failed,) = [e for e in uow.state.audit if e.action == DELIVERY_FAILED]
     assert (failed.reason, failed.organisation) == ("unreachable", "demo")
@@ -248,7 +250,7 @@ async def notifier_for(
         for one in targets:
             await tx.add_alert_target(one)
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    return AlertNotifier(uow, clock, senders, compose, repeat, stays), senders, clock
+    return AlertNotifier(uow, clock, senders, compose, repeat, stays, 200), senders, clock
 
 
 async def test_a_signal_is_sent_again_only_when_it_happened_again(uow: InMemoryUnitOfWork) -> None:

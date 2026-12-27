@@ -75,6 +75,8 @@ class AdminSessionService:
         provider: str,
         policy: SessionPolicy,
         replaces: str | None = None,
+        *,
+        proven_at: datetime | None = None,
     ) -> str:
         """Create a session for ``claims`` and return its new reference.
 
@@ -84,17 +86,32 @@ class AdminSessionService:
             policy: The session settings.
             replaces: The reference the browser brought along; its session is ended
                 (``replaced``), so a copy of the old cookie is dead after this login.
+            proven_at: When this login was asked for, if it was checked to be a real one (ADR
+                0158); the moment of the question, so the same answer twice starts no new count.
+                Without it the proof of the live session it replaces stays, if that was the
+                same person's.
         """
         now = self._clock.now()
         sid = new_sid()
         async with self._uow.locked() as tx:
             if replaces:
+                old = await tx.get_admin_session(hash_sid(replaces))
+                if old and old.ended_at is None and old.subject == claims.subject:
+                    proven_at = proven_at or old.proven_at
                 await tx.end_admin_session(hash_sid(replaces), EndReason.REPLACED, now)
             active = await tx.active_admin_sessions_of(claims.subject)
-            for old in over_limit(active, policy.max_sessions):
-                await self._end(tx, old, EndReason.LIMIT, now)
+            for surplus in over_limit(active, policy.max_sessions):
+                await self._end(tx, surplus, EndReason.LIMIT, now)
             await tx.add_admin_session(
-                AdminSession(hash_sid(sid), claims.subject, provider, claims, now, now)
+                AdminSession(
+                    hash_sid(sid),
+                    claims.subject,
+                    provider,
+                    claims,
+                    now,
+                    now,
+                    proven_at=proven_at,
+                )
             )
         return sid
 

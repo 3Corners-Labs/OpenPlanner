@@ -347,6 +347,16 @@ class InMemoryTransaction(ServiceRequestStore):
     async def active_admin_sessions_of(self, subject: str) -> list[AdminSession]:
         return [s for s in self.state.admin_sessions if s.subject == subject and s.ended_at is None]
 
+    async def get_admin_session(self, id_hash: str) -> AdminSession | None:
+        return next((s for s in self.state.admin_sessions if s.id_hash == id_hash), None)
+
+    async def end_admin_session(self, id_hash: str, reason: EndReason, at: datetime) -> bool:
+        for i, session in enumerate(self.state.admin_sessions):
+            if session.id_hash == id_hash and session.ended_at is None:
+                self.state.admin_sessions[i] = replace(session, ended_at=at, end_reason=reason)
+                return True
+        return False
+
     async def end_admin_sessions_of(
         self, subject: str, reason: EndReason, at: datetime, keep: str | None = None
     ) -> int:

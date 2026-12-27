@@ -17,6 +17,12 @@ Two kinds of caller use this service, and they never share a path:
 A machine caller is never more than its grant: no superuser equivalent, no route that acts as
 a client, no access to personal data. Disabling a client, rotating its secret or changing its
 grant revokes its tokens in the same transaction.
+
+A valid secret or token used from a network that the client does not allow has leaked, or the
+client moved (ADR 0158). The platform then acts by itself: it revokes the client's tokens and
+writes one ``api.credential_misused`` per ``api_misuse_alert_minutes``, a signal that reaches the
+alert targets. The client stays on: the caller elsewhere is refused already, and switching off a
+working bot would do the attacker's work.
 """
 
 from collections.abc import Callable
@@ -44,7 +50,7 @@ from app.domain.api_clients import (
     new_client_id,
     new_secret,
 )
-from app.domain.audit import AuditEvent, Outcome
+from app.domain.audit import AuditEvent, Outcome, Source
 from app.domain.authorization import (
     API_SCOPES,
     ApiScope,
@@ -68,6 +74,15 @@ TOKEN_EVENT = "api.token"  # noqa: S105  # nosec B105 - an audit action, not a s
 
 CALL_EVENT = "api.call"
 """Audit action of a refused API call."""
+
+WRONG_NETWORK = "network"
+"""Refusal of a valid credential from a network the client does not allow."""
+
+MISUSE_EVENT = "api.credential_misused"
+"""System event of a valid credential used from a network that is not allowed (ADR 0158)."""
+
+MISUSE_REASON = "wrong_network"
+"""Reason of ``MISUSE_EVENT``."""
 
 _MANAGE = Permission.API_CLIENTS_MANAGE
 _UNKNOWN_HASH = credential_hash("")
@@ -95,16 +110,25 @@ class ApiAccessService:
         admin: Authorises the superuser's changes and audits refusals.
         available: Whether the deployment switched the API on (``AGENT_API_ENABLED``);
             without it no token is issued or accepted, whatever the switch in the portal says.
+        misuse_quiet: Returns how long one misuse signal of a client covers the next
+            (``api_misuse_alert_minutes``).
     """
 
     def __init__(
-        self, uow: UnitOfWork, clock: Clock, admin: AdminService, *, available: bool
+        self,
+        uow: UnitOfWork,
+        clock: Clock,
+        admin: AdminService,
+        *,
+        available: bool,
+        misuse_quiet: Callable[[], timedelta],
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._admin = admin
         self._available = available
+        self._misuse_quiet = misuse_quiet
 
     # --- superuser ---------------------------------------------------------------------
 
@@ -343,6 +367,8 @@ class ApiAccessService:
                 # Audited in this transaction, which commits: the refusal leaves no token.
                 refused = error
                 await self._audit_machine(tx, TOKEN_EVENT, client_id, client, error.reason)
+                if client is not None:
+                    await self._answer_misuse(tx, client, error.reason)
             else:
                 await tx.prune_access_tokens(client_id, now, keep=MAX_ACTIVE_TOKENS - 1)
                 await tx.add_access_token(
@@ -381,7 +407,7 @@ class ApiAccessService:
             address: The caller's address, as the server derived it.
             count_refusal: Counts one refusal against the caller's budget and raises
                 ``CallsExceeded`` when that is used up; called only when the token is refused,
-                before the refusal is audited.
+                before the refusal is audited, and after the answer to a leaked token.
 
         Raises:
             ApiAuthError: ``temporarily_unavailable`` when switched off, ``invalid_token``
@@ -397,6 +423,8 @@ class ApiAccessService:
         try:
             _ensure_usable(client, address)
         except ApiAuthError as error:
+            # Before the budget: a caller that used it up first must not hide a leaked token.
+            await self._answer_misused_token(client, error.reason)
             count_refusal()
             async with self._uow.locked() as tx:
                 await self._audit_machine(tx, CALL_EVENT, client.client_id, client, error.reason)
@@ -521,6 +549,50 @@ class ApiAccessService:
                 )
             )
 
+    async def _answer_misuse(self, tx: Transaction, client: ApiClient, reason: str) -> None:
+        """Revoke the client's tokens and raise the signal when a credential leaked (ADR 0158).
+
+        Only ``WRONG_NETWORK`` counts: it is decided after the secret or token proved valid, so
+        a stranger who knows the client id alone sets nothing off. Both happen at most once per
+        ``api_misuse_alert_minutes``: whoever holds a leaked secret could otherwise keep the
+        client itself without a token, while the caller is refused in any case.
+        """
+        if reason != WRONG_NETWORK:
+            return
+        if await self._misuse_answered(tx, client):
+            return
+        now = self._clock.now()
+        await tx.revoke_access_tokens(client.client_id)
+        await tx.add_audit_event(
+            AuditEvent(
+                now,
+                client.client_id,
+                MISUSE_EVENT,
+                Outcome.FAILURE,
+                MISUSE_REASON,
+                detail=f"client:{client.client_id}",
+                source=Source.SYSTEM,
+            )
+        )
+
+    async def _answer_misused_token(self, client: ApiClient, reason: str) -> None:
+        """Answer a leaked token, which no budget holds back.
+
+        Reads before it takes the write lock, so repeated calls over the budget only read.
+        """
+        if reason != WRONG_NETWORK:
+            return
+        async with self._uow.read() as tx:
+            if await self._misuse_answered(tx, client):
+                return
+        async with self._uow.locked() as tx:
+            await self._answer_misuse(tx, client, reason)
+
+    async def _misuse_answered(self, tx: Transaction, client: ApiClient) -> bool:
+        """Return whether the client's misuse was answered in the last quiet period."""
+        since = self._clock.now() - self._misuse_quiet()
+        return bool(await tx.count_audit_events(MISUSE_EVENT, since, actor=client.client_id))
+
     async def _audit_machine(
         self,
         tx: Transaction,
@@ -542,7 +614,7 @@ def _ensure_usable(client: ApiClient, address: str | None) -> None:
     if not client.enabled:
         raise ApiAuthError("invalid_client", "disabled")
     if not address_allowed(client.networks, address):
-        raise ApiAuthError("invalid_client", "network")
+        raise ApiAuthError("invalid_client", WRONG_NETWORK)
 
 
 def _requested_scopes(requested: str | None, granted: frozenset[ApiScope]) -> frozenset[ApiScope]:

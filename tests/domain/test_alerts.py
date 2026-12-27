@@ -22,6 +22,7 @@ from app.domain.alerts import (
     signal_alerts,
     worker_alert,
 )
+from app.domain.api_access import MISUSE_EVENT
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Role
 from app.domain.integration_check import CHECK_EVENT
@@ -236,7 +237,7 @@ def test_a_stale_heartbeat_is_an_outage_and_none_is_no_alert() -> None:
     assert (stale.action, stale.level) == (WORKER_ALERT, AlertLevel.OUTAGE)
 
 
-def service(state: State, beat_minutes_ago: int | None = None) -> AlertService:
+def service(state: State, beat_minutes_ago: int | None = None, depth: int = 200) -> AlertService:
     beat = None if beat_minutes_ago is None else NOW - beat_minutes_ago * MINUTE
     return AlertService(
         InMemoryUnitOfWork(state),
@@ -244,6 +245,7 @@ def service(state: State, beat_minutes_ago: int | None = None) -> AlertService:
         lambda: beat,
         lambda: timedelta(minutes=5),
         lambda: STAYS,
+        lambda: depth,
     )
 
 
@@ -439,3 +441,31 @@ def test_a_flood_of_signals_pops_up_once_a_day_not_per_event() -> None:
 
     assert len({since for _, since in tokens}) == 3
     assert len({token for token, _ in tokens}) == 1
+
+
+async def test_each_leaked_api_client_raises_its_own_alert_as_deep_as_the_setting_reads() -> None:
+    """ADR 0158: a second client is not hidden behind the first."""
+    state = State()
+    state.audit += [
+        event(MISUSE_EVENT, Outcome.FAILURE, minute, "wrong_network", detail=f"client:{client}")
+        for minute, client in enumerate(("opc_a", "opc_b"))
+    ]
+
+    both = await service(state).open(DEMO_SUPERUSER)
+    newest = await service(state, depth=1).open(DEMO_SUPERUSER)
+
+    assert {a.subject for a in both} == {"opc_a", "opc_b"}
+    assert len({a.key for a in both}) == 2
+    assert [a.subject for a in newest] == ["opc_b"]
+
+
+async def test_a_watch_reads_deeper_than_the_default_of_the_setting() -> None:
+    state = State()
+    state.audit += [
+        event(
+            QUEUE_WAIT_EVENT, Outcome.FAILURE, 0, "queue_wait", organisation="demo", group=f"g{n}"
+        )
+        for n in range(300)
+    ]
+
+    assert len(await open_conditions(InMemoryUnitOfWork(state), QUEUE_WAIT_EVENT)) == 300

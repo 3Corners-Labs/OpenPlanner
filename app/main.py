@@ -141,7 +141,7 @@ from app.domain.mfa import MfaPolicy
 from app.domain.organisation_text_service import OrganisationTextService
 from app.domain.organisations import OrganisationService
 from app.domain.overview_layout import OverviewLayoutService
-from app.domain.participant_contact import ParticipantContactService
+from app.domain.participant_contact import ContactLimit, ParticipantContactService
 from app.domain.participant_link_service import ParticipantLinkService
 from app.domain.planning import PlanningService
 from app.domain.platform_settings import PlatformSettingsStore
@@ -817,7 +817,13 @@ def create_app(
         app.state.call_retry_service = CallRetryService(uow, clock, app.state.admin_service)
         # ADR 0044 §2: the participant's contact details on the booking page, on request.
         app.state.participant_contact_service = ParticipantContactService(
-            uow, clock, app.state.admin_service
+            uow,
+            clock,
+            app.state.admin_service,
+            lambda: ContactLimit(
+                live().contact_reveals_login_limit,
+                timedelta(hours=live().contact_reveals_login_hours),
+            ),
         )
         app.state.branding_service = BrandingService(uow, clock, app.state.admin_service)
         app.state.instruction_service = InstructionService(
@@ -868,6 +874,7 @@ def create_app(
             lambda: read_heartbeat(live().worker_heartbeat_path),
             lambda: timedelta(seconds=live().worker_heartbeat_max_age_seconds),
             lambda: timedelta(hours=live().signal_open_hours),
+            lambda: live().alert_events_read,
         )
         app.state.diagnostics_service = DiagnosticsService(
             uow,
@@ -1048,7 +1055,11 @@ def create_app(
             ),
         )
         app.state.api_access = ApiAccessService(
-            uow, clock, app.state.admin_service, available=settings.agent_api_enabled
+            uow,
+            clock,
+            app.state.admin_service,
+            available=settings.agent_api_enabled,
+            misuse_quiet=lambda: timedelta(minutes=live().api_misuse_alert_minutes),
         )
         # ADR 0139 point 6: reads the call and check services through functions, for they are
         # rebuilt with the integrations.

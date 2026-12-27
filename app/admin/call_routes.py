@@ -34,10 +34,16 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.live_settings import LiveSettings
-from app.admin.authz import AdminContext, RequirePermission, can_function, require_recent_login
+from app.admin.authz import (
+    AdminContext,
+    RequirePermission,
+    can_function,
+    require_recent_login,
+)
 from app.admin.forms import moment_label, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
 from app.admin.pages import Locale, SameOrigin, admin_moment
+from app.admin.session import current_session
 from app.admin.simulator_routes import simulator_view
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission
@@ -426,7 +432,10 @@ async def booking_detail(
     shown, deleted = None, booking.contact is None
     if contact == SHOW_CONTACT and not deleted and from_this_page(request):
         require_recent_login(request)  # ADR 0156 step 2: as for a change
-        shown = await participant_contacts(request).reveal(context.principal, slug, booking_id)
+        session = current_session(request)
+        shown = await participant_contacts(request).reveal(
+            context.principal, slug, booking_id, session.proven_at if session else None
+        )
         deleted = shown is None  # deleted since the timeline was read
     return group_page(
         request,

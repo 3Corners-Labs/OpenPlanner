@@ -2033,6 +2033,29 @@ _AUDIT = (
         "page under Staff, which also lists what they did.",
     ),
     _e(
+        "booking.contact_proof_required",
+        _SYS,
+        "outcome",
+        "",
+        "One person's sessions were ended after many requests for contact details.",
+        "One person made `contact_reveals_login_limit` requests for participants' contact details "
+        "within `contact_reveals_login_hours` hours without a real login in between (ADR 0158). "
+        "The actor is that person and the detail counts the ended sessions; contact details show "
+        "again after a new login that the provider reports.",
+        "Ask the person whether the requests were theirs; if not, suspend them under Staff.",
+    ),
+    _e(
+        "api.credential_misused",
+        _SYS,
+        "outcome",
+        "",
+        "A valid API secret or token was used from a network that is not allowed.",
+        "The caller proved a client's secret or token from outside the client's allowed networks "
+        "(ADR 0158). The call was refused, as is each next one; the client's tokens are revoked "
+        "with this event, at most once per client per `api_misuse_alert_minutes`.",
+        "Replace the client's secret under the API page, or change its networks if it moved.",
+    ),
+    _e(
         "webhook.refusal_alert",
         _SYS,
         "outcome",

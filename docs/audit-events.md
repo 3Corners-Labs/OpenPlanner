@@ -165,6 +165,8 @@ for the others a rule on the log platform is what turns them into a page:
 |---|---|---|---|
 | `planner.changes_alert` | `too_many_changes` | `actor:<subject>,changes:<n>` | `bookings.manage` changes (a planner's change, a retried call, a fallback ended by hand), above `planner_changes_alert_per_hour` |
 | `booking.contact_reveals_alert` | `too_many_contact_reveals` | `actor:<subject>,reveals:<n>` | requests for a participant's contact details (detail `booking.contact_viewed`, the only audited success under `bookings.view`), above `contact_reveals_alert_per_hour` |
+| `booking.contact_proof_required` | `contact_limit_reached` | `sessions:<n>`; the actor is that person | the request above `contact_reveals_login_limit`: every session of the person ended (ADR 0158) |
+| `api.credential_misused` | `wrong_network` | `client:<client id>`, also the actor | a valid API secret or token from a network that is not allowed: the client's tokens revoked, at most once per `api_misuse_alert_minutes` (ADR 0158) |
 | `wallboard.refusal_alert` | `network` or `pin` | `link:<id>` | the first refusal of a display link, when it is for the address (a network outside its list, or another address than its pin; ADR 0117 point 20); once per link, next to the audit event `wallboard.session_refused`; a link refused earlier as used up or expired raises none |
 
 ## What never appears
