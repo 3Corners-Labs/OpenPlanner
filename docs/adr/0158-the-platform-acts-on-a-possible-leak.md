@@ -33,9 +33,9 @@ is a weapon too: whoever can set it off can shut out staff or stop a working bot
    - The proof belongs to that one session and starts a new count for it, from the moment of the
      question: the same answer sent twice does not start two. An ordinary re-login of the live
      session keeps the proof.
-   - Another session of the same person without a proof, stolen or on another device, is asked for
-     its own real login and ends nothing. So it cannot throw the person out again and again. The
-     sessions end the first time in the period, and again when a real login is used up.
+   - Another session of the same person without a proof, stolen or on another device, stops at the
+     limit too, but does not end the session with the proof. So it cannot throw the person out
+     again and again. Each time contact details showed since the last signal, a new one goes out.
    - An ordinary login still opens the rest of the portal; only contact details wait.
 3. **A leaked API credential, step 2.** A valid secret or token from a network that the client
    does not allow is refused already. Now the platform also revokes every token of that client and

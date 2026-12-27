@@ -498,8 +498,15 @@ class OidcIdentityProvider:
             at = _auth_time(claims.get("auth_time"))
             leeway = timedelta(seconds=self._config.leeway_seconds)
             if at is None or at < authenticated_after - leeway:
-                raise IdentityError(NOT_PROVEN)
+                raise IdentityError(NOT_PROVEN, self._subject(claims))
         return claims
+
+    def _subject(self, claims: Mapping[str, Any]) -> str:
+        """Return the qualified subject of verified claims, or nothing when it is refused."""
+        try:
+            return qualify(self._config.provider_key, str(claims.get("sub", "")))
+        except SubjectRefusedError:
+            return ""
 
     def _shows_mfa(self, claims: Mapping[str, Any]) -> bool:
         """Return whether the verified claims show a second factor (ADR 0100 point 3)."""

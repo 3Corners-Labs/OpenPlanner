@@ -631,6 +631,7 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
         for _ in range(2):
             assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
         stolen = dict(site.client.cookies)
+        site.clock.advance(timedelta(minutes=1))
 
         over = await site.client.get(show, headers=_from(page))
 
@@ -665,10 +666,13 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
         site.client.cookies.clear()
         site.client.cookies.update(stolen)
         assert (await site.client.get(page)).status_code == 303
-        signals = [e for e in await audit_log(site) if e.action == PROOF_EVENT]
+        log = await audit_log(site)
+        signals = [e for e in log if e.action == PROOF_EVENT]
 
     assert len(signals) == 2  # the first time, and when the real login was used up
     assert {(e.group, e.reason) for e in signals} == {("demo", "contact_limit_reached")}
+    unproven = {e.actor for e in log if e.reason == "login_not_proven"}
+    assert unproven == {GROUP_ADMIN.subject}
 
 
 async def test_a_real_login_is_also_checked_at_an_organisation_s_own_provider(

@@ -69,7 +69,8 @@ class FakeIdentityProvider:
             raise IdentityError(self.fail)
         at = self.authenticated_at
         if authenticated_after is not None and (at is None or at < authenticated_after):
-            raise IdentityError(NOT_PROVEN)
+            assert self.next_claims is not None
+            raise IdentityError(NOT_PROVEN, self.next_claims.subject)
         assert self.next_claims is not None
         return self.next_claims
 

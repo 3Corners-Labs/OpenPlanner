@@ -445,7 +445,7 @@ async def callback(
                 trial=trial[1],
             )
     except IdentityError as error:
-        await report(request, LOGIN_EVENT, error.code, actor=ANONYMOUS)
+        await report(request, LOGIN_EVENT, error.code, actor=error.subject or ANONYMOUS)
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
     if claims.mfa_missing:  # ADR 0100: the provider's policy is "record"; the login goes on
@@ -518,7 +518,13 @@ async def _finish_organisation_login(  # noqa: PLR0913
         if refusal is not None:
             raise IdentityError(refusal)
     except IdentityError as error:
-        await report(request, LOGIN_EVENT, error.code, detail=f"provider:{key}", actor=ANONYMOUS)
+        await report(
+            request,
+            LOGIN_EVENT,
+            error.code,
+            detail=f"provider:{key}",
+            actor=error.subject or ANONYMOUS,
+        )
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
     claims = found.claims
