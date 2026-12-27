@@ -4,14 +4,16 @@ A bot that books from many addresses, with a new email address each time, passes
 that looks at the sender. What it cannot hide is the number: the service gets far more bookings
 than on a normal day. The worker compares the last 24 hours with the 28 days before:
 
-    counts per day, one query ─► usual = the median of the 28 days
+    counts per day, one query ─► usual = the median of the 28 days, from the first with bookings
         ─► limit = the higher of ``booking_wave_minimum`` and usual x ``booking_wave_factor``
         ─► above the limit ─► system event ``booking.wave`` (failure, the alert)
-        ─► at or under half the limit ─► one success, which ends it
+        ─► at or under halfway between usual and the limit ─► one success, which ends it
 
 The median, not the mean: an attack of some days hardly moves it, so it does not make itself
-normal. The alert ends at half the limit, not at the limit, so a number around the limit gives
-one alert and not a row of them. It only warns; a busy day after a campaign also raises it.
+normal. Days before a service had its first booking do not count, else a busy new service would
+be a wave for two weeks. The alert ends halfway, not at the limit, so a number around the limit
+gives one alert and not a row of them; archiving the service ends it too. It only warns; a busy
+day after a campaign also raises it.
 
 Counted is each booking of an appointment that a participant made and that held a place, also
 when it was cancelled or lapsed since. A move is not a new booking, and a booking refused for
@@ -54,9 +56,18 @@ class WaveLimits:
         return max(self.minimum, usual * self.factor)
 
 
-def is_wave(count: int, limit: int, already: bool) -> bool:
-    """Return whether ``count`` is a wave; one that is ``already`` open ends at half the limit."""
-    return count * 2 > limit if already else count > limit
+def usual_day(days: Sequence[int]) -> int:
+    """Return the usual number of new bookings in a day: the median since the first with any."""
+    first = next((i for i, count in enumerate(days) if count), len(days))
+    return median_high(days[first:] or [0])
+
+
+def is_wave(count: int, usual: int, limit: int, already: bool) -> bool:
+    """Return whether ``count`` is a wave.
+
+    One that is ``already`` open ends halfway between ``usual`` and ``limit``.
+    """
+    return count * 2 > usual + limit if already else count > limit
 
 
 def day_edges(now: datetime) -> list[datetime]:
@@ -99,15 +110,19 @@ class BookingWaveWatch:
         self._checked_at = now
         async with self._uow.read() as tx:
             groups = await tx.list_groups(Scope(everything=True))
+            archived = await tx.list_groups(Scope(everything=True), archived=True)
             counts = await tx.count_new_bookings(day_edges(now))
         changed = []
         for summary in groups:
             slug = summary.group.slug
             days: Sequence[int] = counts.get(summary.group.id, [0])
-            count, usual = days[-1], median_high(days[:-1] or [0])
+            count, usual = days[-1], usual_day(days[:-1])
             limit = self._limits(summary.organisation_slug).limit(usual)
-            wave = is_wave(count, limit, await self._waves.is_open(slug))
+            wave = is_wave(count, usual, limit, await self._waves.is_open(slug))
             if await self._waves.observe(slug, wave, f"count:{count},usual:{usual}"):
                 changed.append(slug)
+        for summary in archived:  # takes no bookings any more, so its wave is over
+            if await self._waves.observe(summary.group.slug, False, "count:0,usual:0"):
+                changed.append(summary.group.slug)
         await self._waves.keep(g.group.slug for g in groups)
         return changed

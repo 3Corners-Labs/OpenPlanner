@@ -63,7 +63,7 @@ def counts_as_failure(failed: bool, reason: str, detail: str) -> bool:
 
 
 def request_fields(detail: str) -> dict[str, str]:
-    """Return the keys of a request event's ``detail`` (``method``, ``path``, ...) for a page."""
+    """Return the keys of an event's ``detail``, as in ``method:GET,status:404``, for a page."""
     fields: dict[str, str] = {}
     for part in detail.split(","):
         key, _, value = part.partition(":")

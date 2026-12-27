@@ -1822,7 +1822,7 @@ class InMemoryTransaction(ServiceRequestStore):
         for b in self.state.bookings.values():
             if (
                 b.kind != "scheduled"
-                or b.status is BookingStatus.REFUSED
+                or b.status not in APPOINTMENTS
                 or b.rescheduled_from_id is not None
             ):
                 continue

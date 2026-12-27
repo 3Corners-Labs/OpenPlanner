@@ -53,6 +53,7 @@ from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.participant_contact import PROOF_EVENT
 from app.domain.public_address import EVENT as ADDRESS_EVENT
+from app.domain.request_log import request_fields
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
 from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import STORAGE_EVENT
@@ -172,13 +173,9 @@ def _reason_key(alert: Alert) -> str | None:
     return labels.get(alert.reason)
 
 
-def _number(detail: str, key: str) -> int:
-    """Return the number ``key`` has in an alert's detail, as in ``minutes:9`` (0 when absent)."""
-    for part in detail.split(","):
-        name, _sep, value = part.partition(":")
-        if name == key and value.isdigit():
-            return int(value)
-    return 0
+def _number(value: str) -> int:
+    """Return a count from an alert's detail (0 when absent or no number)."""
+    return int(value) if value.isdigit() else 0
 
 
 ALERT_PARAMS = frozenset({"minutes", "count", "usual", "time", "code", "client"})
@@ -193,10 +190,11 @@ code (docker01, 2026-11-03).
 
 def _params(request: Request, locale: RequestLocale, alert: Alert) -> dict[str, object]:
     """Return the values every alert text may name (``ALERT_PARAMS``)."""
+    fields = request_fields(alert.detail)
     return {
-        "minutes": _number(alert.detail, "minutes"),
-        "count": _number(alert.detail, "count"),
-        "usual": _number(alert.detail, "usual"),
+        "minutes": _number(fields.get("minutes", "")),
+        "count": _number(fields.get("count", "")),
+        "usual": _number(fields.get("usual", "")),
         "time": admin_moment(request, locale, alert.latest),
         "code": alert.reason or "-",
         "client": alert.subject,

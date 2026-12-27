@@ -86,12 +86,13 @@ def test_the_limit_is_the_higher_of_the_minimum_and_the_factor() -> None:
 
 @pytest.mark.parametrize(
     ("count", "already", "wave"),
-    [(30, False, False), (31, False, True), (16, True, True), (15, True, False)],
+    [(20, False, False), (21, False, True), (16, True, True), (15, True, False)],
 )
-def test_a_wave_starts_above_the_limit_and_ends_at_half(
+def test_a_wave_starts_above_the_limit_and_ends_halfway_to_usual(
     count: int, already: bool, wave: bool
 ) -> None:
-    assert is_wave(count, 30, already) is wave
+    """With factor 2 the end still lies well above the usual 10, so an ordinary day ends it."""
+    assert is_wave(count, usual=10, limit=20, already=already) is wave
 
 
 def test_the_last_day_ends_now_and_28_days_lie_before_it(clock: FixedClock) -> None:
@@ -145,6 +146,37 @@ async def test_a_new_service_is_quiet_up_to_the_minimum(
     assert await _watch(uow, clock).check() == ["loket"]
 
 
+async def test_a_busy_new_service_is_usual_from_its_second_day(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    _made(uow, clock.now() - HOUR, 40)
+    watch = _watch(uow, clock)
+    assert await watch.check() == ["balie"]  # nothing to compare with yet
+
+    clock.advance(DAY)
+    _made(uow, clock.now() - HOUR, 40)
+    assert await watch.check() == ["balie"]
+    assert _events(uow)[-1] == (Outcome.SUCCESS, "balie", "", "count:40,usual:40")
+
+
+async def test_archiving_the_service_ends_its_alert(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    _made(uow, clock.now() - HOUR, 60)
+    watch = _watch(uow, clock)
+    await watch.check()
+    uow.state.groups[1] = replace(uow.state.groups[1], archived_at=clock.now())
+
+    clock.advance(CHECK_EVERY)
+    assert await watch.check() == ["balie"]
+    clock.advance(CHECK_EVERY)
+    assert await watch.check() == []
+    assert [(outcome, group) for outcome, group, _, _ in _events(uow)] == [
+        (Outcome.FAILURE, "balie"),
+        (Outcome.SUCCESS, "balie"),
+    ]
+
+
 async def test_moves_and_refused_bookings_do_not_count(
     uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:
@@ -181,10 +213,10 @@ async def test_it_counts_at_most_once_per_five_minutes(
 async def test_a_restart_continues_from_the_open_alert(
     uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:
-    _made(uow, clock.now() - HOUR, 11)  # under the limit of 20, above half of it
+    _made(uow, clock.now() - HOUR, 11)  # under the limit of 20, above halfway
     assert await _watch(uow, clock, reported={"balie"}).check() == []
     assert _events(uow) == []
 
     clock.advance(DAY)
     assert await _watch(uow, clock, reported={"balie"}).check() == ["balie"]
-    assert _events(uow) == [(Outcome.SUCCESS, "balie", "", "count:0,usual:0")]
+    assert _events(uow) == [(Outcome.SUCCESS, "balie", "", "count:0,usual:11")]

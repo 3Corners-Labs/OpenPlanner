@@ -12,11 +12,13 @@ from app.adapters.db.seed import seed_demo
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.integrations import Integrations
 from app.config import Settings
+from app.domain.alerts import BOOKING_WAVE_EVENT
 from app.domain.audit import Outcome
 from app.domain.authorization import Scope
 from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.domain.job_plan import JobType
 from app.domain.maintenance import MaintenanceState
+from app.domain.scheduling import Organisation, ScheduleRule
 from app.domain.services import BookingService
 from app.domain.updates import Version
 from app.jobs.healthcheck import heartbeat_is_fresh
@@ -24,7 +26,16 @@ from app.jobs.worker import run_worker
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeChecker
 from tests.support.database import migrated_database
-from tests.support.domain import ADA, NOW, TEST_TOKEN_KEY, book_confirmed
+from tests.support.domain import (
+    ADA,
+    NOW,
+    TEST_TOKEN_KEY,
+    book_confirmed,
+    book_pending,
+    make_group,
+    participant,
+    window,
+)
 
 DEADLINE = 15.0
 """Seconds a worker may take for its first round; generous, since tests run in parallel."""
@@ -171,6 +182,46 @@ async def test_worker_reports_maintenance_that_has_been_on_too_long(
     assert [e.event.detail for e in events if e.event.action == "maintenance.overdue"] == [
         "hours:5"
     ]
+
+
+async def test_worker_raises_an_alert_on_a_wave_with_the_limit_of_the_organisation(
+    settings: Settings, migrated_url: str
+) -> None:
+    """ADR 0160: the loop runs the watch, and an organisation's own minimum decides."""
+    configured = settings.model_copy(update={"database_url": migrated_url})
+    engine = create_engine(migrated_url)
+    uow = SqlUnitOfWork(engine)
+    clock = FixedClock(NOW)
+    try:
+        async with uow.locked() as tx:
+            organisation = await tx.add_organisation(Organisation(0, "Acme", "acme"))
+            group = await tx.add_group(
+                make_group(id=0, organisation_id=organisation.id, slug="balie")
+            )
+            await tx.add_schedule_rule(group.id, ScheduleRule(weekday=0, window=window(capacity=9)))
+            await tx.save_organisation_setting(
+                organisation.id, "booking_wave_minimum", 5, clock.now()
+            )
+            await tx.bump_settings_version()
+        service = BookingService(
+            uow, FixedClock(NOW - timedelta(hours=1)), TEST_TOKEN_KEY, treatment_buffer=0
+        )
+        for number in range(6):  # above this organisation's 5, far under the default of 20
+            await book_pending(service, contact=participant(number))
+
+        stop = asyncio.Event()
+        task = asyncio.create_task(run_worker(configured, stop, clock=clock))
+        await _until(configured.worker_heartbeat_path.exists)
+        stop.set()
+        await asyncio.wait_for(task, timeout=DEADLINE)
+
+        async with uow.read() as tx:
+            events = await tx.list_audit_events(Scope(everything=True), 50)
+    finally:
+        await engine.dispose()
+    assert [
+        (e.event.group, e.event.detail) for e in events if e.event.action == BOOKING_WAVE_EVENT
+    ] == [("balie", "count:6,usual:0")]
 
 
 async def test_worker_records_what_it_finds_about_the_public_address(

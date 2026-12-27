@@ -31,9 +31,11 @@ can take.
    has a new IP address, a new email address and a real browser for every booking.
 2. **Alert on a wave of bookings, step 1.** The worker compares the new bookings of each service
    in the last 24 hours with a usual day.
-   - *Usual* is the median of the 28 days before. An attack of some days hardly moves it.
+   - *Usual* is the median of the 28 days before, counted from the first day with a booking. An
+     attack of some days hardly moves it.
    - It is a wave above `booking_wave_factor` times the usual number, and never at or under
-     `booking_wave_minimum`. The alert ends by itself at half that limit.
+     `booking_wave_minimum`. The alert ends by itself halfway between usual and
+     that limit, and when the service is archived.
    - Counted is each appointment made that held a place, whatever became of it. A move and a
      refused booking do not count.
    - It is a warning for whoever may change the bookings of the service, with a link to its
@@ -76,15 +78,15 @@ Class D: an organisation knows how busy its services are. The bounds keep the al
 has no off switch. Steps 3, 5 and 6 bring their own settings.
 
 **Fixed on purpose:** the 24 hours and the 28 days (they say what *usual* means, and whole weeks
-count each weekday as often), ending at half the limit, and counting every five minutes (a
+count each weekday as often), ending halfway, and counting every five minutes (a
 cadence of the worker, like its other rounds).
 
 ## Build status
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNR | merged |
-| 1 | Alert on a wave of bookings per service; the text about Turnstile corrected | #PRNR | merged |
+| 0 | ADR proposed | #1278 | merged |
+| 1 | Alert on a wave of bookings per service; the text about Turnstile corrected | #1278 | merged |
 | 2 | A screen to review the bookings of a wave and cancel them together | | planned |
 | 3 | A part of each day online, the rest later or for people who call | | planned |
 | 4 | A staff member books for a participant who calls | | planned |
@@ -100,7 +102,12 @@ Step 4 must be live before a service keeps places back for callers in step 3.
   nothing.
 - A service that has many bookings a day but few places left can be full before the limit is
   reached. Only step 3 helps there.
-- An attack that goes on for more than two weeks becomes usual, and the alert ends.
+- An attack that goes on for more than two weeks becomes usual, and the alert ends. For a service
+  that is only a few days old that happens after a day or two.
+- A service that gets its bookings on one day a week has a usual number of 0, so every such day
+  above the minimum gives an alert. Raise the minimum there.
+- The portal does not show when a booking was made. Until step 2 a planner has to judge a wave by
+  names, days that are full at once and bookings that nobody confirmed.
 - The defaults are an estimate. Compare them with real numbers of new bookings per day per
   service, and simulate an attack on a test installation, before relying on them.
 - The count reads the bookings of the last 29 days without an index of its own. Measured on

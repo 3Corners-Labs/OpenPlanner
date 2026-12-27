@@ -33,8 +33,8 @@ tijden.
   die groep mag wijzigen.
   **Veel meer boekingen dan gebruikelijk** betekent dat een groep in 24 uur veel meer nieuwe
   boekingen kreeg dan op een gewone dag. Dat kan door een campagne komen, maar ook door een bot die
-  plaatsen vol boekt. De titel opent de agenda van de groep: kijk of er veel boekingen kort na
-  elkaar zijn gemaakt of nog op bevestiging wachten. OpenPlanner annuleert zelf niets. De grens
+  plaatsen vol boekt. De titel opent de agenda van de groep: kijk of er veel boekingen nog op
+  bevestiging wachten of namen hebben die op elkaar lijken. OpenPlanner annuleert zelf niets. De grens
   stelt de organisatie in met *Nooit een melding tot en met* en *Melding bij meer dan*.
   Drie meldingen gaan over iets dat is gebeurd: één medewerker bekeek veel contactgegevens, een
   verzoek om gegevens van een andere organisatie is geweigerd, of één afzender deed veel

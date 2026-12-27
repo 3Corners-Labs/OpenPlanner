@@ -4149,8 +4149,9 @@ more than `booking_wave_minimum`. The event names both numbers. What to do:
 
 1. Ask the team whether a campaign or a letter to participants explains it. Then it is no attack,
    and the alert ends by itself.
-2. If not, open the service's agenda. Signs of a bot: many bookings made within minutes of each
-   other, many still awaiting confirmation, names or addresses that look alike.
+2. If not, open the service's agenda. Signs of a bot: many bookings still awaiting confirmation,
+   names that look alike, days that are full at once. The portal does not show yet when a
+   booking was made (ADR 0160 step 2).
 3. Bookings that nobody confirms lapse by themselves. While it lasts, lower
    `booking_confirm_window_hours` for the organisation: new bookings then lapse sooner. It does
    not change the bookings already made.

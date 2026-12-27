@@ -38,11 +38,12 @@ from app.adapters.db.proposals import open_proposal
 from app.adapters.db.schedule_rules import override_from_row, rule_from_row
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.agenda_records import AgendaInputs, AgendaRange, AgendaRecords
-from app.domain.booking import IN_AGENDA, BookingKind, BookingStatus
+from app.domain.booking import APPOINTMENTS, IN_AGENDA, BookingKind, BookingStatus
 from app.domain.closure import Closure
 from app.domain.holidays import GroupHolidays, HolidaySource
 
 _IN_AGENDA = sorted(status.value for status in IN_AGENDA)
+_APPOINTMENTS = sorted(status.value for status in APPOINTMENTS)
 _PENDING = BookingStatus.PENDING_CONFIRMATION.value
 
 IN_LIST_SIZE = 500
@@ -99,7 +100,7 @@ class AgendaQueries:
             .where(
                 made >= edges[0],
                 made < edges[-1],
-                BookingRow.status != BookingStatus.REFUSED.value,
+                BookingRow.status.in_(_APPOINTMENTS),
                 BookingRow.rescheduled_from_id.is_(None),
                 SlotRow.kind == BookingKind.SCHEDULED.value,
             )
