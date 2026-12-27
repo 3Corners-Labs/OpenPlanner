@@ -103,10 +103,10 @@ host sets another secret; `GET /installation` tells the date.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNUM | merged |
-| 1 | The operations client, registered at start-up | #PRNUM | merged |
-| 2 | `GET /installation` | #PRNUM | merged |
-| 3 | Create an organisation and invite its first administrator | #PRNUM | merged |
+| 0 | ADR proposed | #1277 | merged |
+| 1 | The operations client, registered at start-up | #1277 | merged |
+| 2 | `GET /installation` | #1277 | merged |
+| 3 | Create an organisation and invite its first administrator | #1277 | merged |
 | 4 | Limits and usage: how many organisations and teams an installation allows, and the counts | | planned |
 | 5 | Suspend and end an organisation | | planned |
 | 6 | Request an update or a restore | | planned |
