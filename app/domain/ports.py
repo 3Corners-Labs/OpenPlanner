@@ -1094,15 +1094,24 @@ class IdentityProvider(Protocol):
         ...
 
     async def finish_login(
-        self, *, code: str, redirect_uri: str, code_verifier: str, nonce: str
+        self,
+        *,
+        code: str,
+        redirect_uri: str,
+        code_verifier: str,
+        nonce: str,
+        authenticated_after: datetime | None = None,
     ) -> LoginClaims:
         """Exchange the code, verify the ID token and return what it says about the admin.
 
         The claims are extracted, not interpreted: ``app.domain.entitlements.resolve`` turns
-        them into a ``Principal`` with the directory (ADR 0049).
+        them into a ``Principal`` with the directory (ADR 0049). With ``authenticated_after``
+        the login must be a real one, made at or after that moment (ADR 0158); the same holds
+        for the trial and the organisation login.
 
         Raises:
-            IdentityError: If the exchange or any token check fails.
+            IdentityError: If the exchange or any token check fails; ``login_not_proven`` when
+                the provider does not report a login made at or after ``authenticated_after``.
         """
         ...
 
@@ -1114,6 +1123,7 @@ class IdentityProvider(Protocol):
         code_verifier: str,
         nonce: str,
         trial: Mapping[str, str],
+        authenticated_after: datetime | None = None,
     ) -> tuple[LoginClaims, LoginClaims]:
         """Like ``finish_login``, and also extract the same claims with the ``trial`` mapping.
 
@@ -1143,6 +1153,7 @@ class IdentityProvider(Protocol):
         code_verifier: str,
         nonce: str,
         response_issuer: str | None,
+        authenticated_after: datetime | None = None,
     ) -> "OrganisationLogin":
         """Complete a login through an organisation provider (ADR 0083 points 14 and 15).
 

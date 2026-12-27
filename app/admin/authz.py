@@ -92,19 +92,6 @@ class ReauthRequired(Exception):  # noqa: N818 - control flow, rendered as a red
         self.next_path = next_path
 
 
-class ProofRequired(Exception):  # noqa: N818 - control flow, rendered as a redirect
-    """The person must log in with password or second factor, not single sign-on (ADR 0158).
-
-    Args:
-        next_path: The page to return to.
-    """
-
-    def __init__(self, next_path: str) -> None:
-        """Store where to return after the login."""
-        super().__init__(next_path)
-        self.next_path = next_path
-
-
 @dataclass(frozen=True)
 class AdminContext:
     """What an admin route gets: the principal, the decision and the group, if any."""

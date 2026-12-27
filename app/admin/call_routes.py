@@ -36,7 +36,6 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.live_settings import LiveSettings
 from app.admin.authz import (
     AdminContext,
-    ProofRequired,
     RequirePermission,
     can_function,
     require_recent_login,
@@ -64,7 +63,7 @@ from app.domain.form_fields import Purpose, labelled_answers
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import OPEN_STATUSES, RETRYABLE_JOBS, JobStatus, JobSummary, JobType
 from app.domain.journey import JourneyStep, journey, problems_only
-from app.domain.participant_contact import LoginProofRequired, ParticipantContactService
+from app.domain.participant_contact import ParticipantContactService
 from app.domain.ports import Clock
 from app.domain.request_log import request_fields
 from app.domain.scheduling import Group
@@ -434,12 +433,9 @@ async def booking_detail(
     if contact == SHOW_CONTACT and not deleted and from_this_page(request):
         require_recent_login(request)  # ADR 0156 step 2: as for a change
         session = current_session(request)
-        try:
-            shown = await participant_contacts(request).reveal(
-                context.principal, slug, booking_id, session.proven_at if session else None
-            )
-        except LoginProofRequired as over:
-            raise ProofRequired(f"/admin/groups/{slug}/bookings/{booking_id}") from over
+        shown = await participant_contacts(request).reveal(
+            context.principal, slug, booking_id, session.proven_at if session else None
+        )
         deleted = shown is None  # deleted since the timeline was read
     return group_page(
         request,

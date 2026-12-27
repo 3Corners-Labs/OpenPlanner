@@ -405,7 +405,7 @@ class Settings(BaseSettings):
     # which a system event warns (never blocks). Class C platform.
     contact_reveals_alert_per_hour: int = Field(default=20, ge=5, le=500)
     # ADR 0158: requests one real login allows, over how many hours; above it every session of
-    # the person ends and a login with password or second factor follows. Class C platform.
+    # the person ends and a new login at the provider follows. Class C platform.
     contact_reveals_login_limit: int = Field(default=50, ge=10, le=1000)
     contact_reveals_login_hours: int = Field(default=24, ge=1, le=168)
     # ADR 0072 (announced in ADR 0043): how often the own queue, a claimed booking and the

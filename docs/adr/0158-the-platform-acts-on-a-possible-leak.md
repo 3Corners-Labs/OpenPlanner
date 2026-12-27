@@ -29,13 +29,19 @@ is a weapon too: whoever can set it off can shut out staff or stop a working bot
    - *Real* is checked: the provider is asked with `prompt=login` and `max_age=0`, and its
      `auth_time` must lie after the question (60 seconds of clock difference allowed). A provider
      that answers through single sign-on, or sends no `auth_time`, is refused.
-   - The proof belongs to that one session and starts a new count for it. A stolen session of the
-     same person stays stopped. An ordinary re-login of the live session keeps the proof.
+     What is checked is the time that the provider reports, not which factor it used.
+   - The proof belongs to that one session and starts a new count for it, from the moment of the
+     question: the same answer sent twice does not start two. An ordinary re-login of the live
+     session keeps the proof.
+   - Another session of the same person without a proof, stolen or on another device, is asked for
+     its own real login and ends nothing. So it cannot throw the person out again and again. The
+     sessions end the first time in the period, and again when a real login is used up.
    - An ordinary login still opens the rest of the portal; only contact details wait.
 3. **A leaked API credential, step 2.** A valid secret or token from a network that the client
    does not allow is refused already. Now the platform also revokes every token of that client and
-   raises one signal per `api_misuse_alert_minutes`. The client stays on: the caller elsewhere
-   gets nothing, and switching off a working bot would do the attacker's work.
+   raises a signal that names the client, both at most once per `api_misuse_alert_minutes`. The
+   client stays on, and the revocation does not repeat with every attempt: the caller elsewhere
+   gets nothing anyway, and whoever holds the secret could otherwise keep a working bot offline.
 4. **The API is no weaker than the portal.** Today it returns no personal data at all; that stays
    the first protection. Where a person is asked for a login, a client has no such step, so its
    side is stricter. Planned: a client without allowed networks cannot be registered for
@@ -59,7 +65,7 @@ is a weapon too: whoever can set it off can shut out staff or stop a working bot
 |---|---|---|---|---|---|
 | `contact_reveals_login_limit` | C platform | 50 | 10–1000 | `settings.platform.manage` | Requests one real login allows. |
 | `contact_reveals_login_hours` | C platform | 24 | 1–168 | `settings.platform.manage` | The period they count over. |
-| `api_misuse_alert_minutes` | C platform | 60 | 5–1440 | `settings.platform.manage` | At most one signal per client in this time; the tokens are revoked each time. |
+| `api_misuse_alert_minutes` | C platform | 60 | 5–1440 | `settings.platform.manage` | At most one revocation and one signal per client in this time. |
 | `alert_events_read` | C platform | 200 | 50–2000 | `settings.platform.manage` | Newest events per kind the alerts are worked out from (a constant until now). |
 
 Class C and not D: a person works for several organisations with one session, so one count applies.
@@ -85,6 +91,9 @@ for the token checks.
 - A staff member with bad intentions is slowed down and seen, not stopped: they can log in.
 - A provider that sends no `auth_time` after `max_age=0` breaks the standard, and its staff cannot
   open contact details above the limit. Test this once per provider.
+- A provider that logs a person in again without asking anything, such as an integrated desktop
+  login, reports a fresh `auth_time` and passes. Check this in the same test per provider; if it
+  does, that provider needs a second factor for the portal.
 - Unsaved work on the person's other devices is lost when the sessions end.
 - A client without allowed networks gives nothing to detect: a leaked secret works from anywhere
   until step 3.

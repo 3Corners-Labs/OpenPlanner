@@ -56,6 +56,7 @@ from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
 from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
+from app.domain.settings_registry import lookup
 from app.domain.storage import FREE_SPACE_CRITICAL, STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from app.domain.tls import Finding
@@ -83,14 +84,11 @@ WORKER_ALERT = "worker.heartbeat"
 WORKER_STALE = "stale"
 """Reason of the worker alert."""
 
-EVENTS_PER_RULE = 200
-"""Newest events read per action when the caller names no number (``alert_events_read``)."""
+TOKEN_LENGTH = 16
+"""Hex characters of ``Alert.token``."""
 
 MAX_DISMISSED = 20
 """Closed banner alerts remembered per session; the oldest is forgotten first."""
-
-TOKEN_LENGTH = 16
-"""Hex characters of ``Alert.token``."""
 
 
 class AlertLevel(StrEnum):
@@ -208,10 +206,10 @@ SIGNAL_RULES: tuple[AlertRule, ...] = (
     AlertRule(WAF_BURST, Permission.SETTINGS_PLATFORM_VIEW),
     # ADR 0158: the platform ended a person's sessions, or a machine client's tokens.
     AlertRule(PROOF_EVENT, Permission.AUDIT_VIEW),
-    AlertRule(MISUSE_EVENT, Permission.SETTINGS_PLATFORM_VIEW),
+    AlertRule(MISUSE_EVENT, Permission.SETTINGS_PLATFORM_VIEW, subject="client"),
 )
-"""Every event that raises an alert by itself (ADR 0156). None has a ``subject``: the alert's
-key is stored per delivery, and the person in a detail does not belong there."""
+"""Every event that raises an alert by itself (ADR 0156). The ``subject`` is never a person:
+the alert's key is stored per delivery."""
 
 RULES_BY_ACTION = {rule.action: rule for rule in (*ALERT_RULES, *SIGNAL_RULES)}
 
@@ -451,7 +449,7 @@ class AlertService:
         heartbeat: Callable[[], datetime | None],
         heartbeat_max_age: Callable[[], timedelta],
         signal_open: Callable[[], timedelta],
-        depth: Callable[[], int] = lambda: EVENTS_PER_RULE,
+        depth: Callable[[], int],
     ) -> None:
         """Store the collaborators."""
         self._depth = depth
@@ -484,9 +482,7 @@ class AlertService:
         return alerts
 
 
-async def condition_events(
-    tx: Transaction, actions: Iterable[str], depth: int = EVENTS_PER_RULE
-) -> list[AuditEvent]:
+async def condition_events(tx: Transaction, actions: Iterable[str], depth: int) -> list[AuditEvent]:
     """Return the newest events of each condition action, in every scope (a system reader)."""
     events: list[AuditEvent] = []
     for action in actions:
@@ -522,7 +518,10 @@ async def open_conditions(uow: UnitOfWork, action: str) -> list[Alert]:
     """Return every open alert of one condition event, for a watch that starts.
 
     A watch remembers the conditions it reported in memory; after a restart it reads them
-    here, so a condition that ended while the process was down is closed with a success.
+    here, so a condition that ended while the process was down is closed with a success. It
+    reads as deep as ``alert_events_read`` can be set, so it never knows less than the portal.
     """
+    spec = lookup("alert_events_read")
+    depth = int(spec.maximum) if spec and spec.maximum else 0
     async with uow.read() as tx:
-        return condition_alerts(await condition_events(tx, (action,)))
+        return condition_alerts(await condition_events(tx, (action,), depth))

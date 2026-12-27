@@ -76,7 +76,7 @@ class AdminSessionService:
         policy: SessionPolicy,
         replaces: str | None = None,
         *,
-        proven: bool = False,
+        proven_at: datetime | None = None,
     ) -> str:
         """Create a session for ``claims`` and return its new reference.
 
@@ -86,13 +86,14 @@ class AdminSessionService:
             policy: The session settings.
             replaces: The reference the browser brought along; its session is ended
                 (``replaced``), so a copy of the old cookie is dead after this login.
-            proven: This login was a real one, asked for and checked (ADR 0158). Without it the
-                proof of the live session it replaces stays, if that was the same person's.
+            proven_at: When this login was asked for, if it was checked to be a real one (ADR
+                0158); the moment of the question, so the same answer twice starts no new count.
+                Without it the proof of the live session it replaces stays, if that was the
+                same person's.
         """
         now = self._clock.now()
         sid = new_sid()
         async with self._uow.locked() as tx:
-            proven_at = now if proven else None
             if replaces:
                 old = await tx.get_admin_session(hash_sid(replaces))
                 if old and old.ended_at is None and old.subject == claims.subject:

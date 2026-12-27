@@ -178,7 +178,7 @@ def _minutes(detail: str) -> int:
     return 0
 
 
-ALERT_PARAMS = frozenset({"minutes", "time", "code"})
+ALERT_PARAMS = frozenset({"minutes", "time", "code", "client"})
 """The placeholders an alert text may use: a text with another one would fail the whole page.
 
 A group check alert once named the failing finding's own text, which needs the finding's
@@ -194,6 +194,7 @@ def _params(request: Request, locale: RequestLocale, alert: Alert) -> dict[str, 
         "minutes": _minutes(alert.detail),
         "time": admin_moment(request, locale, alert.latest),
         "code": alert.reason or "-",
+        "client": alert.subject,
     }
 
 
