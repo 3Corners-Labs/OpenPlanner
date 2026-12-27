@@ -165,7 +165,8 @@ async def test_a_token_from_another_network_stops_writing_audit_events(limited: 
     statuses = await _statuses(limited, f"{BASE}/me", headers, LIMIT + 2)
 
     assert statuses == [401] * LIMIT + [429, 429]
-    assert await _denials(limited, "api.call") == LIMIT
+    # The first call revokes the token (ADR 0158); after that it is unknown, which is not audited.
+    assert await _denials(limited, "api.call") == 1
 
 
 async def test_an_over_limit_call_answers_as_every_429_of_the_api(limited: Agent) -> None:
