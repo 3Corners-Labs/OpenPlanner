@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Bekijkt één medewerker veel contactgegevens, wordt toegang tot gegevens van een andere organisatie geweigerd of doet één afzender veel aanvalspogingen, dan staat dat nu bij de meldingen en gaat er een bericht naar de ingestelde meldingsadressen."
+en = "When one staff member views many contact details, access to another organisation's data is refused or one caller makes many attack attempts, this now shows under the alerts and a message goes to the configured alert addresses."

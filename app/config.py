@@ -863,6 +863,8 @@ class Settings(BaseSettings):
     integration_recovery_minutes: int = Field(default=10, ge=1, le=120)
     # Class C (ADR 0082 point 9): a lasting alert is sent to its targets again at this interval.
     alert_repeat_hours: int = Field(default=4, ge=1, le=168)
+    # Class C (ADR 0156): how long a signal, which has no end of its own, stays an open alert.
+    signal_open_hours: int = Field(default=24, ge=1, le=168)
 
     @property
     def takes_change_requests(self) -> bool:

@@ -30,6 +30,10 @@ tijden.
   wachttijd in een eigen wachtrij en een worker die geen hartslag meer geeft. U ziet alleen
   meldingen waar uw rol bij mag: platformmeldingen alleen met recht op de systeemstatus, een
   wachtrijmelding alleen wie die wachtrij bedient.
+  Drie meldingen gaan over iets dat is gebeurd: één medewerker bekeek veel contactgegevens, een
+  verzoek om gegevens van een andere organisatie is geweigerd, of één afzender deed veel
+  aanvalspogingen. Die verdwijnen vanzelf als het een tijd niet opnieuw gebeurt (standaard 24
+  uur). Dat ze weg zijn, betekent dus niet dat iemand ernaar heeft gekeken.
 - **Mijn rol en bereik**: uw rollen en de eerste rechten met het bereik waar ze gelden.
   **Alles bekijken** opent de pagina *Mijn rechten*.
 - **Afspraken vandaag per groep**: het aantal bevestigde afspraken van vandaag per groep in uw

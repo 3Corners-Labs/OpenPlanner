@@ -1,4 +1,4 @@
-"""Alerts: lasting conditions that ask an administrator to act now (ADR 0061 §7, OV-6).
+"""Alerts: conditions and signals that ask an administrator to act now (ADR 0061 §7, OV-6).
 
 An alert is not a table of its own. A watch that notices a condition records a system event
 when it starts (``failure``) and when it ends (``success``); the alert is the open streak of
@@ -11,6 +11,14 @@ process that would write it is the one that stopped: the worker's heartbeat (``o
         ─► per key (action, organisation, group, subject): failures since the last success
         ─► Alert(level, reason, since = first failure of the streak, latest event)
     worker heartbeat older than its limit ─► Alert(outage), platform reach only
+
+A *signal* (ADR 0156) is the other kind: something that happened, not something that lasts,
+such as one person opening many participants' contact details. Nothing ever reports its end, so
+``SIGNAL_RULES`` is a register of its own: a signal is open from its event until
+``signal_open_hours`` passed without another one, whatever the event's outcome.
+
+    signal events ─► per key: a quiet period of ``signal_open_hours`` starts a new streak
+        ─► open while now - latest is shorter ─► Alert, like any other
 
 What happens with an alert is the reader's choice (``PopupChoice``): the banner shows the
 outages on every admin page until they end, unless closed for that streak
@@ -25,6 +33,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
+from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.audit import AuditEvent, AuditFilter, Outcome, Source
 from app.domain.authorization import (
     LEVELS,
@@ -44,6 +53,7 @@ from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
+from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import FREE_SPACE_CRITICAL, STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from app.domain.tls import Finding
@@ -122,7 +132,7 @@ def lowest_popup(choice: str) -> AlertLevel | None:
 
 @dataclass(frozen=True)
 class AlertRule:
-    """One condition event and what its failures mean.
+    """One event that raises an alert (a condition's failure or a signal) and what it means.
 
     Attributes:
         action: The system event action.
@@ -187,7 +197,18 @@ ALERT_RULES: tuple[AlertRule, ...] = (
 )
 """Every condition event that raises an alert; a test checks that each watch writes one."""
 
-RULES_BY_ACTION = {rule.action: rule for rule in ALERT_RULES}
+SIGNAL_RULES: tuple[AlertRule, ...] = (
+    # ADR 0044 §2: one person asked for many participants' contact details within an hour.
+    AlertRule(REVEALS_ALERT.action, Permission.AUDIT_VIEW),
+    # ADR 0138 point 6: the second lock refused a row of another organisation.
+    AlertRule(TENANT_BOUNDARY, Permission.SETTINGS_PLATFORM_VIEW),
+    # ADR 0129 step 4: one caller had many findings of the proxy's WAF.
+    AlertRule(WAF_BURST, Permission.SETTINGS_PLATFORM_VIEW),
+)
+"""Every event that raises an alert by itself (ADR 0156). None has a ``subject``: the alert's
+key is stored per delivery, and the person in a detail does not belong there."""
+
+RULES_BY_ACTION = {rule.action: rule for rule in (*ALERT_RULES, *SIGNAL_RULES)}
 
 WORKER_RULE = AlertRule(WORKER_ALERT, Permission.SETTINGS_PLATFORM_VIEW, frozenset({WORKER_STALE}))
 """The derived heartbeat alert: no worker means no messages, meetings or deletions."""
@@ -208,6 +229,7 @@ class Alert:
         latest: When the condition was last reported.
         detail: The latest event's detail (counts and codes only).
         trace_id: The latest event's trace, for the link to its chain in the log.
+        signal: Whether it is a signal: it happened and closes by itself (ADR 0156).
     """
 
     action: str
@@ -220,6 +242,7 @@ class Alert:
     latest: datetime
     detail: str = ""
     trace_id: str = ""
+    signal: bool = False
 
     @property
     def key(self) -> str:
@@ -231,9 +254,23 @@ class Alert:
         """A short id of this streak at this level; closing the banner remembers it.
 
         A new streak, or the same one turning more urgent, gets a new token, so it is shown
-        again.
+        again. A signal gets one per day instead: in a flood only the newest events are read, so the
+        start of its streak moves with every event, and each would pop up again.
         """
-        seed = f"{self.key}|{self.since.isoformat()}|{self.level.value}"
+        start = self.latest.date() if self.signal else self.since
+        return self._digest(start.isoformat())
+
+    @property
+    def report_token(self) -> str:
+        """A short id of what a message about this alert tells; a delivery remembers it.
+
+        For a condition its streak and level (``token``); for a signal its latest event.
+        """
+        return self._digest(self.latest.isoformat()) if self.signal else self.token
+
+    def _digest(self, moment: str) -> str:
+        """Return a short id of this alert at its level and ``moment``."""
+        seed = f"{self.key}|{moment}|{self.level.value}"
         return hashlib.sha256(seed.encode()).hexdigest()[:TOKEN_LENGTH]
 
 
@@ -248,49 +285,100 @@ def _subject(detail: str, key: str) -> str:
     return ""
 
 
-def open_alerts(
-    events: Iterable[AuditEvent], rules: Sequence[AlertRule] = ALERT_RULES
-) -> list[Alert]:
-    """Return the open alerts among condition ``events``, most urgent and newest first.
+AlertKey = tuple[str, str | None, str | None, str]
+"""What tells two alerts apart: action, organisation, group, subject."""
+
+
+def _streams(
+    events: Iterable[AuditEvent], rules: Sequence[AlertRule]
+) -> dict[AlertKey, list[AuditEvent]]:
+    """Return the events of ``rules`` per key, oldest first; other actions are ignored."""
+    by_action = {rule.action: rule for rule in rules}
+    streams: dict[AlertKey, list[AuditEvent]] = {}
+    for event in sorted(events, key=lambda e: e.at):
+        rule = by_action.get(event.action)
+        if rule is not None:
+            subject = _subject(event.detail, rule.subject)
+            key = (event.action, event.organisation, event.group, subject)
+            streams.setdefault(key, []).append(event)
+    return streams
+
+
+def _opened(key: AlertKey, since: datetime, last: AuditEvent, *, signal: bool = False) -> Alert:
+    """Return the open alert of ``key`` that started at ``since`` and was last seen in ``last``."""
+    action, organisation, group, subject = key
+    return Alert(
+        action,
+        RULES_BY_ACTION[action].level_of(last.reason),
+        last.reason,
+        organisation,
+        group,
+        subject,
+        since,
+        last.at,
+        last.detail,
+        last.trace_id,
+        signal,
+    )
+
+
+def condition_alerts(events: Iterable[AuditEvent]) -> list[Alert]:
+    """Return the open conditions among ``events``, most urgent and newest first.
 
     Events of other actions are ignored. Per key the events are read oldest first: a success
     ends the streak, a failure starts one or continues it. Retries and skips change nothing.
     """
-    by_action = {rule.action: rule for rule in rules}
-    streams: dict[tuple[str, str | None, str | None, str], list[AuditEvent]] = {}
-    for event in events:
-        rule = by_action.get(event.action)
-        if rule is None:
-            continue
-        key = (event.action, event.organisation, event.group, _subject(event.detail, rule.subject))
-        streams.setdefault(key, []).append(event)
     alerts = []
-    for (action, organisation, group, subject), stream in streams.items():
+    for key, stream in _streams(events, ALERT_RULES).items():
         since: datetime | None = None
         last: AuditEvent | None = None
-        for event in sorted(stream, key=lambda e: e.at):
+        for event in stream:
             if event.outcome is Outcome.SUCCESS:
                 since, last = None, None
             elif event.outcome is Outcome.FAILURE:
                 since = since or event.at
                 last = event
-        if since is None or last is None:
-            continue
-        alerts.append(
-            Alert(
-                action,
-                by_action[action].level_of(last.reason),
-                last.reason,
-                organisation,
-                group,
-                subject,
-                since,
-                last.at,
-                last.detail,
-                last.trace_id,
-            )
-        )
+        if since is not None and last is not None:
+            alerts.append(_opened(key, since, last))
     return ordered(alerts)
+
+
+def signal_alerts(
+    events: Iterable[AuditEvent],
+    now: datetime,
+    stays: timedelta,
+    held: timedelta = timedelta(),
+) -> list[Alert]:
+    """Return the open signals among ``events``, most urgent and newest first (ADR 0156).
+
+    A signal is open until ``stays`` passed since its latest event; an event after such a quiet
+    period starts a new streak. ``held`` keeps a signal longer without changing its streak: the
+    notifier must still find one that waited for the repeat interval.
+    """
+    alerts = []
+    for key, stream in _streams(events, SIGNAL_RULES).items():
+        since, last = stream[0].at, stream[0]
+        for event in stream[1:]:
+            if event.at - last.at >= stays:
+                since = event.at
+            last = event
+        if now - last.at < stays + held:
+            alerts.append(_opened(key, since, last, signal=True))
+    return ordered(alerts)
+
+
+def open_alerts(
+    events: Iterable[AuditEvent],
+    now: datetime,
+    stays: timedelta,
+    held: timedelta = timedelta(),
+) -> list[Alert]:
+    """Return every open alert among ``events``: the conditions and the signals.
+
+    ``stays`` and ``held`` are those of ``signal_alerts``.
+    """
+    found = list(events)
+    return ordered([*condition_alerts(found), *signal_alerts(found, now, stays, held)])
 
 
 def ordered(alerts: Iterable[Alert]) -> list[Alert]:
@@ -345,6 +433,8 @@ class AlertService:
         clock: Current time.
         heartbeat: Returns the worker's last heartbeat, or ``None`` when unknown.
         heartbeat_max_age: Returns how old the heartbeat may be before the worker counts as down.
+        signal_open: Returns how long a signal stays open after its latest event
+            (``signal_open_hours``).
     """
 
     def __init__(
@@ -353,12 +443,14 @@ class AlertService:
         clock: Clock,
         heartbeat: Callable[[], datetime | None],
         heartbeat_max_age: Callable[[], timedelta],
+        signal_open: Callable[[], timedelta],
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._heartbeat = heartbeat
         self._max_age = heartbeat_max_age
+        self._signal_open = signal_open
 
     async def open(self, principal: Principal) -> list[Alert]:
         """Return the open alerts ``principal`` may see, most urgent and newest first.
@@ -368,16 +460,17 @@ class AlertService:
         """
         events: list[AuditEvent] = []
         async with self._uow.read() as tx:
-            for rule in ALERT_RULES:
+            for rule in RULES_BY_ACTION.values():
                 scope = _visible(principal, rule)
                 if scope is None:
                     continue
                 narrow = AuditFilter(source=Source.SYSTEM, action=rule.action)
                 entries = await tx.list_audit_events(scope, EVENTS_PER_RULE, narrow)
                 events.extend(entry.event for entry in entries)
-        alerts = open_alerts(events)
+        now = self._clock.now()
+        alerts = open_alerts(events, now, self._signal_open())
         if _visible(principal, WORKER_RULE) is not None:
-            stale = worker_alert(self._heartbeat(), self._clock.now(), self._max_age())
+            stale = worker_alert(self._heartbeat(), now, self._max_age())
             alerts = ordered([*alerts, stale]) if stale else alerts
         return alerts
 
@@ -396,7 +489,10 @@ async def condition_events(tx: Transaction, actions: Iterable[str]) -> list[Audi
 
 
 def reports_since(events: Iterable[AuditEvent], alert: Alert, since: datetime) -> int:
-    """Return how many failure events of ``alert``'s condition came in after ``since``."""
+    """Return how many events reported ``alert`` after ``since``.
+
+    A condition is reported by its failures; a signal by every event of its action.
+    """
     rule = RULES_BY_ACTION.get(alert.action)
     subject = rule.subject if rule else ""
     return sum(
@@ -406,7 +502,7 @@ def reports_since(events: Iterable[AuditEvent], alert: Alert, since: datetime) -
         and e.organisation == alert.organisation
         and e.group == alert.group
         and _subject(e.detail, subject) == alert.subject
-        and e.outcome is Outcome.FAILURE
+        and (e.outcome is Outcome.FAILURE or alert.signal)
         and e.at > since
     )
 
@@ -418,4 +514,4 @@ async def open_conditions(uow: UnitOfWork, action: str) -> list[Alert]:
     here, so a condition that ended while the process was down is closed with a success.
     """
     async with uow.read() as tx:
-        return open_alerts(await condition_events(tx, (action,)))
+        return condition_alerts(await condition_events(tx, (action,)))

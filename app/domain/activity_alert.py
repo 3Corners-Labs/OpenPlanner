@@ -24,8 +24,8 @@ that burst would raise nothing. A refused attempt is not a success, so it never 
 The warning carries the actor's subject identifier and a count, never a participant's data. It
 sits at the organisation and group of the event that crossed the threshold, so whoever may read
 that group's audit log sees it, and it is shipped with the other system events (ADR 0034). The
-count covers every scope the person works in. It is not an alert of ``app.domain.alerts``: that
-is a lasting condition with a start and an end.
+count covers every scope the person works in. The warning on contact details is also a signal of
+``app.domain.alerts`` (ADR 0156), so it reaches a person; the one on changes stays in the log.
 """
 
 from dataclasses import dataclass

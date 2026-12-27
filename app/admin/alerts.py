@@ -32,6 +32,7 @@ from app.admin.pages import admin_moment
 from app.admin.return_to import safe_next
 from app.admin.session import close_alert, session_alert_prefs, session_closed_alerts
 from app.admin.top_bar import COUNTS_ATTRIBUTE
+from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.alerts import (
     FALLBACK_EVENT,
     QUEUE_WAIT_EVENT,
@@ -50,6 +51,7 @@ from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
+from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from app.web.alert_text import alert_path
@@ -83,6 +85,9 @@ SOURCE_LABELS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.source.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.source.fallback",
     RECOVERY_EVENT: "admin.alerts.source.recovery",
+    REVEALS_ALERT.action: "admin.alerts.source.contact_reveals",
+    TENANT_BOUNDARY: "admin.alerts.source.tenant_boundary",
+    WAF_BURST: "admin.alerts.source.waf_burst",
 }
 """What an alert is about, per action; the group-level ones name the group."""
 
@@ -105,6 +110,9 @@ OWN_TEXTS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.text.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.text.fallback",
     RECOVERY_EVENT: "admin.alerts.text.recovery",
+    REVEALS_ALERT.action: "admin.alerts.text.contact_reveals",
+    TENANT_BOUNDARY: "admin.alerts.text.tenant_boundary",
+    WAF_BURST: "admin.alerts.text.waf_burst",
 }
 """Actions whose sentence is the alert's own rather than the reason's label."""
 
