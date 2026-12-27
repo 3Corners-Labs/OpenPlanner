@@ -1030,4 +1030,4 @@ async def test_a_login_that_must_be_real_needs_a_fresh_auth_time(
         return
     with pytest.raises(IdentityError) as caught:
         await oidc.finish_login(**answer, nonce=start.nonce, authenticated_after=ASKED)
-    assert caught.value.code == "login_not_proven"
+    assert (caught.value.code, caught.value.subject) == ("login_not_proven", "user-1")

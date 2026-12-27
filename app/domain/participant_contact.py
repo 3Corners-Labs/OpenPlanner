@@ -24,7 +24,7 @@ Above ``contact_reveals_login_limit`` requests within ``contact_reveals_login_ho
 platform acts by itself (ADR 0158): every session of the person ends, a signal goes out, and the
 contact details show again only after a new login that the provider reports as made after the
 question. That login starts a new count for its own session. Another session of the person, stolen
-or not, is only asked for that login and ends nothing, so it cannot throw the planner out.
+or not, stops at the limit but never ends that proven one, so it cannot throw the planner out.
 
     reveal  bookings.view  group level  the contact details of one booking of the group
 """
@@ -36,8 +36,8 @@ from datetime import datetime, timedelta
 from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.admin import AdminService, require
 from app.domain.admin_sessions import EndReason
-from app.domain.audit import AuditEvent, Outcome, Source
-from app.domain.authorization import Permission, Principal, Target
+from app.domain.audit import AuditEvent, AuditFilter, Outcome, Source
+from app.domain.authorization import Permission, Principal, Scope, Target
 from app.domain.booking import Contact
 from app.domain.lookups import group_booking
 from app.domain.ports import Clock, Transaction, UnitOfWork
@@ -118,8 +118,8 @@ class ParticipantContactService:
             DomainError: ``not_permitted``, ``group_not_found`` (from the authorisation) or
                 ``booking_not_found`` (also for a booking of another group, the same answer as
                 for an unknown id).
-            LoginProofRequired: Over the limit; the first time in the period, and when a real
-                login is used up, every session of the person has ended.
+            LoginProofRequired: Over the limit; the person's sessions have ended, except (for a
+                session without a proof) the ones with a proof of their own.
         """
         target = require(
             await self._admin.authorize(principal, Permission.BOOKINGS_VIEW, group_slug=slug)
@@ -133,9 +133,10 @@ class ParticipantContactService:
             proven = proven_at if proven_at is not None and proven_at > window else None
             over = await self._over_limit(tx, principal, proven or window)
             if over:
-                stopped = await tx.count_audit_events(PROOF_EVENT, window, actor=principal.subject)
-                if proven or not stopped:
-                    await _end_sessions(tx, principal, target, now)
+                spare = None if proven else window
+                ended = await _end_sessions(tx, principal.subject, spare, now)
+                if await _news(tx, principal.subject):
+                    await tx.add_audit_event(_signal(principal, target, ended, now))
             else:
                 await self._admin.record_change(
                     tx,
@@ -157,20 +158,38 @@ class ParticipantContactService:
 
 
 async def _end_sessions(
-    tx: Transaction, principal: Principal, target: Target, now: datetime
-) -> None:
-    """End every session of the person and put it on record as a signal."""
-    ended = await tx.end_admin_sessions_of(principal.subject, EndReason.REJECTED, now)
-    await tx.add_audit_event(
-        AuditEvent(
-            now,
-            principal.subject,
-            PROOF_EVENT,
-            Outcome.FAILURE,
-            PROOF_REASON,
-            target.organisation,
-            target.group,
-            f"sessions:{ended}",
-            Source.SYSTEM,
-        )
+    tx: Transaction, subject: str, spare: datetime | None, now: datetime
+) -> int:
+    """End the person's sessions, except those with a proof after ``spare``; return how many.
+
+    A session without a proof never ends the one in which the person really logged in: whoever
+    stole it could keep throwing the person out.
+    """
+    ended = 0
+    for session in await tx.active_admin_sessions_of(subject):
+        if spare and session.proven_at and session.proven_at > spare:
+            continue
+        ended += await tx.end_admin_session(session.id_hash, EndReason.REJECTED, now)
+    return ended
+
+
+async def _news(tx: Transaction, subject: str) -> bool:
+    """Whether contact details showed since the person's last signal; asking again is no news."""
+    narrow = AuditFilter(source=Source.SYSTEM, action=PROOF_EVENT, actor=subject)
+    last = await tx.list_audit_events(Scope(everything=True), 1, narrow)
+    return not last or await REVEALS_ALERT.count(tx, subject, last[0].event.at) > 0
+
+
+def _signal(principal: Principal, target: Target, ended: int, now: datetime) -> AuditEvent:
+    """Return the event that tells a person about the ended sessions."""
+    return AuditEvent(
+        now,
+        principal.subject,
+        PROOF_EVENT,
+        Outcome.FAILURE,
+        PROOF_REASON,
+        target.organisation,
+        target.group,
+        f"sessions:{ended}",
+        Source.SYSTEM,
     )

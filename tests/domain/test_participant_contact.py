@@ -212,6 +212,10 @@ async def test_each_person_is_counted_on_their_own(
 # --- the limit per real login (ADR 0158) ----------------------------------------------------
 
 
+def _proofs(uow: InMemoryUnitOfWork) -> list[AuditEvent]:
+    return [e for e in uow.state.audit if e.action == PROOF_EVENT]
+
+
 async def test_at_the_limit_every_session_ends_and_nothing_shows(
     bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
 ) -> None:
@@ -229,8 +233,7 @@ async def test_at_the_limit_every_session_ends_and_nothing_shows(
     assert len(_views(uow)) == 2
     live = [s.subject for s in uow.state.admin_sessions if s.ended_at is None]
     assert live == [ORG_ADMIN.subject]
-    signals = [e for e in uow.state.audit if e.action == PROOF_EVENT]
-    assert [(e.actor, e.group, e.detail, e.source) for e in signals] == [
+    assert [(e.actor, e.group, e.detail, e.source) for e in _proofs(uow)] == [
         (GROUP_ADMIN.subject, "demo", "sessions:2", Source.SYSTEM)
     ]
 
@@ -243,9 +246,13 @@ async def test_a_real_login_starts_a_new_count_for_that_session_only(
     booking_id = await _book(bookings)
     for _ in range(2):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    clock.advance(timedelta(minutes=1))
     with pytest.raises(LoginProofRequired):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
     clock.advance(timedelta(minutes=1))
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    assert len(_proofs(uow)) == 1  # asking again without a new reveal is no news
     proven = clock.now()
     claims = LoginClaims(GROUP_ADMIN.subject, "x")
     await AdminSessionService(uow, clock).start(claims, "platform", POLICY, proven_at=proven)
@@ -258,7 +265,27 @@ async def test_a_real_login_starts_a_new_count_for_that_session_only(
     with pytest.raises(LoginProofRequired):
         await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven)
     assert uow.state.admin_sessions[0].ended_at is not None
-    assert len([e for e in uow.state.audit if e.action == PROOF_EVENT]) == 2
+
+
+async def test_a_second_wave_a_day_later_raises_its_own_signal(
+    bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """The first requests leave the period before their signal does; that must hide nothing."""
+    contacts = _service(uow, clock, limit=2)
+    booking_id = await _book(bookings)
+    for minutes in (0, 60):
+        clock.advance(timedelta(minutes=minutes))
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    clock.advance(timedelta(minutes=60))
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+
+    clock.advance(timedelta(hours=22, minutes=30))
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+
+    assert len(_proofs(uow)) == 2
 
 
 async def test_requests_older_than_the_period_no_longer_count_against_the_limit(

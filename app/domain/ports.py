@@ -283,12 +283,17 @@ class LoginStart:
 
 
 class IdentityError(Exception):
-    """Login failed; ``code`` says why (``token_exchange_failed``, ``invalid_token``, …)."""
+    """Login failed; ``code`` says why (``token_exchange_failed``, ``invalid_token``, …).
 
-    def __init__(self, code: str) -> None:
-        """Store the code; it is also the message."""
+    ``subject`` is the qualified subject when the ID token was verified and the login was still
+    refused, so the audit log can name the person; empty otherwise.
+    """
+
+    def __init__(self, code: str, subject: str = "") -> None:
+        """Store the code, which is also the message, and the subject."""
         super().__init__(code)
         self.code = code
+        self.subject = subject
 
 
 @dataclass(frozen=True)
