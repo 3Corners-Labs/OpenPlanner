@@ -111,7 +111,7 @@ class Action(StrEnum):
 
 
 def step(alert: Alert, state: DeliveryState | None, now: datetime, repeat: timedelta) -> Action:
-    """Return whether ``alert`` is sent to the target ``state`` belongs to, now (the one rule).
+    """Return whether ``alert``, open or held for this target, is sent to it now.
 
     A new streak or a higher level (a new token) goes out at once. The same one again only
     after ``repeat`` since it was last sent. A failed delivery waits for its ``retry_at``.
@@ -205,8 +205,9 @@ class AlertNotifier:
             failing = {i for (i, key), s in states.items() if key == alert.key and _exhausted(s)}
             for target in recipients(alert, targets, slugs, failing):
                 state = states.get((_id(target), alert.key))
-                if state is None and alert.signal and now - alert.latest >= stays:
-                    continue  # already closed: only a target that waited still hears of it
+                closed = alert.signal and now - alert.latest >= stays
+                if closed and state is None and not failing:
+                    continue  # a new target hears nothing of the past, unless others failed
                 if step(alert, state, now, repeat) is Action.WAIT:
                     continue
                 locale = locales.get(target.organisation_id, DEFAULT_LOCALE)

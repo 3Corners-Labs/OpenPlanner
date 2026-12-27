@@ -360,3 +360,21 @@ async def test_a_signal_stored_late_is_still_sent(uow: InMemoryUnitOfWork) -> No
 def test_a_target_of_an_unknown_organisation_gets_nothing() -> None:
     alert = Alert(WAF_BURST, AlertLevel.WARNING, "", None, None, "", NOW, NOW, signal=True)
     assert recipients(alert, [target(99)], {None: None, 1: "demo"}, set()) == []
+
+
+async def test_a_held_signal_reaches_the_platform_after_it_closed_when_the_own_target_broke(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    space = target(1, AlertChannelKind.WEBEX_SPACE)
+    notifier, senders, clock = await notifier_for(
+        uow, target(None), space, stays=timedelta(hours=1)
+    )
+    uow.state.audit.append(signal())
+    assert await notifier.run() == 1
+    uow.state.audit.append(signal(at=timedelta(minutes=30)))  # held back by the repeat
+    senders.missing = {AlertChannelKind.WEBEX_SPACE}
+    clock.advance(REPEAT)
+    for _ in range(25):
+        await notifier.run()
+        clock.advance(timedelta(minutes=1))
+    assert [address for address, _ in senders.sent] == [space.address, "ops@voorbeeld.nl"]

@@ -91,7 +91,9 @@ protection off, and that is never a portal setting (ADR 0042).
   signal: at most one message per `alert_repeat_hours`. If it drowns the other two, raise
   `waf_burst_findings`.
 - A second staff member in the same group who crosses the threshold within `alert_repeat_hours`
-  is counted in the next message, not sent at once.
+  is counted   is counted in the next message, not sent at once.
+- A signal pops up in the portal once per UTC day, not per event; the *Alerts* widget shows the
+  latest time.
 - After an update, signals of the past day are sent once.
 - `planner.changes_alert`, `webhook.refusal_alert` and `wallboard.refusal_alert` stay log events:
   they warn about changes and connections, not about data that leaves.
@@ -100,5 +102,5 @@ protection off, and that is never a portal setting (ADR 0042).
   alarm every day.
 - The portal reads the newest 200 events per action. One person who keeps crossing the threshold
   for hours can push an older signal of another group out of the portal before it closes; its
-  message has gone out by then.
+  message has gone out by then, unless it was waiting for the repeat interval or a retry.
 - No migration and no new dependency.

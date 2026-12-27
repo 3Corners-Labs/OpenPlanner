@@ -254,7 +254,7 @@ class Alert:
         """A short id of this streak at this level; closing the banner remembers it.
 
         A new streak, or the same one turning more urgent, gets a new token, so it is shown
-        again. A signal gets one per day: in a flood only the newest events are read, so the
+        again. A signal gets one per day instead: in a flood only the newest events are read, so the
         start of its streak moves with every event, and each would pop up again.
         """
         start = self.latest.date() if self.signal else self.since
