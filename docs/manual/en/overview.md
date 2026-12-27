@@ -25,9 +25,15 @@ The overview never shows participants' personal data: only counts, group names a
   **Warnings and outages** and **Outages only** filter by level; as bar or pie you see the count
   per level. Alerts come from the storage check, the certificate, the public address, a log
   destination, deleting data after its retention period, the automatic check of an integration,
-  a wait that is too long in an own queue and a worker that gives no heartbeat. You only see
+  a wait that is too long in an own queue, far more bookings than usual and a worker that gives no heartbeat. You only see
   alerts your role may see: platform alerts only with the right to the system status, a queue
-  alert only for those who work that queue.
+  alert only for those who work that queue, a bookings alert only for those who may change that
+  group's bookings.
+  **Far more bookings than usual** means that a group got many more new bookings in 24 hours than
+  on a normal day. A campaign can cause that, but so can a bot that fills the places. The title
+  opens the group's agenda: look for many bookings made shortly after each other or still awaiting
+  confirmation. OpenPlanner cancels nothing by itself. The organisation sets the limit with *Never
+  an alert up to* and *Alert above*.
   Three alerts are about something that happened: one staff member viewed many contact details, a
   request for another organisation's data was refused, or one caller made many attack attempts.
   They go away by themselves when it does not happen again for a while (24 hours by default). So

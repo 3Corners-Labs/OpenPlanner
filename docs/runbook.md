@@ -876,8 +876,7 @@ address in the test mailbox's domain only.
 
 What the test group must be: not a production contact-center group (a confirmed booking makes a
 real meeting and, for a contact-center group, a real dispatch), a group of a test organisation
-(the run counts in usage reports), without a bot challenge (Turnstile makes `book` fail with
-`http_4xx` and the alert stay open), and with a short confirm-by time (a booking whose mail never
+(the run counts in usage reports), and with a short confirm-by time (a booking whose mail never
 came stays pending until then). Run one at a time: the worker and the CLI share the test address
 and the mailbox, and one run clears the other's mail. A run you start by hand writes no event, so
 an open alert closes at the worker's next run, not at yours.
@@ -4138,11 +4137,27 @@ caller by pseudonym (`client:<16 hex>`), never by IP address:
 | Entry | Means | What to do |
 |---|---|---|
 | *Te veel verzoeken*, `too_many_requests` (`surface:web`, `surface:widget`, `surface:agent` or `surface:links`) | one caller went over a rate limit | many from one caller: a scanner or bot, block it at the proxy or firewall; from `many` callers: a distributed attack |
-| *Verzoek geweigerd*, `honeypot` | a bot filled in the hidden field of the booking form | nothing for one; a stream: consider Turnstile (feature flag) |
+| *Verzoek geweigerd*, `honeypot` | a bot filled in the hidden field of the booking form | nothing for one; a stream: look whether *Far more bookings than usual* is open too, and block the callers at the proxy or firewall |
 | *Verzoek geweigerd*, `cross_site` / `origin_mismatch` | a form post from another site (CSRF attempt), or a proxy that rewrites `Origin` | check the proxy if it comes from all callers |
 | *Inloggen*, outcome denied, `invalid_state` / `invalid_token` / `nonce_mismatch` | a failed admin login | one: an expired login tab; many from one caller: an attack on the login |
 | *Onbekende sleutel of link*, `unknown_token` | a bearer token on the machine API that matches nothing | many: token guessing; check the API clients |
 | *Onbekende sleutel of link*, `unknown_management_link` | a `/b/...` link that matches no booking | one per caller is normal (purged or mistyped link); a stream from one caller is link guessing |
+
+**Far more bookings than usual** (`booking.wave`, ADR 0160). A service got more new bookings in
+24 hours than `booking_wave_factor` times its usual day (the median of the 28 days before) and
+more than `booking_wave_minimum`. The event names both numbers. What to do:
+
+1. Ask the team whether a campaign or a letter to participants explains it. Then it is no attack,
+   and the alert ends by itself.
+2. If not, open the service's agenda. Signs of a bot: many bookings made within minutes of each
+   other, many still awaiting confirmation, names or addresses that look alike.
+3. Bookings that nobody confirms lapse by themselves. While it lasts, lower
+   `booking_confirm_window_hours` for the organisation: new bookings then lapse sooner. It does
+   not change the bookings already made.
+4. Cancel false bookings one by one in the agenda; a screen to do this together is planned (ADR
+   0160 step 2). Look before you cancel: a real participant can be among them.
+5. Look in the log for `too_many_requests` and `waf.burst` in the same hours, and block those
+   callers at the proxy or firewall. An attack from many addresses shows neither.
 
 To check whether an IP address from a firewall or proxy log is the caller in an event, run
 `docker compose exec web python -m app.cli client-pseudonym 203.0.113.7` and compare. There

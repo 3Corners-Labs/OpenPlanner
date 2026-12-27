@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Krijgt een groep in 24 uur veel meer nieuwe boekingen dan op een gewone dag, dan komt er een melding, ook op de ingestelde meldingsadressen. Zo ziet u op tijd dat een bot plaatsen vol boekt; de grens stelt u per organisatie in."
+en = "When a group gets far more new bookings in 24 hours than on a normal day, an alert is raised, also at the configured alert addresses. You see in time that a bot is filling the places; each organisation sets its own limit."

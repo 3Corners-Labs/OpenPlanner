@@ -884,7 +884,9 @@ flowchart LR
 A *signal* (ADR 0156) is an event without an end: many contact details by one person, a refused
 read of another organisation's data, an attack burst. It stays an open alert for
 `signal_open_hours` after it last happened, and goes to the platform's targets when no target of
-its organisation takes it or can deliver it.
+its organisation takes it or can deliver it. A wave of bookings (ADR 0160,
+`app/domain/booking_wave.py`) is a lasting condition with an end of its own, and takes the same
+way to the platform's targets.
 
 The health is derived only from requests OpenPlanner made itself and from its own checks, never
 from an inbound webhook, so a crafted webhook cannot start or end a fallback. An alert carries

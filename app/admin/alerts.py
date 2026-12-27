@@ -34,6 +34,7 @@ from app.admin.session import close_alert, session_alert_prefs, session_closed_a
 from app.admin.top_bar import COUNTS_ATTRIBUTE
 from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
     FALLBACK_EVENT,
     QUEUE_WAIT_EVENT,
     RECOVERY_EVENT,
@@ -87,6 +88,7 @@ SOURCE_LABELS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.source.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.source.fallback",
     RECOVERY_EVENT: "admin.alerts.source.recovery",
+    BOOKING_WAVE_EVENT: "admin.alerts.source.booking_wave",
     REVEALS_ALERT.action: "admin.alerts.source.contact_reveals",
     TENANT_BOUNDARY: "admin.alerts.source.tenant_boundary",
     WAF_BURST: "admin.alerts.source.waf_burst",
@@ -114,6 +116,7 @@ OWN_TEXTS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.text.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.text.fallback",
     RECOVERY_EVENT: "admin.alerts.text.recovery",
+    BOOKING_WAVE_EVENT: "admin.alerts.text.booking_wave",
     REVEALS_ALERT.action: "admin.alerts.text.contact_reveals",
     TENANT_BOUNDARY: "admin.alerts.text.tenant_boundary",
     WAF_BURST: "admin.alerts.text.waf_burst",
@@ -169,16 +172,16 @@ def _reason_key(alert: Alert) -> str | None:
     return labels.get(alert.reason)
 
 
-def _minutes(detail: str) -> int:
-    """Return the ``minutes:N`` count of a wait alert's detail (0 when absent)."""
+def _number(detail: str, key: str) -> int:
+    """Return the number ``key`` has in an alert's detail, as in ``minutes:9`` (0 when absent)."""
     for part in detail.split(","):
         name, _sep, value = part.partition(":")
-        if name == "minutes" and value.isdigit():
+        if name == key and value.isdigit():
             return int(value)
     return 0
 
 
-ALERT_PARAMS = frozenset({"minutes", "time", "code", "client"})
+ALERT_PARAMS = frozenset({"minutes", "count", "usual", "time", "code", "client"})
 """The placeholders an alert text may use: a text with another one would fail the whole page.
 
 A group check alert once named the failing finding's own text, which needs the finding's
@@ -191,7 +194,9 @@ code (docker01, 2026-11-03).
 def _params(request: Request, locale: RequestLocale, alert: Alert) -> dict[str, object]:
     """Return the values every alert text may name (``ALERT_PARAMS``)."""
     return {
-        "minutes": _minutes(alert.detail),
+        "minutes": _number(alert.detail, "minutes"),
+        "count": _number(alert.detail, "count"),
+        "usual": _number(alert.detail, "usual"),
         "time": admin_moment(request, locale, alert.latest),
         "code": alert.reason or "-",
         "client": alert.subject,

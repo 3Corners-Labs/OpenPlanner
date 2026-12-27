@@ -2783,6 +2783,16 @@ class Transaction(Protocol):
         """
         ...
 
+    async def count_new_bookings(self, edges: Sequence[datetime]) -> dict[int, list[int]]:
+        """Return per group id how many bookings were made in each period (ADR 0160).
+
+        ``edges`` are the moments between the periods, oldest first: period ``i`` runs from
+        ``edges[i]`` up to ``edges[i + 1]``. Counted by the moment a booking was made: every
+        appointment that held a place, whatever became of it; not a move, not a refused booking
+        and not a direct call. A group without any is left out.
+        """
+        ...
+
     async def get_agenda_records(
         self, spans: Mapping[int, AgendaRange], now: datetime
     ) -> dict[int, AgendaRecords]:

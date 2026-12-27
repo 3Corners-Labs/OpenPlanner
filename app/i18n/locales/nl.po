@@ -10430,6 +10430,12 @@ msgstr "Melding bij wachttijd boven (minuten)"
 msgid "settings.field.queue_wait_target_minutes.label"
 msgstr "Doel voor de wachttijd (minuten)"
 
+msgid "settings.field.booking_wave_minimum.label"
+msgstr "Nooit een melding tot en met (nieuwe boekingen per dag)"
+
+msgid "settings.field.booking_wave_factor.label"
+msgstr "Melding bij meer dan (keer het gebruikelijke aantal boekingen)"
+
 msgid "admin.alerts.source.storage"
 msgstr "Opslag"
 
@@ -10454,6 +10460,9 @@ msgstr "Koppeling van {group}"
 msgid "admin.alerts.source.queue_wait"
 msgstr "Wachtrij van {group}"
 
+msgid "admin.alerts.source.booking_wave"
+msgstr "Boekingen bij {group}"
+
 msgid "admin.alerts.source.worker"
 msgstr "Worker"
 
@@ -10468,6 +10477,9 @@ msgstr "Storing"
 
 msgid "admin.alerts.text.queue_wait"
 msgstr "Deelnemers wachten te lang op een medewerker: de langste wachttijd was {minutes} minuten bij de melding."
+
+msgid "admin.alerts.text.booking_wave"
+msgstr "Veel meer nieuwe boekingen dan gebruikelijk: {count} in 24 uur bij de melding, gewoonlijk {usual} per dag. Misschien boekt een bot plaatsen vol."
 
 msgid "admin.alerts.text.worker"
 msgstr "De worker gaf sinds {time} geen hartslag meer: berichten, vergaderingen en het verwijderen van gegevens staan stil."
@@ -10556,8 +10568,14 @@ msgstr "Bijna vol: {free}% vrij, database {size} MB"
 msgid "audit.event.queue_wait"
 msgstr "Wachttijd in de wachtrij"
 
+msgid "audit.event.booking_wave"
+msgstr "Veel meer boekingen dan gebruikelijk"
+
 msgid "admin.audit.reason.wait_over_warning"
 msgstr "Deelnemers wachten langer dan de ingestelde grens."
+
+msgid "admin.audit.reason.far_above_usual"
+msgstr "Er kwamen in 24 uur veel meer nieuwe boekingen dan gebruikelijk."
 
 msgid "admin.topbar.alerts.count_words"
 msgstr "open"

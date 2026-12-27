@@ -19,6 +19,8 @@ SETTING_LABELS: dict[str, str] = {
     "trial_entry_wait_minutes": "settings.field.trial_entry_wait_minutes.label",
     "queue_wait_warning_minutes": "settings.field.queue_wait_warning_minutes.label",
     "queue_wait_target_minutes": "settings.field.queue_wait_target_minutes.label",
+    "booking_wave_minimum": "settings.field.booking_wave_minimum.label",
+    "booking_wave_factor": "settings.field.booking_wave_factor.label",
     "meeting_status_refresh_seconds": "settings.field.meeting_status_refresh_seconds.label",
     "maintenance_cache_seconds": "settings.field.maintenance_cache_seconds.label",
     "maintenance_retry_after_seconds": "settings.field.maintenance_retry_after_seconds.label",

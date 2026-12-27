@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
+from itertools import pairwise
 
 from app.domain import holidays as holiday_model
 from app.domain.admin_sessions import AdminSession, EndReason
@@ -1815,6 +1816,20 @@ class InMemoryTransaction(ServiceRequestStore):
             group_id: len(self._scheduled(group_id, lower, upper, confirmed, include_pool=True))
             for group_id, (lower, upper) in windows.items()
         }
+
+    async def count_new_bookings(self, edges: Sequence[datetime]) -> dict[int, list[int]]:
+        counts: dict[int, list[int]] = {}
+        for b in self.state.bookings.values():
+            if (
+                b.kind != "scheduled"
+                or b.status is BookingStatus.REFUSED
+                or b.rescheduled_from_id is not None
+            ):
+                continue
+            for period, (lower, upper) in enumerate(pairwise(edges)):
+                if lower <= b.created_at < upper:
+                    counts.setdefault(b.group_id, [0] * (len(edges) - 1))[period] += 1
+        return counts
 
     async def find_agenda_bookings(
         self, group_id: int, lower: datetime, upper: datetime

@@ -472,7 +472,8 @@ the organisation, the group, the time and a link into the portal: never particip
 
 When one staff member views many participants' contact details within an hour, that is a warning
 too. It is sent again only when it happens again. When no address here takes warnings, or
-sending keeps failing, it goes to the addresses of the whole platform.
+sending keeps failing, it goes to the addresses of the whole platform. That last part also holds
+for the alert that a group gets far more bookings than usual.
 
 **Email** goes through the mail channel above (or the platform's fallback).
 
