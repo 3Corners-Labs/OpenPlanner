@@ -328,8 +328,8 @@ async function contact({ page, rec, run }) {
   if ((await page.getByText(email).count()) || (await page.getByText(last).count())) {
     throw new Error('the booking page shows the contact details before anyone asked for them');
   }
-  const show = card.getByRole('button', { name: NL.contactShow });
-  if (!(await show.isVisible())) throw new Error(`no button "${NL.contactShow}"`);
+  const show = card.getByRole('link', { name: NL.contactShow });
+  if (!(await show.isVisible())) throw new Error(`no link "${NL.contactShow}"`);
   await rec.step(page, 'booking-page', `the booking page of ${current.time} shows "${NL.contactShow}" and no contact details`);
 
   await show.click();

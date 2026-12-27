@@ -11,6 +11,7 @@ with them.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 
 import httpx
 from fastapi import FastAPI
@@ -134,6 +135,12 @@ class Site:
         start = await self.client.get("/admin/login", params={"platform": "1"})
         assert start.status_code == 303
         return await self.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
+
+    async def age_login(self, page: str) -> None:
+        """Pass the re-login limit (60 minutes), active on ``page`` within the idle limit."""
+        self.clock.advance(timedelta(minutes=30))
+        await self.client.get(page)
+        self.clock.advance(timedelta(minutes=31))
 
 
 @asynccontextmanager

@@ -124,7 +124,7 @@ The fields below are the fixed list of `app/domain/privacy.py` (ADR 0063): perso
 shown in the admin portal only on the booking detail page and the queue item (first name only
 on the group's agenda and queue), never on overview, list, export or alert pages, and no list
 filter matches on it. The booking detail page shows the answers, and the name, email address
-and phone number only after *Show contact details*; each request is an audit event with the
+and phone number only after *Show contact details* with a recent login (ADR 0156 step 2); each request is an audit event with the
 actor, the group and the booking id, never the data (ADR 0044 §2, the product owner's choice of
 2026-11-08). The list and the rule are constants, not settings.
 
