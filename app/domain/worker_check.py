@@ -42,6 +42,15 @@ class WorkerHeartbeat:
     version: str
     job_types: tuple[str, ...] = ()
 
+    def differs_from(self, web_version: str) -> bool:
+        """Whether the worker runs another version than the web process."""
+        return self.version != web_version
+
+
+def is_fresh(seen_at: datetime, now: datetime, max_age: timedelta) -> bool:
+    """Whether a heartbeat of ``seen_at`` still counts as a running worker."""
+    return now - seen_at <= max_age
+
 
 def heartbeat_due(last: datetime | None, now: datetime) -> bool:
     """Whether the worker should write its heartbeat row again."""
@@ -76,7 +85,7 @@ def worker_findings(
     findings: list[Finding] = []
     if heartbeat is None:
         findings.append(Finding(area, "worker.never_seen", CheckStatus.FAIL))
-    elif now - heartbeat.seen_at > max_age:
+    elif not is_fresh(heartbeat.seen_at, now, max_age):
         minutes = str(int((now - heartbeat.seen_at) // timedelta(minutes=1)))
         findings.append(
             Finding(
@@ -90,7 +99,7 @@ def worker_findings(
         findings.append(
             Finding(area, "worker.alive", CheckStatus.OK, (("version", heartbeat.version or "-"),))
         )
-        if heartbeat.version != web_version:
+        if heartbeat.differs_from(web_version):
             findings.append(
                 Finding(
                     area,

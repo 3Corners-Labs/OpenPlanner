@@ -235,8 +235,8 @@ class ApiAccessService:
         """
         await self._authorize(principal)
         async with self._uow.locked() as tx:
-            current = await _client(tx, client_id)
-            draft = replace(draft, organisation=current.organisation)
+            current, organisation = await _own_client(tx, client_id)
+            draft = replace(draft, organisation=organisation)
             await _check_grant(tx, draft)
             updated = replace(
                 current,
@@ -271,8 +271,9 @@ class ApiAccessService:
         secret = new_secret()
         now = self._clock.now()
         async with self._uow.locked() as tx:
+            current, _ = await _own_client(tx, client_id)
             client = replace(
-                await _client(tx, client_id),
+                current,
                 secret_hash=credential_hash(secret),
                 secret_expires_at=now + lifetime,
             )
@@ -310,7 +311,7 @@ class ApiAccessService:
         """
         await self._authorize(principal)
         async with self._uow.locked() as tx:
-            client = await _client(tx, client_id)
+            client, _ = await _own_client(tx, client_id)
             if client.enabled:
                 raise DomainError(ErrorCode.API_CLIENT_ENABLED)
             await self._audit_change(tx, principal, client, "client.delete")
@@ -496,9 +497,11 @@ class ApiAccessService:
         """Return the groups the caller may use ``api_scope`` on (none without the scope)."""
         if api_scope not in caller.grant.scopes:
             return []
-        organisation = frozenset({caller.client.organisation})
+        organisation = caller.client.organisation
+        if organisation is None:
+            return []
         async with self._uow.read() as tx:
-            found = await tx.list_groups(Scope(organisations=organisation))
+            found = await tx.list_groups(Scope(organisations=frozenset({organisation})))
         return [
             g
             for g in found
@@ -652,6 +655,19 @@ async def _client(tx: Transaction, client_id: str) -> ApiClient:
     if client is None:
         raise DomainError(ErrorCode.API_CLIENT_NOT_FOUND)
     return client
+
+
+async def _own_client(tx: Transaction, client_id: str) -> tuple[ApiClient, str]:
+    """Return a client whose secret and grant are the portal's to change, and its organisation.
+
+    Raises:
+        DomainError: ``api_client_not_found``, or ``api_client_host_managed`` for the operations
+            client, which the next start would put back as the host declares it (ADR 0159).
+    """
+    client = await _client(tx, client_id)
+    if client.organisation is None:
+        raise DomainError(ErrorCode.API_CLIENT_HOST_MANAGED)
+    return client, client.organisation
 
 
 async def _check_grant(tx: Transaction, draft: ClientDraft) -> None:

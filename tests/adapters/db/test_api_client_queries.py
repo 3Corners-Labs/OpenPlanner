@@ -23,7 +23,7 @@ from tests.support.domain import NOW
 READ = frozenset({ApiScope.AVAILABILITY_READ})
 
 
-def client(organisation: str = "demo", groups: frozenset[str] = frozenset()) -> ApiClient:
+def client(organisation: str | None = "demo", groups: frozenset[str] = frozenset()) -> ApiClient:
     return ApiClient(
         id=None,
         client_id=new_client_id(),
@@ -162,3 +162,26 @@ async def test_a_deleted_client_takes_its_tokens_and_grants_and_frees_its_group(
     assert gone is None
     assert left is None
     assert clients == 0
+
+
+async def test_a_client_without_an_organisation_is_listed_for_everything_only(
+    uow: SqlUnitOfWork,
+) -> None:
+    """The operations client (ADR 0159)."""
+    async with uow.locked() as tx:
+        stored = await tx.add_api_client(client(None))
+        await tx.add_access_token(token(stored.client_id, 1))
+
+    async with uow.read() as tx:
+        assert await tx.get_api_client(stored.client_id) == stored
+        everything = await tx.list_api_clients(Scope(everything=True))
+        demo_only = await tx.list_api_clients(Scope(organisations=frozenset({"demo"})))
+    assert stored.organisation is None
+    assert [c.client_id for c in everything] == [stored.client_id]
+    assert demo_only == []
+
+
+async def test_a_client_of_an_unknown_organisation_is_refused(uow: SqlUnitOfWork) -> None:
+    async with uow.locked() as tx:
+        with pytest.raises(LookupError):
+            await tx.add_api_client(client("nowhere"))

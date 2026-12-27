@@ -22,9 +22,11 @@ from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
+from app.adapters.db.backup import update_backups
 from app.adapters.db.engine import engine_for, set_database_limits, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
+from app.adapters.db.maintenance import graded_storage
 from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
 from app.adapters.db.text_overrides import CachedTextOverrides
@@ -125,6 +127,7 @@ from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
+from app.domain.installation_status import InstallationStatusService, Measurements
 from app.domain.instruction_service import InstructionService
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
@@ -138,6 +141,7 @@ from app.domain.maintenance_service import MaintenanceService
 from app.domain.meeting_status_service import MeetingStatusService
 from app.domain.messaging_service import MessagingService
 from app.domain.mfa import MfaPolicy
+from app.domain.operations_client import OperationsClient
 from app.domain.organisation_text_service import OrganisationTextService
 from app.domain.organisations import OrganisationService
 from app.domain.overview_layout import OverviewLayoutService
@@ -220,6 +224,39 @@ def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
     return address.host if address else None
+
+
+async def _wire_operations_client(
+    app: FastAPI,
+    settings: Settings,
+    uow: SqlUnitOfWork,
+    clock: Clock,
+    live: Callable[[], Settings],
+) -> None:
+    """Register the machine account of who runs the installation, and what it reads (ADR 0159).
+
+    The stored client follows the environment at every start, also when the environment no
+    longer declares one. The status service reads the same facts as *System status* and
+    *Updates*.
+    """
+    try:
+        await OperationsClient(uow, clock).declare(settings.operations_client)
+    except Exception as exc:  # an old schema must not stop the start; the client then waits
+        structlog.get_logger().warning("api.operations_client_failed", error=type(exc).__name__)
+    app.state.installation_status_service = InstallationStatusService(
+        uow,
+        clock,
+        lambda: app.state.update_service,
+        app.state.maintenance_service,
+        Measurements(
+            storage=lambda: graded_storage(live()),
+            backups=lambda: update_backups(settings.database_url),
+            overdue_after=lambda: timedelta(minutes=live().job_overdue_minutes),
+            heartbeat_max_age=lambda: timedelta(seconds=live().worker_heartbeat_max_age_seconds),
+        ),
+        version=settings.app_version,
+        commit=settings.app_commit,
+    )
 
 
 def _wire_bundled_proxy(
@@ -1081,6 +1118,7 @@ def create_app(
         )
         # ADR 0029: the web process only reads checks and stores requests; no release lookup.
         app.state.update_service = update_service(live(), uow, clock, http, lookup=False)
+        await _wire_operations_client(app, settings, uow, clock, live)
         # ADR 0067: a version change nobody requested in the portal still leaves a trace.
         try:
             await app.state.update_service.note_running(settings.app_version, settings.app_commit)
@@ -1106,6 +1144,9 @@ def create_app(
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
                 "chain_readiness_service",  # ADR 0139 point 6
                 "change_request_service",  # ADR 0023 step 2
+                "installation_status_service",  # ADR 0159: the operations client's three
+                "organisation_service",
+                "staff_directory_service",
             ):
                 setattr(agent_api.state, name, getattr(app.state, name))
             agent_api.state.settings = app.state.settings

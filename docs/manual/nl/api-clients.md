@@ -94,6 +94,17 @@ Noemt de toegang van de client een team dat is gearchiveerd, dan meldt de pagina
 koppeling blijft staan, wordt het team niet gewist. Sla het formulier op of verwijder de client
 om de koppeling te laten vervallen.
 
+## De beheerclient
+
+**Operations client** staat in de lijst als de serverbeheerder er een heeft ingesteld. Het is het
+machineaccount van wie de installatie beheert. Deze client leest de status van de installatie,
+maakt organisaties aan en nodigt de eerste beheerder uit van een organisatie die nog leeg is. Hij
+kan geen teams, afspraken of deelnemersgegevens lezen.
+
+De server legt het secret, de netwerken en de rechten vast; daarvoor is op de pagina dus geen
+formulier. U kunt de client uit- en inschakelen en zijn tokens intrekken. Staat hij uit, dan
+blijft hij uit na een herstart.
+
 ## Een client verwijderen
 
 Een client kan alleen verwijderd worden als hij uit staat; de knop verschijnt pas dan.

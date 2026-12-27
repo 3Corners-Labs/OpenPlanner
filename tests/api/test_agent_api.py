@@ -267,6 +267,9 @@ async def test_docs_exist_only_while_published(agent: Agent) -> None:
         "/configuration",
         "/configuration/plan",
         "/configuration/apply",
+        "/installation",
+        "/organisations/{organisation}",
+        "/organisations/{organisation}/administrator",
     }
     assert spec.json()["servers"] == [{"url": BASE}]
     schemes = spec.json()["components"]["securitySchemes"]

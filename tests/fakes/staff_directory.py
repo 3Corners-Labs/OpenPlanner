@@ -55,12 +55,19 @@ class FakeStaffDirectory:
         self._check()
         return any(u.email.casefold() == address.casefold() for u in self.users.values())
 
-    async def create_user(self, new: NewStaffMember) -> DirectoryUser:
+    async def create_user(self, new: NewStaffMember, values: Collection[str]) -> DirectoryUser:
         self._check()
         username = new.username or new.email
         if any(u.email == new.email or u.username == username for u in self.users.values()):
             raise DirectoryError("conflict")
-        user = DirectoryUser(f"kc-{self._next}", username, new.email, new.first_name, new.last_name)
+        user = DirectoryUser(
+            f"kc-{self._next}",
+            username,
+            new.email,
+            new.first_name,
+            new.last_name,
+            entitlements=frozenset(values),
+        )
         self._next += 1
         self.users[user.id] = user
         return user

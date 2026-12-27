@@ -156,6 +156,9 @@ What goes wrong most often:
   `SETTINGS_ENCRYPTION_KEY_PREVIOUS` (and, for the management link key,
   `MANAGEMENT_TOKEN_KEY_PREVIOUS`) to the `data` list above and to `secretKeys` in the values
   file (a `helm upgrade`), then follow *Rotating secrets* in `docs/runbook.md`.
+- **The operations client (ADR 0159) needs one more key.** Add `OPERATIONS_CLIENT_SECRET` to the
+  Secret and to `secretKeys`, and set `AGENT_API_ENABLED: "true"` and
+  `OPERATIONS_CLIENT_NETWORKS` under `env`. A new value works after a restart of `web`.
 - **Scope the store.** A namespaced `SecretStore` (as above) with a role bound to the
   `openplanner` namespace keeps other namespaces from reading the same path. A
   `ClusterSecretStore` needs `conditions` for the same. Keep the bootstrap secrets under their

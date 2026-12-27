@@ -91,6 +91,14 @@ def assess(usage: StorageUsage, limits: StorageLimits) -> tuple[StorageGrade, st
 
 
 @dataclass(frozen=True)
+class GradedStorage:
+    """The data volume as measured now, and how it was graded."""
+
+    usage: StorageUsage
+    grade: StorageGrade
+
+
+@dataclass(frozen=True)
 class StorageCheck:
     """The outcome of one observation.
 

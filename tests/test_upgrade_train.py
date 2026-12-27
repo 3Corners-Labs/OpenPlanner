@@ -59,6 +59,10 @@ AFTER_TRAIN_TOUCHED = {"admin_sessions", "group_contact_center", "groups", "staf
 (ADR 0123 step 5c) gives the staff record its screen name, and 0120 (ADR 0123 step 6a) gives the
 group the service's option next to the call page and widens one check (``AFTER_TRAIN_WIDENED``).
 0135 (ADR 0158) gives the admin session the moment of its real login."""
+AFTER_TRAIN_LOOSENED = {"api_clients": "organisation_id"}
+"""The one column of each of these tables that a migration after the train lets be empty, and
+nothing else: 0136 (ADR 0159) for the client that belongs to no organisation. The previous image
+always writes a value."""
 AFTER_TRAIN_WIDENED = {"groups": ("join_client", ("browser", "choice"), "embedded")}
 """The one check each of those tables has widened (never narrowed), as ``(column, the values it
 allowed, the one value added)``: ``groups.join_client`` may now be ``embedded`` (0120). Every value
@@ -262,11 +266,15 @@ def test_the_train_changes_only_bookings_and_slots_of_the_pre_train_tables_and_o
     head = schema(pre_train)
 
     changed = {table for table, columns in pre_train_shape.items() if head[table] != columns}
-    assert changed == TRAIN_TOUCHED | AFTER_TRAIN_TOUCHED
+    assert changed == TRAIN_TOUCHED | AFTER_TRAIN_TOUCHED | AFTER_TRAIN_LOOSENED.keys()
     for table, columns in pre_train_shape.items():
         old = {name: (kind, notnull, default) for name, kind, notnull, default in columns}
         now = {name: (kind, notnull, default) for name, kind, notnull, default in head[table]}
         for name, before in old.items():
+            kind, notnull, default = before
+            if AFTER_TRAIN_LOOSENED.get(table) == name:
+                assert notnull, f"{table}.{name} could be empty already"
+                before = (kind, 0, default)
             assert now[name] == before, f"{table}.{name} changed"
         for name in now.keys() - old.keys():
             _, notnull, default = now[name]
@@ -343,8 +351,12 @@ def test_no_index_or_constraint_of_a_pre_train_table_becomes_stricter(
     assert after["uq_slots_pool"].endswith("WHERE capacity_pool_id IS NOT NULL")
     with closing(sqlite3.connect(pre_train)) as database:
         now = dict(database.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'"))
-    for table in tables - {"bookings", "slots"} - AFTER_TRAIN_TOUCHED:
+    untouched = tables - {"bookings", "slots"} - AFTER_TRAIN_TOUCHED - AFTER_TRAIN_LOOSENED.keys()
+    for table in untouched:
         assert now[table] == definitions[table], table  # checks and keys untouched
+    for table, column in AFTER_TRAIN_LOOSENED.items():
+        loosened = definitions[table].replace(f"{column} INTEGER NOT NULL", f"{column} INTEGER")
+        assert _parts(now[table]) == _parts(loosened), table
     for table, added in AFTER_TRAIN_COLUMNS.items():
         text = definitions[table]
         if table in AFTER_TRAIN_WIDENED:

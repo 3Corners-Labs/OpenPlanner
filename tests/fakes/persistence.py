@@ -79,6 +79,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    QueueCounts,
 )
 from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
@@ -1670,6 +1671,14 @@ class InMemoryTransaction(ServiceRequestStore):
             1 for b in bookings for j in self.state.jobs.get(b, []) if j.run_at < overdue_before
         )
         return JobCounts(failed, overdue)
+
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        planned = [j for jobs in self.state.jobs.values() for j in jobs]
+        return QueueCounts(
+            pending=len(planned),
+            overdue=sum(j.run_at < overdue_before for j in planned),
+            failed=sum(len(jobs) for jobs in self.state.failed_jobs.values()),
+        )
 
     async def get_shortfall_acceptances(
         self, group_id: int, lower: datetime, upper: datetime

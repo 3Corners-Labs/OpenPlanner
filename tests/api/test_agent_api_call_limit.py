@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import AuditEventRow
 from app.config import Settings
-from app.domain.authorization import API_SCOPES
+from app.domain.authorization import GRANTABLE_API_SCOPES
 from tests.support.agent_api import BASE, OPEN_ROUTES, Agent, agent_api, switched_on
 from tests.support.routes import all_routes
 
@@ -103,12 +103,12 @@ async def test_a_malformed_call_counts_too(limited: Agent) -> None:
 
 async def test_no_route_answers_a_client_over_the_limit(limited: Agent) -> None:
     # The routes carry no limit of their own for this: ``RequireScope`` holds it for all of them.
-    scopes = [scope.value for scope in API_SCOPES]
+    scopes = [scope.value for scope in GRANTABLE_API_SCOPES]
     headers = await limited.bearer(await limited.register(scopes=scopes))
     await _statuses(limited, f"{BASE}/me", headers, LIMIT)
     mounted = next(r for r in limited.app.routes if getattr(r, "path", None) == BASE)
     routes = [
-        (method, route.path.format(slug="demo", request_id="chr_x"))
+        (method, route.path.format(slug="demo", request_id="chr_x", organisation="demo"))
         for route in all_routes(mounted.app.routes)  # type: ignore[attr-defined]
         if route.path not in OPEN_ROUTES
         for method in sorted(route.methods)
@@ -123,6 +123,7 @@ async def test_no_route_answers_a_client_over_the_limit(limited: Agent) -> None:
 
     assert "GET /change-requests/chr_x" in answers
     assert "GET /groups/demo/readiness" in answers
+    assert "PUT /organisations/demo/administrator" in answers
     assert answers == dict.fromkeys(answers, 429)
 
 

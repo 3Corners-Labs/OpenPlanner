@@ -92,6 +92,16 @@ and when it last asked for a token.
 When the client's access names a team that has been archived, the page says so. As long as the
 link stays, the team is not erased. Save the form or delete the client to let the link lapse.
 
+## The operations client
+
+**Operations client** appears in the list when the server operator declared one. It is the machine
+account of whoever runs the installation. It reads the status of the installation, creates
+organisations and invites the first administrator of an organisation that is still empty. It
+cannot read teams, appointments or participant data.
+
+The server sets its secret, networks and scopes, so the page has no form for them. You can switch
+the client off and on and revoke its tokens. Switched off, it stays off after a restart.
+
 ## Deleting a client
 
 A client can only be deleted when it is switched off; the button is not offered until then.

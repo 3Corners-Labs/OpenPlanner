@@ -3653,6 +3653,14 @@ Secret and takes both deployments together (`docs/kubernetes.md`, *Secrets from 
 manager*). The manager must never rotate `SETTINGS_ENCRYPTION_KEY` by itself on a schedule: the
 stored secrets stay sealed under the old value until `rekey` has run.
 
+**Rotating `OPERATIONS_CLIENT_SECRET` (ADR 0159)** works at once: put the new value in the
+environment and in the operator's vault and restart `web`. The old secret and its tokens then
+stop, unless the log of `web` shows `api.operations_client_failed`: the database did not take the
+change and the old secret still works, so restart again. Do it before `client_secret_expires_at` of `GET /installation`, and at once when it leaked;
+until the restart the superuser can switch the client off under *API clients*. Afterwards look in
+the audit log at what `opc_installation-operations` did, above all new organisations and
+invitations.
+
 **Rotating a webhook secret (ADR 0124 point 8)** keeps the old secret verifying for
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event
 is refused while the platform takes up the new one.

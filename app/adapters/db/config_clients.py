@@ -43,6 +43,9 @@ def _texts(value: Value) -> list[str]:
 async def read_api_clients(session: AsyncSession, box: SecretBox | None) -> tuple[Entity, ...]:
     """Return every API client as a document object, oldest first.
 
+    The operations client is left out: it belongs to no organisation and the environment of each
+    host declares it (ADR 0159).
+
     ``box`` is accepted for the contract of the readers; a client's secret is a hash and
     needs no key.
     """

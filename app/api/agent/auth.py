@@ -63,6 +63,16 @@ SCOPE_DESCRIPTIONS: dict[ApiScope, str] = {
         "participant confirms it through their own message. Reads no personal data and never "
         "says whether the pair matched (ADR 0023 step 2)."
     ),
+    ApiScope.INSTALLATION_STATUS: (
+        "Read the status of the installation: version, update, migrations, worker, job queue, "
+        "update back-ups, certificate, storage. Counts and codes only (ADR 0159). Held by the "
+        "operations client alone."
+    ),
+    ApiScope.ORGANISATIONS_MANAGE: (
+        "Create an organisation, read its name, language and administrator's state, and invite "
+        "its first administrator while it is empty; never changes one that exists (ADR 0159). "
+        "Held by the operations client alone."
+    ),
 }
 """Shown in the OpenAPI spec; the admin portal has its own translated labels."""
 

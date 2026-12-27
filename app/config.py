@@ -33,6 +33,7 @@ from app.domain.connection_health import HealthPolicy
 from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
+from app.domain.operations_client import Declaration, declaration_of
 from app.domain.privacy_statement import valid_privacy_url
 from app.domain.proxy_settings import MAX_NETWORKS, valid_networks
 from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
@@ -709,6 +710,10 @@ class Settings(BaseSettings):
     # Machine API for contact-center bots (ADR 0023). Off: the routes do not exist. On: the
     # superuser still switches it on in the admin portal and registers each client there.
     agent_api_enabled: bool = False
+    # ADR 0159: the operations client of who runs the installation, registered at start-up. The
+    # secret is class A (also as OPERATIONS_CLIENT_SECRET_FILE), its networks class B.
+    operations_client_secret: SecretStr | None = None
+    operations_client_networks: str = ""
     rate_limit_agent_tokens: str = "10/minute"
     rate_limit_agent_calls: str = "120/minute"
     # ADR 0023 step 2: change requests by a bot, named by phone number and appointment code.
@@ -934,7 +939,31 @@ class Settings(BaseSettings):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
         if self.environment == "prod" and self.call_page_held:
             return CALL_PAGE_HELD
+        return self._operations_client_problem()
+
+    def _operations_client_problem(self) -> str | None:
+        """Return why the operations client cannot be registered as declared (ADR 0159)."""
+        try:
+            _ = self.operations_client
+        except ValueError as problem:
+            return str(problem)
         return None
+
+    @property
+    def operations_client(self) -> Declaration | None:
+        """The operations client this host declares, if any (ADR 0159).
+
+        With ``AGENT_API_ENABLED`` off it is declared but nothing can reach it: that switch is an
+        emergency stop, so it must never keep the installation from starting.
+
+        Raises:
+            ValueError: When it is declared wrongly; ``Settings`` refuses that at start-up.
+        """
+        if self.operations_client_secret is None:
+            return None
+        return declaration_of(
+            self.operations_client_secret.get_secret_value(), self.operations_client_networks
+        )
 
     @field_validator("rate_limit_storage_uri")
     @classmethod
