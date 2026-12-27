@@ -26,11 +26,25 @@ export function requireKeycloak(): void {
 }
 
 /**
+ * Whether the login asks for an address first. Without that question the same address shows a
+ * page that moves on to the provider by itself, so wait for whichever of the two comes: a look at
+ * one moment can fall between the two pages.
+ */
+export async function asksForAddress(page: Page): Promise<boolean> {
+  const asked = page.locator('#identifier').waitFor({ timeout: 10_000 }).then(() => true);
+  const left = page
+    .waitForURL((url) => url.pathname !== '/admin/login', { timeout: 10_000 })
+    .then(() => false);
+  // Neither within the time: the rate limiter's refusal page. The caller's next step says so.
+  return Promise.any([asked, left]).catch(() => true);
+}
+
+/**
  * Answer the e-mail-first question (ADR 0083 point 13) when organisation providers route
  * logins; a platform user name such as `super` goes to the platform provider.
  */
 async function passIdentifierPage(page: Page, identifier: string): Promise<void> {
-  if (new URL(page.url()).pathname !== '/admin/login') return;
+  if (!(await asksForAddress(page))) return;
   // The rate limiter answers this address with a refusal page that has no field: say so at once
   // instead of waiting out the test's time limit.
   await expect(

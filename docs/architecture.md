@@ -652,7 +652,7 @@ sequenceDiagram
 
     A->>W: GET /admin/groups/demo (no session)
     W-->>A: 303 /admin/login?next=…
-    W-->>A: 302 to the provider (state, nonce, PKCE S256)
+    W-->>A: page that moves on to the provider (state, nonce, PKCE S256)
     A->>P: sign in
     P-->>A: 302 /admin/callback?code&state
     A->>W: callback
@@ -689,7 +689,7 @@ sequenceDiagram
     A->>W: POST /admin/login (address)
     W->>R: login_provider(address): reserved suffix? routing domain? longest wins
     alt domain of an organisation provider
-        W-->>A: 302 to O (state, nonce, PKCE, login_hint)
+        W-->>A: page that moves on to O (state, nonce, PKCE, login_hint)
         A->>O: sign in
         O-->>A: 302 /admin/callback?code&state&iss
         A->>W: callback (pending login bound to O)
@@ -698,7 +698,7 @@ sequenceDiagram
         W->>R: identity_refusal(email, email_verified): on O's own verified domain?
         W->>W: resolve entitlements confined to O's organisation
     else platform suffix, unknown domain or a user name
-        W-->>A: 302 to P (login_hint), the ordinary login
+        W-->>A: page that moves on to P (login_hint), the ordinary login
     end
     W-->>A: session recording its provider
     Note over W,R: every request: the session's provider still on and allowed, else the session ends

@@ -73,6 +73,12 @@ SAME_ORIGIN = {"sec-fetch-site": "same-origin"}
 """The header of a form the portal posts from its own pages."""
 
 
+def goes_to_provider(response: httpx.Response) -> bool:
+    """Whether the answer is the page that moves on to the fake identity provider by itself."""
+    moves_on = 'http-equiv="refresh" content="0;url=https://idp.test/authorize?x=1"'
+    return response.status_code == 200 and moves_on in response.text
+
+
 class Site:
     """The app, its client, fake identity provider, clock and DNS resolver (ADR 0073)."""
 
@@ -133,7 +139,7 @@ class Site:
         self.idp.next_claims = claims
         # ``platform``: straight to the platform provider, also when domains route (ADR 0083).
         start = await self.client.get("/admin/login", params={"platform": "1"})
-        assert start.status_code == 303
+        assert goes_to_provider(start)
         return await self.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
 
     async def age_login(self, page: str) -> None:
