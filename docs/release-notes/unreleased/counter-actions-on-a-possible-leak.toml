@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Het platform grijpt nu zelf in bij een mogelijk datalek. Bekijkt één medewerker veel contactgegevens (standaard 50 in 24 uur), dan worden alle sessies beëindigd en is echt inloggen nodig. Wordt een API-geheim vanaf een verkeerd netwerk gebruikt, dan worden de tokens ingetrokken. In beide gevallen volgt een melding; de grenzen zijn instelbaar."
+en = "The platform now acts by itself on a possible data leak. When one staff member views many contact details (50 in 24 hours by default), all their sessions end and a real login is needed. When an API secret is used from a wrong network, its tokens are revoked. Both raise an alert, and the limits can be set."

@@ -22,6 +22,7 @@ mode at hand, so the login flow and every request make a ``Principal`` the same 
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 
 from app.domain.authorization import (
@@ -269,6 +270,8 @@ class LoginClaims:
         email: The ``email`` claim, only when the provider called it verified (ADR 0117
             step 10b); personal data. It is written to the staff record at login and is not
             kept in the session.
+        authenticated_at: When the provider says the person really logged in (``auth_time``),
+            which with single sign-on lies before this login (ADR 0158); not kept.
     """
 
     subject: str
@@ -280,6 +283,7 @@ class LoginClaims:
     entitlements: frozenset[str] = frozenset()
     mfa_missing: bool = False
     email: str | None = field(default=None, repr=False)
+    authenticated_at: datetime | None = None
 
 
 def _legacy_roles(claims: LoginClaims, catalogue: RoleCatalogue) -> list[tuple[str, Reach]]:

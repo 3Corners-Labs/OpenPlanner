@@ -35,6 +35,7 @@ from app.domain.alert_model import (
     RenderedAlert,
 )
 from app.domain.alerts import (
+    EVENTS_PER_RULE,
     RULES_BY_ACTION,
     Alert,
     AlertLevel,
@@ -164,6 +165,7 @@ class AlertNotifier:
         repeat: How long before a lasting alert is sent again (``alert_repeat_hours``).
         signal_open: How long a signal stays open after its latest event
             (``signal_open_hours``).
+        depth: How many of the newest events per action are read (``alert_events_read``).
     """
 
     def __init__(
@@ -174,6 +176,7 @@ class AlertNotifier:
         compose: Callable[[Alert, AlertTarget, int, str], RenderedAlert],
         repeat: timedelta | Callable[[], timedelta],
         signal_open: timedelta | Callable[[], timedelta],
+        depth: int | Callable[[], int] = EVENTS_PER_RULE,
     ) -> None:
         """Store the collaborators; the first run is on the first ask."""
         self._uow = uow
@@ -182,6 +185,7 @@ class AlertNotifier:
         self._compose = compose
         self._repeat = repeat
         self._signal_open = signal_open
+        self._depth = depth
         self._ran_at: datetime | None = None
 
     async def run(self) -> int | None:
@@ -192,7 +196,7 @@ class AlertNotifier:
         self._ran_at = now
         repeat = value_of(self._repeat)
         async with self._uow.read() as tx:
-            events = await condition_events(tx, RULES_BY_ACTION)
+            events = await condition_events(tx, RULES_BY_ACTION, value_of(self._depth))
             targets = await tx.all_alert_targets()
             organisations = await tx.list_organisations(Scope(True))
             states = {(s.target_id, s.key): s for s in await tx.alert_delivery_states()}

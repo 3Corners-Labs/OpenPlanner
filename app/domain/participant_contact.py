@@ -20,17 +20,52 @@ as in the audit log; a refused request does not. It never refuses a request: the
 chose an alert on 2026-11-08, so that a planner calling many participants on a bad day is not
 stopped.
 
+Above ``contact_reveals_login_limit`` requests within ``contact_reveals_login_hours`` the
+platform acts by itself (ADR 0158): every session of the person ends, a signal goes out, and the
+contact details show again only after a real login (password or second factor, never single
+sign-on). That login starts a new count. A stolen session stops there; the planner goes on.
+
     reveal  bookings.view  group level  the contact details of one booking of the group
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
 from app.domain.admin import AdminService, require
-from app.domain.authorization import Permission, Principal
+from app.domain.admin_sessions import EndReason
+from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
+from app.domain.authorization import Permission, Principal, Target
 from app.domain.booking import Contact
 from app.domain.lookups import group_booking
-from app.domain.ports import Clock, UnitOfWork
+from app.domain.ports import Clock, Transaction, UnitOfWork
 
 CONTACT_VIEWED = "booking.contact_viewed"
 """The audit detail of a request for a participant's contact details."""
+
+
+PROOF_EVENT = "booking.contact_proof_required"
+"""System event of a person whose sessions ended at the limit (ADR 0158)."""
+
+PROOF_REASON = "contact_limit_reached"
+"""Reason of ``PROOF_EVENT``."""
+
+
+@dataclass(frozen=True)
+class ContactLimit:
+    """How many requests one real login allows (class C, ADR 0158).
+
+    Attributes:
+        requests: Requests by one person (``contact_reveals_login_limit``).
+        period: The period they count over (``contact_reveals_login_hours``).
+    """
+
+    requests: int
+    period: timedelta
+
+
+class LoginProofRequired(Exception):  # noqa: N818 - control flow, the edge starts a login
+    """The person is over the limit and must really log in before contact details show."""
 
 
 class ParticipantContactService:
@@ -41,20 +76,37 @@ class ParticipantContactService:
         clock: Current time, for the audit event.
         admin: Authorises every request, audits refusals, and records each request with its
             hourly alert (``contact_reveals_alert_per_hour``).
+        limit: Returns how many requests one real login allows.
     """
 
-    def __init__(self, uow: UnitOfWork, clock: Clock, admin: AdminService) -> None:
+    def __init__(
+        self,
+        uow: UnitOfWork,
+        clock: Clock,
+        admin: AdminService,
+        limit: Callable[[], ContactLimit],
+    ) -> None:
         """Store the collaborators."""
+        self._limit = limit
         self._uow = uow
         self._clock = clock
         self._admin = admin
 
-    async def reveal(self, principal: Principal, slug: str, booking_id: int) -> Contact | None:
+    async def reveal(
+        self, principal: Principal, slug: str, booking_id: int, proven_at: datetime | None
+    ) -> Contact | None:
         """Return the contact details of one booking of the group, and audit the request.
 
         The audit event is written in the same transaction that reads the booking, so the
         details are only returned once the request is on record; so is the warning when this
         request takes the person above the hourly threshold.
+
+        Args:
+            principal: Who asks.
+            slug: The group.
+            booking_id: The booking.
+            proven_at: When this session's person last really logged in on request; requests
+                before it no longer count against the limit.
 
         Returns:
             The participant's contact, or ``None`` when their personal data have been deleted
@@ -64,6 +116,7 @@ class ParticipantContactService:
             DomainError: ``not_permitted``, ``group_not_found`` (from the authorisation) or
                 ``booking_not_found`` (also for a booking of another group, the same answer as
                 for an unknown id).
+            LoginProofRequired: Over the limit; every session of the person has ended.
         """
         target = require(
             await self._admin.authorize(principal, Permission.BOOKINGS_VIEW, group_slug=slug)
@@ -72,14 +125,57 @@ class ParticipantContactService:
             booking, _ = await group_booking(tx, slug, booking_id)
             if booking.contact is None:
                 return None
-            await self._admin.record_change(
-                tx,
-                self._clock.now(),
-                principal,
-                Permission.BOOKINGS_VIEW,
-                target.organisation,
-                target.group,
-                CONTACT_VIEWED,
-                booking_id=booking_id,
-            )
+            now = self._clock.now()
+            over = await self._over_limit(tx, principal, now, proven_at)
+            if over:
+                await _end_sessions(tx, principal, target, now)
+            else:
+                await self._admin.record_change(
+                    tx,
+                    now,
+                    principal,
+                    Permission.BOOKINGS_VIEW,
+                    target.organisation,
+                    target.group,
+                    CONTACT_VIEWED,
+                    booking_id=booking_id,
+                )
+        if over:  # raised once the ended sessions and the event are stored
+            raise LoginProofRequired
         return booking.contact
+
+    async def _over_limit(
+        self, tx: Transaction, principal: Principal, now: datetime, proven_at: datetime | None
+    ) -> bool:
+        """Whether the person used up the requests that one real login allows."""
+        limit = self._limit()
+        since = now - limit.period
+        if proven_at is not None:
+            since = max(since, proven_at)
+        count = await tx.count_audit_events(
+            Permission.BOOKINGS_VIEW.value,
+            since,
+            actor=principal.subject,
+            outcome=Outcome.SUCCESS,
+        )
+        return count >= limit.requests
+
+
+async def _end_sessions(
+    tx: Transaction, principal: Principal, target: Target, now: datetime
+) -> None:
+    """End every session of the person and put it on record as a signal."""
+    ended = await tx.end_admin_sessions_of(principal.subject, EndReason.PROOF, now)
+    await tx.add_audit_event(
+        AuditEvent(
+            now,
+            SYSTEM_ACTOR,
+            PROOF_EVENT,
+            Outcome.FAILURE,
+            PROOF_REASON,
+            target.organisation,
+            target.group,
+            f"actor:{principal.subject},sessions:{ended}",
+            Source.SYSTEM,
+        )
+    )

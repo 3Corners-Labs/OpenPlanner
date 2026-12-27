@@ -115,6 +115,9 @@ het nummer of het adres belt of mailt u vanuit uw eigen programma.
   oud). Is die van u ouder, dan gaat u eerst langs de inlogpagina en komt u terug op deze
   pagina; kies dan opnieuw **Contactgegevens tonen**. Houdt uw organisatie u ingelogd, dan merkt
   u daar weinig van.
+- Na veel verzoeken (standaard 50 binnen 24 uur) logt het platform u op elk apparaat uit en vraagt
+  het om echt in te loggen, met uw wachtwoord of tweede factor. Daarna gaat u verder met een
+  nieuwe telling. Uw beheerder krijgt een melding. Sla open werk op andere apparaten op tijd op.
 - Met **Contactgegevens verbergen** haalt u ze weer van het scherm, bijvoorbeeld voordat u een
   schermafdruk maakt voor Webex-support.
 - Alleen de knop op de pagina zelf toont ze. Opent u de pagina via een gedeelde link (in een

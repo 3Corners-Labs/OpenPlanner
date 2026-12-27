@@ -66,7 +66,7 @@ from app.domain.admin_session_service import (
     SESSIONS_ENDED_BY_SELF_EVENT,
 )
 from app.domain.alerts import QUEUE_WAIT_EVENT, QUEUE_WAIT_OVER, RECOVERY_EVENT
-from app.domain.api_access import CALL_EVENT, TOKEN_EVENT
+from app.domain.api_access import CALL_EVENT, MISUSE_EVENT, TOKEN_EVENT
 from app.domain.audit import (
     SUBJECT_ACTIONS,
     SYSTEM_ACTOR,
@@ -104,6 +104,7 @@ from app.domain.integration_check import (
 )
 from app.domain.maintenance import OVERDUE_EVENT, MaintenanceReason
 from app.domain.organisations import IDP_KEY_CHANGED as ORGANISATION_IDP_KEY_CHANGED
+from app.domain.participant_contact import PROOF_EVENT
 from app.domain.ports import Clock
 from app.domain.request_log import REQUEST_EVENT
 from app.domain.roles import ROLE_CREATED, ROLE_DELETED, ROLE_UPDATED
@@ -177,6 +178,8 @@ EVENT_LABELS: dict[str, str] = {
     REVIEW_WAITING_EVENT: "audit.event.planner_auto_review_waiting",
     AUTO_PROPOSAL_EVENT: "audit.event.planner_auto_proposal",
     REVEALS_ALERT.action: "audit.event.contact_reveals_alert",
+    PROOF_EVENT: "audit.event.contact_proof_required",
+    MISUSE_EVENT: "audit.event.api_credential_misused",
     # ADR 0049: entitlements and IdP values.
     ENTITLEMENT_REFUSED_EVENT: "audit.event.entitlement_refused",
     ENTITLEMENT_MISMATCH_EVENT: "audit.event.entitlement_mismatch",

@@ -1840,6 +1840,7 @@ class AdminSessionRow(Base):
     last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime())
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     end_reason: Mapped[str | None] = mapped_column(String(16))
+    proven_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class ParticipantLinkSessionRow(Base):

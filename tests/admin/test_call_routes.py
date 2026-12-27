@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import timedelta
 
+import httpx
 import pytest
 
 from app.adapters.db.jobs import SqlJobQueue
@@ -25,7 +26,7 @@ from app.domain.calls import EventKind
 from app.domain.event_context import bind_booking, bind_level, trace_scope
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobType
-from app.domain.participant_contact import CONTACT_VIEWED
+from app.domain.participant_contact import CONTACT_VIEWED, PROOF_EVENT
 from app.domain.ports import RequestRecord
 from app.domain.request_log import RequestEvents
 from app.domain.scheduling import DispatchFallback, DispatchKind
@@ -45,6 +46,7 @@ from tests.support.admin_site import (
     site_uow,
 )
 from tests.support.domain import ADA, FRIDAY_0900, TEST_TOKEN_KEY, book_confirmed
+from tests.support.principals import legacy_claims
 
 
 async def _book_quietly(site: Site, slug: str, contact: ContactInput = ADA) -> int:
@@ -604,6 +606,59 @@ async def test_the_contact_details_need_a_recent_login(site: Site) -> None:
 
     assert "ada@example.org" in shown.text
     assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def _real_login(site: Site, age: timedelta | None) -> httpx.Response:
+    """Come back from the provider with a login made ``age`` ago; ``None``: it does not say."""
+    at = None if age is None else site.clock.now() - age
+    site.idp.next_claims = replace(legacy_claims(GROUP_ADMIN), authenticated_at=at)
+    return await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
+
+
+async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again(
+    settings: Settings, admin_db: str
+) -> None:
+    """ADR 0158: the sessions end, single sign-on is refused, a real login goes on."""
+    limited = settings.model_copy(update={"contact_reveals_login_limit": 2})
+    async with running_site(limited, admin_db) as site:
+        booking_id = await _book(site, "demo")
+        await site.login_as(GROUP_ADMIN)
+        page = f"/admin/groups/demo/bookings/{booking_id}"
+        show = f"{page}?contact=show"
+        for _ in range(2):
+            assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+        stolen = dict(site.client.cookies)
+
+        over = await site.client.get(show, headers=_from(page))
+
+        assert (over.status_code, over.headers["location"]) == (
+            303,
+            "https://idp.test/authorize?x=1",
+        )
+        assert site.idp.fresh[-1] is True
+        assert (await site.client.get(page)).status_code == 303  # the session has ended
+
+        for age in (timedelta(hours=2), None):
+            silent = await _real_login(site, age)
+            assert silent.status_code == 401
+            assert "echt opnieuw inloggen" in silent.text
+            assert (await site.client.get(page)).status_code == 303
+            await site.login_as(GROUP_ADMIN)  # an ordinary login still opens the page
+            again = await site.client.get(show, headers=_from(page))
+            assert again.headers["location"] == "https://idp.test/authorize?x=1"
+
+        site.clock.advance(timedelta(minutes=1))
+        back = await _real_login(site, timedelta())
+        assert (back.status_code, back.headers["location"]) == (303, page)
+        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+
+        site.client.cookies.clear()
+        site.client.cookies.update(stolen)
+        assert (await site.client.get(page)).status_code == 303
+        signals = [e for e in await audit_log(site) if e.action == PROOF_EVENT]
+
+    assert len(signals) == 3
+    assert {(e.group, e.reason) for e in signals} == {("demo", "contact_limit_reached")}
 
 
 async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:

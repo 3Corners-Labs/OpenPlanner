@@ -11,7 +11,7 @@ from datetime import timedelta
 import pytest
 
 from app.domain.admin import AdminService
-from app.domain.api_access import CALL_EVENT, TOKEN_EVENT, ApiAccessService
+from app.domain.api_access import CALL_EVENT, MISUSE_EVENT, TOKEN_EVENT, ApiAccessService
 from app.domain.api_clients import (
     ACCESS_TOKEN_LIFETIME,
     MAX_ACTIVE_TOKENS,
@@ -22,7 +22,7 @@ from app.domain.api_clients import (
     IssuedSecret,
     credential_hash,
 )
-from app.domain.audit import Outcome
+from app.domain.audit import Outcome, Source
 from app.domain.authorization import ApiScope, Role
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.scheduling import Organisation
@@ -75,7 +75,13 @@ def uow() -> InMemoryUnitOfWork:
 
 @pytest.fixture
 def service(uow: InMemoryUnitOfWork, clock: FixedClock) -> ApiAccessService:
-    return ApiAccessService(uow, clock, AdminService(uow, clock), available=True)
+    return ApiAccessService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        available=True,
+        misuse_quiet=lambda: timedelta(hours=1),
+    )
 
 
 async def register(service: ApiAccessService, **overrides: object) -> IssuedSecret:
@@ -214,10 +220,10 @@ async def test_every_credential_problem_looks_the_same_but_is_audited_apart(
     for args, reason in cases:
         error = await refused(service, *args)
         assert (error.code, error.reason) == ("invalid_client", reason)
-        event = uow.state.audit[-1]
+        event = [e for e in uow.state.audit if e.action != MISUSE_EVENT][-1]
         assert (event.action, event.outcome, event.reason) == (TOKEN_EVENT, Outcome.DENIED, reason)
         assert issued.secret not in repr(event)
-    assert uow.state.audit[-3].actor == "anonymous"  # a malformed id is never stored as actor
+    assert uow.state.audit[-4].actor == "anonymous"  # a malformed id is never stored as actor
     assert not uow.state.access_tokens
 
     clock.advance(timedelta(days=181))
@@ -251,11 +257,23 @@ async def test_a_scope_not_granted_is_refused(
 async def test_the_switches_stop_tokens_and_calls(
     uow: InMemoryUnitOfWork, clock: FixedClock, available: bool, enabled: bool
 ) -> None:
-    on = ApiAccessService(uow, clock, AdminService(uow, clock), available=True)
+    on = ApiAccessService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        available=True,
+        misuse_quiet=lambda: timedelta(hours=1),
+    )
     issued = await on.create_client(SUPER, draft(), 180)
     token = await on.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
     uow.state.api_settings = ApiSettings(enabled=enabled)
-    service = ApiAccessService(uow, clock, AdminService(uow, clock), available=available)
+    service = ApiAccessService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        available=available,
+        misuse_quiet=lambda: timedelta(hours=1),
+    )
 
     error = await refused(service, issued.client.client_id, issued.secret, None, INSIDE)
     assert (error.code, error.reason) == ("temporarily_unavailable", "api_disabled")
@@ -297,7 +315,7 @@ async def test_a_stolen_token_from_another_network_is_refused_and_audited(
         await service.authenticate(token.access_token, OUTSIDE, admitted)
 
     assert (caught.value.code, caught.value.reason) == ("invalid_token", "network")
-    event = uow.state.audit[-1]
+    event = [e for e in uow.state.audit if e.action != MISUSE_EVENT][-1]
     assert (event.action, event.outcome, event.reason) == (CALL_EVENT, Outcome.DENIED, "network")
 
 
@@ -512,3 +530,58 @@ async def test_only_the_superuser_deletes_a_client(
 
     assert caught.value.code is ErrorCode.NOT_PERMITTED
     assert issued.client.client_id in uow.state.api_clients
+
+
+# --- the platform acts by itself on a leaked credential (ADR 0158) ---------------------------
+
+
+def misuses(uow: InMemoryUnitOfWork) -> list[str]:
+    """Return the client of every misuse signal, oldest first."""
+    found = [e for e in uow.state.audit if e.action == MISUSE_EVENT]
+    assert all(e.source is Source.SYSTEM and e.outcome is Outcome.FAILURE for e in found)
+    return [e.actor for e in found]
+
+
+async def test_a_secret_from_a_wrong_network_revokes_the_tokens_and_raises_one_signal(
+    service: ApiAccessService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    issued = await register(service, networks=[WXCC_EGRESS])
+    client_id = issued.client.client_id
+    await service.issue_token(client_id, issued.secret, None, INSIDE)
+
+    await refused(service, client_id, issued.secret, None, OUTSIDE)
+    await refused(service, client_id, issued.secret, None, OUTSIDE)
+
+    assert not uow.state.access_tokens
+    assert misuses(uow) == [client_id]
+    assert uow.state.api_clients[client_id].enabled  # the bot itself goes on
+    await service.issue_token(client_id, issued.secret, None, INSIDE)
+
+    clock.advance(timedelta(hours=1, seconds=1))
+    await refused(service, client_id, issued.secret, None, OUTSIDE)
+    assert misuses(uow) == [client_id] * 2
+
+
+async def test_a_token_from_a_wrong_network_revokes_the_tokens_and_raises_the_signal(
+    service: ApiAccessService, uow: InMemoryUnitOfWork
+) -> None:
+    issued = await register(service, networks=[WXCC_EGRESS])
+    token = await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
+
+    with pytest.raises(ApiAuthError):
+        await service.authenticate(token.access_token, OUTSIDE, admitted)
+
+    assert not uow.state.access_tokens
+    assert misuses(uow) == [issued.client.client_id]
+
+
+async def test_a_stranger_who_knows_only_the_client_id_sets_nothing_off(
+    service: ApiAccessService, uow: InMemoryUnitOfWork
+) -> None:
+    issued = await register(service, networks=[WXCC_EGRESS])
+    await service.issue_token(issued.client.client_id, issued.secret, None, INSIDE)
+
+    await refused(service, issued.client.client_id, "ops_guess", None, OUTSIDE)
+
+    assert len(uow.state.access_tokens) == 1
+    assert misuses(uow) == []

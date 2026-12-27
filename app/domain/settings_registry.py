@@ -1252,6 +1252,28 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=168,
     ),
     S(
+        "alert_events_read",
+        K.INT,
+        200,
+        _C,
+        T.OPERATIONS,
+        "How many of the newest events per kind the open alerts are worked out from; raise it "
+        "when many teams have warnings at the same time (ADR 0158).",
+        minimum=50,
+        maximum=2000,
+    ),
+    S(
+        "api_misuse_alert_minutes",
+        K.INT,
+        60,
+        _C,
+        T.OPERATIONS,
+        "At most one signal per API client per this many minutes when its secret or token is "
+        "used from a network that is not allowed; its tokens are revoked each time (ADR 0158).",
+        minimum=5,
+        maximum=1440,
+    ),
+    S(
         "integration_probe_timeout_seconds",
         K.INT,
         60,
@@ -2642,6 +2664,27 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "event warns (ADR 0044 §2).",
         minimum=5,
         maximum=500,
+    ),
+    S(
+        "contact_reveals_login_limit",
+        K.INT,
+        50,
+        _C,
+        T.PLANNER,
+        "Requests for participants' contact details by one person that one real login allows; "
+        "above it their sessions end and they log in with password or second factor (ADR 0158).",
+        minimum=10,
+        maximum=1000,
+    ),
+    S(
+        "contact_reveals_login_hours",
+        K.INT,
+        24,
+        _C,
+        T.PLANNER,
+        "The hours over which contact_reveals_login_limit counts (ADR 0158).",
+        minimum=1,
+        maximum=168,
     ),
     S(
         "queue_refresh_seconds",

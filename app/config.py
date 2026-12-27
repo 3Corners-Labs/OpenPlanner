@@ -404,6 +404,10 @@ class Settings(BaseSettings):
     # ADR 0044 §2: requests for participants' contact details by one person per hour above
     # which a system event warns (never blocks). Class C platform.
     contact_reveals_alert_per_hour: int = Field(default=20, ge=5, le=500)
+    # ADR 0158: requests one real login allows, over how many hours; above it every session of
+    # the person ends and a login with password or second factor follows. Class C platform.
+    contact_reveals_login_limit: int = Field(default=50, ge=10, le=1000)
+    contact_reveals_login_hours: int = Field(default=24, ge=1, le=168)
     # ADR 0072 (announced in ADR 0043): how often the own queue, a claimed booking and the
     # participant's waiting page ask the server for a change. Class C platform.
     queue_refresh_seconds: int = Field(default=10, ge=5, le=60)
@@ -865,6 +869,10 @@ class Settings(BaseSettings):
     alert_repeat_hours: int = Field(default=4, ge=1, le=168)
     # Class C (ADR 0156): how long a signal, which has no end of its own, stays an open alert.
     signal_open_hours: int = Field(default=24, ge=1, le=168)
+    # ADR 0158: how many of the newest events per kind the alerts are worked out from.
+    alert_events_read: int = Field(default=200, ge=50, le=2000)
+    # ADR 0158: one signal per machine client per this many minutes for a leaked credential.
+    api_misuse_alert_minutes: int = Field(default=60, ge=5, le=1440)
 
     @property
     def takes_change_requests(self) -> bool:
