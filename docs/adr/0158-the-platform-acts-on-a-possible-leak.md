@@ -78,9 +78,9 @@ for the token checks.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #1264 | merged |
-| 1 | Above the limit for contact details: end the sessions, force a real login | #1264 | merged |
-| 2 | API credential from a wrong network: revoke the tokens, raise the signal | #1264 | merged |
+| 0 | ADR proposed | #1271 | merged |
+| 1 | Above the limit for contact details: end the sessions, force a real login | #1271 | merged |
+| 2 | API credential from a wrong network: revoke the tokens, raise the signal | #1271 | merged |
 | 3 | API clients without allowed networks: refused for `configuration:transfer`, a finding elsewhere | | planned |
 | 4 | Signals for a configuration export through the API and for change requests that match nothing | | planned |
 | 5 | The sender of an attack burst refused for a limited time | | planned |
