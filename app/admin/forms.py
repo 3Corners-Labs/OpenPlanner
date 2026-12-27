@@ -405,6 +405,8 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.GROUP_ARCHIVED: "admin.form.error.group_archived",
     ErrorCode.CONFIRMATION_MISMATCH: "admin.form.error.confirmation_mismatch",
     ErrorCode.API_CLIENT_ENABLED: "admin.form.error.api_client_enabled",
+    ErrorCode.API_CLIENT_HOST_MANAGED: "admin.form.error.api_client_host_managed",
+    ErrorCode.ORGANISATION_IN_USE: "admin.form.error.organisation_in_use",
     ErrorCode.ORGANISATION_HAS_GROUPS: "admin.form.error.organisation_has_groups",
     ErrorCode.ORGANISATION_HAS_API_CLIENTS: "admin.form.error.organisation_has_api_clients",
     ErrorCode.IDP_KEY_TAKEN: "admin.form.error.idp_key_taken",

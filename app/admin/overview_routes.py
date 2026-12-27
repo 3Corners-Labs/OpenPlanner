@@ -36,7 +36,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.adapters.db.maintenance import measure_storage, storage_limits
+from app.adapters.db.maintenance import graded_storage
 from app.adapters.heartbeat import read_heartbeat
 from app.admin.address_view import address_problem
 from app.admin.alerts import AlertView, alert_views, read_alerts
@@ -81,10 +81,11 @@ from app.domain.integration_health import IntegrationHealthService
 from app.domain.ports import Clock
 from app.domain.queue_service import QueueService
 from app.domain.staff import CREATED_EVENT
-from app.domain.storage import MIB, StorageGrade, assess
+from app.domain.storage import MIB, StorageGrade
 from app.domain.tasks import JobState
 from app.domain.update_service import UpdateNotice
 from app.domain.updates import UpdateStatus
+from app.domain.worker_check import is_fresh
 from app.i18n import BoundGettext
 from app.web.authz_labels import PERMISSION_LABELS
 from app.web.charts import Datum
@@ -567,7 +568,7 @@ async def _status(request: Request, locale: RequestLocale, principal: Principal)
             _("admin.overview.widget.status.worker.unknown"),
             "warning",
         )
-    elif now - beat <= timedelta(seconds=settings.worker_heartbeat_max_age_seconds):
+    elif is_fresh(beat, now, timedelta(seconds=settings.worker_heartbeat_max_age_seconds)):
         worker = StatusRow(
             _("admin.overview.widget.status.worker"),
             _(
@@ -652,11 +653,11 @@ def _storage_row(_: BoundGettext, settings: Settings) -> StatusRow | None:
     Measured here, on the volume the web process shares with the worker; ``None`` when the
     database is not a file that can be measured.
     """
-    usage = measure_storage(settings.database_url)
-    if usage is None:
+    storage = graded_storage(settings)
+    if storage is None:
         return None
-    grade, _reason = assess(usage, storage_limits(settings))
-    text_key, tone = STORAGE_GRADES[grade]
+    usage = storage.usage
+    text_key, tone = STORAGE_GRADES[storage.grade]
     return StatusRow(
         _("admin.overview.widget.status.storage"),
         _(text_key, free=int(usage.free_percent), size=usage.database_bytes // MIB),

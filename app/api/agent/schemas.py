@@ -37,7 +37,9 @@ class ClientInfo(BaseModel):
 
     client_id: str
     name: str
-    organisation: str = Field(description="Slug of the client's organisation.")
+    organisation: str | None = Field(
+        description="Slug of the client's organisation; `null` for the operations client only."
+    )
     groups: list[str] | None = Field(
         description="Group slugs the client is narrowed to; `null` means every group of the "
         "organisation."

@@ -19,10 +19,8 @@ every IPv4 caller in. The two halves of a family (``0.0.0.0/1``, ``128.0.0.0/1``
 on purpose: how wide a list is, is the organisation's choice.
 """
 
-import ipaddress
-
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.networks import NetworkList, networks_of
+from app.domain.networks import NetworkList, lets_a_family_in, networks_of
 
 MAX_WEBHOOK_NETWORKS = 32
 """The most networks one list of allowed webhook source networks holds, a connection's or an
@@ -31,21 +29,6 @@ tool is being used."""
 
 NETWORKS_FIELD = "allowed_networks"
 """``DomainError`` field of a refused list."""
-
-WHOLE_FAMILY_PREFIX = 0
-"""A network with this prefix length covers a whole address family (``0.0.0.0/0``, ``::/0``)."""
-
-MAPPED_IPV4 = ipaddress.IPv6Network("::ffff:0:0/96")
-"""Where an IPv4 address written as IPv6 lives; a network that holds all of it admits every IPv4
-caller."""
-
-
-def _lets_a_family_in(network: str) -> bool:
-    """Return whether ``network`` covers a whole address family or all of ``MAPPED_IPV4``."""
-    parsed = ipaddress.ip_network(network)
-    if parsed.prefixlen == WHOLE_FAMILY_PREFIX:
-        return True
-    return isinstance(parsed, ipaddress.IPv6Network) and MAPPED_IPV4.subnet_of(parsed)
 
 
 def source_networks_of(text: str, *, field: str = NETWORKS_FIELD) -> tuple[str, ...]:
@@ -60,7 +43,7 @@ def source_networks_of(text: str, *, field: str = NETWORKS_FIELD) -> tuple[str, 
             family in (a list that lets everything in is no list).
     """
     found = networks_of(text, maximum=MAX_WEBHOOK_NETWORKS, field=field)
-    if any(_lets_a_family_in(n) for n in found):
+    if any(lets_a_family_in(n) for n in found):
         raise DomainError(ErrorCode.INVALID_CONFIGURATION, field)
     return found
 

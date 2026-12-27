@@ -18,10 +18,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from app.domain import networks as net
-from app.domain.authorization import ApiScope, ClientGrant
+from app.domain.authorization import OPERATIONS_SCOPES, ApiScope, ClientGrant
 from app.domain.errors import DomainError, ErrorCode
 
 CLIENT_ID_PREFIX = "opc_"
+OPERATIONS_CLIENT_ID = f"{CLIENT_ID_PREFIX}installation-operations"
+"""The one client the host declares (ADR 0159); a public name, the same everywhere."""
 SECRET_PREFIX = "ops_"  # noqa: S105  # nosec B105 - a public prefix
 TOKEN_PREFIX = "opa_"  # noqa: S105  # nosec B105 - a public prefix
 _RANDOM_BYTES = 32
@@ -127,7 +129,7 @@ class ClientDraft:
             granted = frozenset(ApiScope(scope) for scope in scopes)
         except ValueError as exc:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "scopes") from exc
-        if not granted:
+        if not granted or granted & OPERATIONS_SCOPES:  # ADR 0159: the host's client only
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "scopes")
         return cls(
             clean,
@@ -146,7 +148,8 @@ class ApiClient:
         id: Database id; ``None`` before it is stored.
         client_id: Public identifier, also the actor in audit events.
         name: Label for the superuser, e.g. "WxCC AI Agent Klantenservice".
-        organisation: Slug of the organisation it belongs to.
+        organisation: Slug of the organisation it belongs to; ``None`` for the operations
+            client (ADR 0159).
         groups: Group slugs it is narrowed to; empty means every group of the organisation.
         scopes: OAuth scopes it holds.
         networks: Allowed source networks (CIDR); empty allows any.
@@ -160,7 +163,7 @@ class ApiClient:
     id: int | None
     client_id: str
     name: str
-    organisation: str
+    organisation: str | None
     groups: frozenset[str]
     scopes: frozenset[ApiScope]
     networks: tuple[str, ...]
@@ -169,6 +172,11 @@ class ApiClient:
     secret_expires_at: datetime
     created_at: datetime
     last_token_at: datetime | None = None
+
+    @property
+    def host_managed(self) -> bool:
+        """Whether the host declares it, so the portal only switches it on and off (ADR 0159)."""
+        return self.organisation is None
 
     @property
     def grant(self) -> ClientGrant:

@@ -101,6 +101,19 @@ def provider_kind(discovery_url: str | None, *, directory_configured: bool = Fal
     return ProviderKind.OWN if discovery_url else ProviderKind.NONE
 
 
+class AdministratorState(StrEnum):
+    """Where an organisation's first administrator stands, for the operations client (ADR 0159)."""
+
+    NONE = "none"
+    """Nobody has the role in this organisation."""
+    INVITED = "invited"
+    """The person got the invitation and has not logged in yet."""
+    ACTIVE = "active"
+    """The person logged in."""
+    DISABLED = "disabled"
+    """Someone switched the account off."""
+
+
 class DirectoryRefusal(StrEnum):
     """Why a requested grant is not written; a code, never user-facing text."""
 

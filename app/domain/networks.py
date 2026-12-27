@@ -239,6 +239,35 @@ def in_any(address: str | None, networks: Sequence[str]) -> bool:
     )
 
 
+WHOLE_FAMILY_PREFIX = 0
+"""A network with this prefix length covers a whole address family (``0.0.0.0/0``, ``::/0``)."""
+
+MAPPED_IPV4 = ipaddress.IPv6Network("::ffff:0:0/96")
+"""Where an IPv4 address written as IPv6 lives; a network that holds all of it admits every IPv4
+caller."""
+
+
+def lets_a_family_in(network: str) -> bool:
+    """Return whether ``network`` covers a whole address family or all of ``MAPPED_IPV4``."""
+    parsed = ipaddress.ip_network(network)
+    if parsed.prefixlen == WHOLE_FAMILY_PREFIX:
+        return True
+    return isinstance(parsed, ipaddress.IPv6Network) and MAPPED_IPV4.subnet_of(parsed)
+
+
+def together_let_a_family_in(networks: Sequence[str]) -> bool:
+    """Return whether ``networks`` together do what ``lets_a_family_in`` says of one.
+
+    So also a family written as its halves (``0.0.0.0/1``, ``128.0.0.0/1``).
+    """
+    parsed = [ipaddress.ip_network(n) for n in networks]
+    joined = [
+        *ipaddress.collapse_addresses(n for n in parsed if isinstance(n, ipaddress.IPv4Network)),
+        *ipaddress.collapse_addresses(n for n in parsed if isinstance(n, ipaddress.IPv6Network)),
+    ]
+    return any(lets_a_family_in(str(n)) for n in joined)
+
+
 def each_within(inner: Sequence[str], outer: Sequence[str]) -> bool:
     """Return whether every network of ``inner`` lies within a network of ``outer``.
 

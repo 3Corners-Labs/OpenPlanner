@@ -11,6 +11,8 @@ locked transaction and is audited with what changed (field names, never values).
     get            organisation.manage   one organisation, for the edit form
     create         organisation.manage   name, slug (fixed from then on), default locale
     update         organisation.manage   name and default locale; slug and branding stay
+    ensure         organisations:manage  the operations client's create (ADR 0159), repeatable
+    described      organisations:manage  one organisation, for the operations client
 
 Deleting an organisation is not offered: it would remove groups and bookings whose personal
 data has its own retention rules (CLAUDE.md, privacy rules).
@@ -20,9 +22,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Protocol
 
-from app.domain.admin import AdminService, record_change, require
+from app.domain.admin import AdminService, record_change, record_client_action, require
 from app.domain.audit import AuditEvent, Outcome
-from app.domain.authorization import Permission, Principal, Scope, scope_for
+from app.domain.authorization import ApiScope, Permission, Principal, Scope, scope_for
 from app.domain.entitlements import is_idp_key
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.ports import Clock, Transaction, UnitOfWork
@@ -139,13 +141,67 @@ class OrganisationService:
                 the field.
         """
         await self._authorize(principal)
-        organisation = Organisation(0, new.name, new.slug, self._locale(new.default_locale))
+        organisation = self._new(new)
         async with self._uow.locked() as tx:
-            if new.slug in RESERVED_SLUGS or await tx.get_organisation(new.slug) is not None:
+            if await tx.get_organisation(new.slug) is not None:
                 raise DomainError(ErrorCode.SLUG_TAKEN, "slug")
             stored = await tx.add_organisation(organisation)
             await self._audit(tx, principal, stored.slug, "create")
         return stored
+
+    async def ensure(self, client_id: str, new: NewOrganisation) -> tuple[Organisation, bool]:
+        """Create an organisation for the operations client, or find the one it made before.
+
+        No permission is checked here: the route needs the scope ``organisations:manage``
+        (ADR 0159). Repeating the call is safe, and an existing organisation never changes.
+
+        Returns:
+            The organisation, and whether this call created it.
+
+        Raises:
+            DomainError: ``slug_taken`` when it exists with another name or language, or
+                ``invalid_configuration`` with the field.
+        """
+        organisation = self._new(new)
+        async with self._uow.locked() as tx:
+            found = await tx.get_organisation(new.slug)
+            same = found is not None and (found.name, found.default_locale) == (
+                organisation.name,
+                organisation.default_locale,
+            )
+            stored = found or await tx.add_organisation(organisation)
+            if not same:
+                await record_client_action(
+                    tx,
+                    self._clock.now(),
+                    client_id,
+                    ApiScope.ORGANISATIONS_MANAGE,
+                    stored.slug,
+                    "create",
+                    refused=ErrorCode.SLUG_TAKEN if found else None,
+                )
+        if found is not None and not same:  # after the commit, so the refusal is recorded
+            raise DomainError(ErrorCode.SLUG_TAKEN, "slug")
+        return stored, found is None
+
+    async def described(self, slug: str) -> Organisation:
+        """Return one organisation for the operations client; its route carries the scope.
+
+        Raises:
+            DomainError: ``organisation_not_found``.
+        """
+        async with self._uow.read() as tx:
+            return await organisation_by_slug(tx, slug)
+
+    def _new(self, new: NewOrganisation) -> Organisation:
+        """Return ``new`` as a valid organisation that is not stored yet.
+
+        Raises:
+            DomainError: ``slug_taken`` for a reserved slug, or ``invalid_configuration``.
+        """
+        if new.slug in RESERVED_SLUGS:
+            raise DomainError(ErrorCode.SLUG_TAKEN, "slug")
+        return Organisation(0, new.name, new.slug, self._locale(new.default_locale))
 
     async def update(
         self, principal: Principal, slug: str, settings: OrganisationSettings

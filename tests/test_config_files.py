@@ -41,17 +41,22 @@ def test_the_file_holds_the_value_without_its_trailing_newline(
 def test_every_bootstrap_secret_accepts_a_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Two of them have a form of their own; the operations client also needs its networks.
+    formed = {
+        "rate_limit_storage_uri": "memory://",
+        "operations_client_secret": f"ops_{'a' * 43}",
+    }
+    monkeypatch.setenv("OPERATIONS_CLIENT_NETWORKS", "198.51.100.0/24")
     for name in FILE_SECRETS:
         path = tmp_path / name
-        path.write_text("memory://" if name == "rate_limit_storage_uri" else f"{name}-value")
+        path.write_text(formed.get(name, f"{name}-value"))
         path.chmod(0o600)
         monkeypatch.setenv(f"{name.upper()}_FILE", str(path))
 
     settings = Settings()
 
     for name in FILE_SECRETS:
-        expected = "memory://" if name == "rate_limit_storage_uri" else f"{name}-value"
-        assert getattr(settings, name).get_secret_value() == expected
+        assert getattr(settings, name).get_secret_value() == formed.get(name, f"{name}-value")
 
 
 def test_both_the_variable_and_its_file_are_refused(
@@ -152,6 +157,7 @@ def test_files_are_only_for_bootstrap_secrets() -> None:
         "session_secret",
         "oidc_client_secret",
         "keycloak_directory_client_secret",
+        "operations_client_secret",
         "rate_limit_storage_uri",
         "database_url",
     }

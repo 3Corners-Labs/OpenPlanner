@@ -382,6 +382,14 @@ class UpdateService:
             DomainError: ``not_permitted``.
         """
         require(await self._admin.authorize(principal, _PERMISSION))
+        return await self.standing()
+
+    async def standing(self) -> UpdateOverview:
+        """Return the same as ``overview`` for a caller whose route carries the right (ADR 0159).
+
+        No permission is checked here, as in ``summary``: the machine API's status route needs
+        the scope ``installation:status``.
+        """
         now = self._clock.now()
         async with self._uow.read() as tx:
             check = await tx.get_release_check()

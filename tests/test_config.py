@@ -413,3 +413,37 @@ def test_production_holds_the_call_page_until_the_host_records_point_18() -> Non
     assert not Settings(**PRODUCTION).embedded_call_production_allowed  # type: ignore[arg-type]
     # The host's record, never a portal value: it switches a protection off (ADR 0042).
     assert not BY_KEY["embedded_call_production_allowed"].in_portal
+
+
+OPERATIONS = {
+    "agent_api_enabled": True,
+    "operations_client_secret": "ops_" + "a" * 43,
+    "operations_client_networks": "198.51.100.0/24",
+}
+
+
+def test_an_operations_client_is_declared_completely_or_not_at_all() -> None:
+    """ADR 0159: a secret without usable networks stops the start."""
+    declared = Settings(environment="dev", **OPERATIONS).operations_client
+    assert declared is not None
+    assert declared.networks == ("198.51.100.0/24",)
+    assert Settings(environment="dev").operations_client is None
+
+
+def test_the_emergency_stop_of_the_api_never_stops_the_installation() -> None:
+    """ADR 0159: AGENT_API_ENABLED=false while the client is declared must still start."""
+    Settings(environment="dev", **{**OPERATIONS, "agent_api_enabled": False})
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        ({"operations_client_secret": "ops_short"}, "OPERATIONS_CLIENT_SECRET must be"),
+        ({"operations_client_networks": ""}, "OPERATIONS_CLIENT_NETWORKS"),
+        ({"operations_client_networks": "0.0.0.0/0"}, "OPERATIONS_CLIENT_NETWORKS"),
+    ],
+)
+def test_an_incomplete_operations_client_is_refused(change: dict[str, object], named: str) -> None:
+    with pytest.raises(ValidationError, match=named) as caught:
+        Settings(environment="dev", **{**OPERATIONS, **change})
+    assert "ops_" + "a" * 43 not in str(caught.value)

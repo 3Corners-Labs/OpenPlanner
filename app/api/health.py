@@ -11,9 +11,9 @@ from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
 from app.adapters.db.engine import is_reachable
-from app.adapters.db.maintenance import measure_storage, storage_limits
+from app.adapters.db.maintenance import graded_storage
 from app.config import Settings
-from app.domain.storage import StorageGrade, assess
+from app.domain.storage import StorageGrade
 
 router = APIRouter(tags=["health"])
 
@@ -41,7 +41,7 @@ async def readiness(request: Request, response: Response) -> HealthStatus:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return HealthStatus(status="unavailable")
     settings: Settings = request.app.state.settings
-    usage = measure_storage(settings.database_url)
-    if usage is not None and assess(usage, storage_limits(settings))[0] is not StorageGrade.OK:
+    storage = graded_storage(settings)
+    if storage is not None and storage.grade is not StorageGrade.OK:
         return HealthStatus(status="degraded")
     return HealthStatus(status="ok")

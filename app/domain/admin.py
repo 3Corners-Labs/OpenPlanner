@@ -31,6 +31,7 @@ from app.domain.audit_export import EXPORT_EVENT, audit_csv
 from app.domain.authorization import (
     LEVELS,
     MATRIX,
+    ApiScope,
     Decision,
     Level,
     Permission,
@@ -706,6 +707,33 @@ async def record_change(
         raise ValueError(f"{alert.action} counts {permission.value}: use AdminService")
     event = _change_event(at, principal, permission, organisation, group, detail, booking_id)
     await tx.add_audit_event(event)
+
+
+async def record_client_action(
+    tx: Transaction,
+    at: datetime,
+    client_id: str,
+    api_scope: ApiScope,
+    organisation: str | None,
+    detail: str = "",
+    *,
+    refused: ErrorCode | None = None,
+) -> None:
+    """Record what an API client did to an organisation, or the ``refused`` attempt.
+
+    The machine's counterpart of ``record_change``: codes in ``detail``, never values.
+    """
+    await tx.add_audit_event(
+        AuditEvent(
+            at,
+            client_id,
+            api_scope.value,
+            Outcome.DENIED if refused else Outcome.SUCCESS,
+            refused.value if refused else "",
+            organisation,
+            detail=detail,
+        )
+    )
 
 
 def _change_event(

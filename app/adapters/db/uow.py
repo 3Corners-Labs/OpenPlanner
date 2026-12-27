@@ -25,6 +25,7 @@ import structlog
 from sqlalchemy import (
     ColumnElement,
     Select,
+    and_,
     case,
     delete,
     func,
@@ -226,6 +227,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    QueueCounts,
     stored_job_values,
 )
 from app.domain.languages import Language
@@ -2262,6 +2264,20 @@ class SqlTransaction(
             )
         )
         return JobCounts(int(failed or 0), int(overdue or 0))
+
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        """Count the jobs of the whole installation by status, in one read (ADR 0159)."""
+        overdue = and_(JobRow.status == _PENDING, JobRow.run_at < overdue_before)
+        states = (JobRow.status == _PENDING, overdue, JobRow.status == _RUNNING)
+        row = (
+            await self._session.execute(
+                select(
+                    *(func.count(case((state, 1))) for state in states),
+                    func.count(case((JobRow.status == JobStatus.FAILED.value, 1))),
+                )
+            )
+        ).one()
+        return QueueCounts(*(int(count) for count in row))
 
     async def get_shortfall_acceptances(
         self, group_id: int, lower: datetime, upper: datetime

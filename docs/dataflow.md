@@ -640,6 +640,20 @@ No personal data flows to the bot. A change request carries the caller's phone n
 appointment code in; both are compared in memory and never stored outside `bookings`. On a
 match the participant, not the bot, gets the message to confirm.
 
+### The operations client (ADR 0159)
+
+```
+host ──OPERATIONS_CLIENT_SECRET, OPERATIONS_CLIENT_NETWORKS──> web (at start) ──> api_clients (secret: SHA-256 only)
+operator's script ──GET /installation──> web: counts, codes, versions and times; no participant, staff or organisation data
+operator's script ──PUT /organisations/{slug}: name, language──> web ──> organisations
+operator's script ──PUT /organisations/{slug}/administrator: first name, last name, email──> web
+    web ──> bundled identity provider (the account) ──> invitation to the administrator's own address
+operator's script <── {organisation, state}: never the name or the address
+```
+
+The administrator's name and address are staff data. They go to the bundled identity provider, as
+with an invitation from the portal (ADR 0095), and OpenPlanner stores, logs and audits neither.
+
 ## Holiday calendars (ADR 0025)
 
 ```

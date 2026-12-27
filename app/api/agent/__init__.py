@@ -8,13 +8,14 @@ superuser's switch in the admin portal then decides whether it answers.
     me, groups, groups/{slug}/availability                   (routes)
     groups/{slug}/change-requests, change-requests/{id}     (change_routes)
     groups/{slug}/readiness                                 (readiness_routes)
+    installation, organisations/{organisation}/...          (operations_routes)
     openapi.json, docs   only while published                (docs)
 """
 
 from fastapi import Depends, FastAPI
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api.agent import change_routes, docs, readiness_routes, routes, token
+from app.api.agent import change_routes, docs, operations_routes, readiness_routes, routes, token
 from app.api.agent.errors import register_errors
 from app.api.maintenance import machine_gate, register_machine_maintenance
 from app.config import AGENT_API_PREFIX as PREFIX
@@ -69,5 +70,6 @@ def create_agent_api() -> FastAPI:
     app.include_router(routes.router)
     app.include_router(change_routes.router)
     app.include_router(readiness_routes.router)
+    app.include_router(operations_routes.router)
     app.include_router(docs.router)
     return app

@@ -678,6 +678,9 @@ class ApiScope(StrEnum):
     # ADR 0023 step 2: ask to cancel or move a booking named by phone number and appointment
     # code; the participant confirms it through their own message. Reads no personal data.
     BOOKINGS_REQUEST_CHANGE = "bookings:request_change"
+    # ADR 0159: the two scopes of the operations client; no other client can hold them.
+    INSTALLATION_STATUS = "installation:status"
+    ORGANISATIONS_MANAGE = "organisations:manage"
 
 
 API_SCOPES: dict[ApiScope, Level] = {
@@ -686,12 +689,20 @@ API_SCOPES: dict[ApiScope, Level] = {
     ApiScope.READINESS_READ: Level.GROUP,
     ApiScope.CONFIGURATION_TRANSFER: Level.GLOBAL,
     ApiScope.BOOKINGS_REQUEST_CHANGE: Level.GROUP,
+    ApiScope.INSTALLATION_STATUS: Level.GLOBAL,
+    ApiScope.ORGANISATIONS_MANAGE: Level.GLOBAL,
 }
 """Every API scope with the level it applies to; documented next to the admin matrix.
 
 A global scope acts on the installation as a whole, whatever organisation registered the
 client (ADR 0089 point 7); a group scope stays inside the client's organisation and groups.
 """
+
+OPERATIONS_SCOPES = frozenset({ApiScope.INSTALLATION_STATUS, ApiScope.ORGANISATIONS_MANAGE})
+"""What the operations client holds, all of it and nothing else (ADR 0159 point 6)."""
+
+GRANTABLE_API_SCOPES = tuple(scope for scope in API_SCOPES if scope not in OPERATIONS_SCOPES)
+"""The scopes a superuser can give to a client, in the order the portal shows them."""
 
 
 class Reason(StrEnum):
@@ -812,14 +823,15 @@ class ClientGrant:
 
     Attributes:
         client_id: Public identifier of the client; used in logs and audit.
-        organisation: Slug of the one organisation the client belongs to.
+        organisation: Slug of the one organisation the client belongs to; ``None`` for the
+            operations client (ADR 0159), which reaches no organisation's teams.
         groups: Slugs of the groups it is narrowed to; empty means every group of the
             organisation.
         scopes: The OAuth scopes it holds.
     """
 
     client_id: str
-    organisation: str
+    organisation: str | None
     groups: frozenset[str]
     scopes: frozenset[ApiScope]
 
