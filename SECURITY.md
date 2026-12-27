@@ -54,7 +54,7 @@ with no fixed release, and every finding is ranked by CISA's Known Exploited Vul
 catalogue, its EPSS score, its severity and whether a fix exists (ADR 0155). We aim to answer a
 known-exploited vulnerability the same day, a likely or unfixable severe one within 7 days and
 another high one within 30 days. An exception is recorded with its reason and end date; today that
-is two findings in the search module of SQLite, which OpenPlanner does not use (ADR 0156).
+is two findings in the search module of SQLite, which OpenPlanner does not use (ADR 0157).
 
 The image runs as a non-root user (uid 10001) with a read-only root filesystem; only the data
 volume is writable.

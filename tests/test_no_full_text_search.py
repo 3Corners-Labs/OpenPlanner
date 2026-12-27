@@ -1,4 +1,4 @@
-"""The application uses no full-text search of SQLite (ADR 0156 point 3).
+"""The application uses no full-text search of SQLite (ADR 0157 point 3).
 
 Two vulnerabilities in FTS5 wait for a fix because nothing here reaches that code. A table or a
 query that does ends that reason, so it fails here first.
@@ -22,7 +22,7 @@ def test_no_code_or_migration_uses_full_text_search() -> None:
     files = [*(REPO / "app").rglob("*.py"), *(REPO / "migrations").rglob("*.py")]
     assert files
     found = [str(f.relative_to(REPO)) for f in files if uses(f.read_text(encoding="utf-8"))]
-    assert found == [], "ADR 0156 point 3 lets two FTS5 vulnerabilities wait only while unused"
+    assert found == [], "ADR 0157 point 3 lets two FTS5 vulnerabilities wait only while unused"
 
 
 @pytest.mark.parametrize(

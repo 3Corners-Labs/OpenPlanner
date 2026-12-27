@@ -33,7 +33,7 @@ ARG MIN_UPGRADE_FROM="1.0.0"
 # Alpine's security updates the base tag does not carry yet, pinned: BusyBox
 # (CVE-2026-38753, CVE-2026-38755, CVE-2026-124747), Kerberos (CVE-2026-155441) and SQLite
 # (CVE-2026-119586). SQLite's CVE-2026-154739 and CVE-2026-154740 have no fix yet and wait for
-# it (ADR 0156). A later update removes the pinned version from the mirror; then raise
+# it (ADR 0157). A later update removes the pinned version from the mirror; then raise
 # or drop the line.
 RUN apk add --no-cache \
       busybox=1.38.0-r13 \
