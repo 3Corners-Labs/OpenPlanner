@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from app.domain.activity_alert import REVEALS_ALERT
+from app.domain.api_access import MISUSE_EVENT
 from app.domain.audit import AuditEvent, AuditFilter, Outcome, Source
 from app.domain.authorization import (
     LEVELS,
@@ -50,6 +51,7 @@ from app.domain.connection_health import WEBHOOKS_MISSING, HealthState
 from app.domain.flow_check import FLOW_EVENT
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
+from app.domain.participant_contact import PROOF_EVENT
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
@@ -82,7 +84,7 @@ WORKER_STALE = "stale"
 """Reason of the worker alert."""
 
 EVENTS_PER_RULE = 200
-"""Newest events read per condition action; enough for the latest of every key in reach."""
+"""Newest events read per action when the caller names no number (``alert_events_read``)."""
 
 MAX_DISMISSED = 20
 """Closed banner alerts remembered per session; the oldest is forgotten first."""
@@ -204,6 +206,9 @@ SIGNAL_RULES: tuple[AlertRule, ...] = (
     AlertRule(TENANT_BOUNDARY, Permission.SETTINGS_PLATFORM_VIEW),
     # ADR 0129 step 4: one caller had many findings of the proxy's WAF.
     AlertRule(WAF_BURST, Permission.SETTINGS_PLATFORM_VIEW),
+    # ADR 0158: the platform ended a person's sessions, or a machine client's tokens.
+    AlertRule(PROOF_EVENT, Permission.AUDIT_VIEW),
+    AlertRule(MISUSE_EVENT, Permission.SETTINGS_PLATFORM_VIEW),
 )
 """Every event that raises an alert by itself (ADR 0156). None has a ``subject``: the alert's
 key is stored per delivery, and the person in a detail does not belong there."""
@@ -435,17 +440,21 @@ class AlertService:
         heartbeat_max_age: Returns how old the heartbeat may be before the worker counts as down.
         signal_open: Returns how long a signal stays open after its latest event
             (``signal_open_hours``).
+        depth: Returns how many of the newest events per action are read
+            (``alert_events_read``).
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         uow: UnitOfWork,
         clock: Clock,
         heartbeat: Callable[[], datetime | None],
         heartbeat_max_age: Callable[[], timedelta],
         signal_open: Callable[[], timedelta],
+        depth: Callable[[], int] = lambda: EVENTS_PER_RULE,
     ) -> None:
         """Store the collaborators."""
+        self._depth = depth
         self._uow = uow
         self._clock = clock
         self._heartbeat = heartbeat
@@ -465,7 +474,7 @@ class AlertService:
                 if scope is None:
                     continue
                 narrow = AuditFilter(source=Source.SYSTEM, action=rule.action)
-                entries = await tx.list_audit_events(scope, EVENTS_PER_RULE, narrow)
+                entries = await tx.list_audit_events(scope, self._depth(), narrow)
                 events.extend(entry.event for entry in entries)
         now = self._clock.now()
         alerts = open_alerts(events, now, self._signal_open())
@@ -475,13 +484,15 @@ class AlertService:
         return alerts
 
 
-async def condition_events(tx: Transaction, actions: Iterable[str]) -> list[AuditEvent]:
+async def condition_events(
+    tx: Transaction, actions: Iterable[str], depth: int = EVENTS_PER_RULE
+) -> list[AuditEvent]:
     """Return the newest events of each condition action, in every scope (a system reader)."""
     events: list[AuditEvent] = []
     for action in actions:
         entries = await tx.list_audit_events(
             Scope(everything=True),
-            EVENTS_PER_RULE,
+            depth,
             AuditFilter(source=Source.SYSTEM, action=action),
         )
         events.extend(entry.event for entry in entries)

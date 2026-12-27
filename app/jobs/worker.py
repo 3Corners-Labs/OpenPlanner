@@ -538,6 +538,7 @@ async def run_with(
         ),
         lambda: timedelta(hours=live.settings.alert_repeat_hours),
         lambda: timedelta(hours=live.settings.signal_open_hours),
+        lambda: live.settings.alert_events_read,
     )
     # ADR 0117 point 16: the digest mails of the usage reports, to staff who hold reports.view.
     digest_texts = Translator(load_catalogues(), CachedTextOverrides(uow))

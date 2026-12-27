@@ -17135,3 +17135,36 @@ msgstr "Many attack attempts from one caller"
 
 msgid "admin.alerts.text.waf_burst"
 msgstr "At {time}, the proxy's firewall had seen many suspicious requests from one caller in a short time. Check in the log whether they were stopped."
+
+msgid "settings.field.contact_reveals_login_limit.label"
+msgstr "Contact details per person before a real login is needed"
+
+msgid "settings.field.contact_reveals_login_hours.label"
+msgstr "Period for that limit (hours)"
+
+msgid "settings.field.alert_events_read.label"
+msgstr "Events per kind read for the alerts"
+
+msgid "settings.field.api_misuse_alert_minutes.label"
+msgstr "At most one alert on a leaked API secret per (minutes)"
+
+msgid "admin.login_refused.not_proven"
+msgstr "This step needs a real login, with your password or second factor. Your login service did not do that or did not report it. Try again; if it fails again, ask your administrator."
+
+msgid "admin.alerts.source.contact_proof"
+msgstr "Sessions ended after many contact details at {group}"
+
+msgid "admin.alerts.text.contact_proof"
+msgstr "At {time}, one staff member passed the limit for contact details. All their sessions were ended; contact details show again only after a real login. Ask them whether this is right; if not, suspend the account."
+
+msgid "admin.alerts.source.api_misuse"
+msgstr "API secret used from a wrong network"
+
+msgid "admin.alerts.text.api_misuse"
+msgstr "At {time}, a valid secret or token of an API client was used from a network that is not allowed. It was refused and the client's tokens were revoked. Replace the secret, or change the allowed networks if the client has moved."
+
+msgid "audit.event.contact_proof_required"
+msgstr "Sessions ended after many requests for contact details"
+
+msgid "audit.event.api_credential_misused"
+msgstr "API secret or token used from a wrong network"

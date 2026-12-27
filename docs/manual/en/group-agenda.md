@@ -110,6 +110,9 @@ number or the address calls or mails from your own program.
 - They need a recent login, as a change does (at most 60 minutes old by default). If yours is
   older, you go through the login first and come back to this page; then choose **Show contact
   details** again. If your organisation keeps you signed in, you notice little of it.
+- After many requests (50 within 24 hours by default) the platform signs you out on every device
+  and asks for a real login, with your password or second factor. Then you go on with a new count.
+  Your administrator gets an alert. Save open work on other devices in time.
 - **Hide contact details** takes them off the screen again, for example before you take a
   screenshot for Webex support.
 - Only the button on the page itself shows them. When you open the page through a shared link

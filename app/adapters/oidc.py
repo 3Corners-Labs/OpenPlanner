@@ -24,6 +24,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote_plus, urlencode
 
@@ -218,6 +219,7 @@ def login_claims(
     name = claims.get("name") or claims.get("preferred_username") or claims["sub"]
     found = LoginClaims(
         email=verified_email(claims),
+        authenticated_at=_auth_time(claims.get("auth_time")),
         subject=subject,
         display_name=str(name)[:200],
         roles=roles,
@@ -229,6 +231,16 @@ def login_claims(
     if log_lockout:  # a dry run's verdict is audited, not logged as a lockout
         _log_lockout(claims, mapping, found, len(seen))
     return found
+
+
+def _auth_time(value: object) -> datetime | None:
+    """Return the ``auth_time`` claim (OIDC Core §2, seconds), or ``None`` when it is no time."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        return datetime.fromtimestamp(value, UTC)
+    except (OverflowError, ValueError, OSError):
+        return None
 
 
 MAX_LOGGED_CLAIMS = 50

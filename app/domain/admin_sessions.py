@@ -37,6 +37,7 @@ class EndReason(StrEnum):
     SECRET_ROTATED = "secret_rotated"  # noqa: S105  # nosec B105 - a reason name, not a secret
     CLI = "cli"
     REJECTED = "rejected"
+    PROOF = "proof_required"
 
 
 AUDITED_REASONS = frozenset(
@@ -85,6 +86,8 @@ class AdminSession:
         last_seen_at: Last write of activity (at most every ``seen_interval``).
         ended_at: When it ended, or ``None`` while it lives.
         end_reason: Why it ended, or ``None``.
+        proven_at: When the person last really logged in on request, password or second factor
+            included (ADR 0158), or ``None``; an ordinary login may be single sign-on.
     """
 
     id_hash: str
@@ -95,6 +98,7 @@ class AdminSession:
     last_seen_at: datetime
     ended_at: datetime | None = None
     end_reason: EndReason | None = None
+    proven_at: datetime | None = None
 
 
 def new_sid() -> str:

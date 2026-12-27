@@ -17148,3 +17148,36 @@ msgstr "Veel aanvalspogingen van één afzender"
 
 msgid "admin.alerts.text.waf_burst"
 msgstr "De firewall van de proxy zag op {time} veel verdachte verzoeken van één afzender in korte tijd. Bekijk in het log of ze zijn tegengehouden."
+
+msgid "settings.field.contact_reveals_login_limit.label"
+msgstr "Contactgegevens per persoon voordat opnieuw echt inloggen nodig is"
+
+msgid "settings.field.contact_reveals_login_hours.label"
+msgstr "Periode voor die grens (uren)"
+
+msgid "settings.field.alert_events_read.label"
+msgstr "Aantal gebeurtenissen per soort voor de meldingen"
+
+msgid "settings.field.api_misuse_alert_minutes.label"
+msgstr "Hooguit één melding over een gelekt API-geheim per (minuten)"
+
+msgid "admin.login_refused.not_proven"
+msgstr "Voor deze stap moet u echt opnieuw inloggen, met uw wachtwoord of tweede factor. Uw inlogdienst deed dat niet of meldde het niet. Probeer het opnieuw; lukt het weer niet, vraag dan uw beheerder."
+
+msgid "admin.alerts.source.contact_proof"
+msgstr "Sessies beëindigd na veel contactgegevens bij {group}"
+
+msgid "admin.alerts.text.contact_proof"
+msgstr "Eén medewerker kwam op {time} boven de grens voor contactgegevens. Alle sessies van deze medewerker zijn beëindigd; contactgegevens tonen kan pas weer na echt inloggen. Vraag de medewerker of dit klopt; zo niet, blokkeer dan het account."
+
+msgid "admin.alerts.source.api_misuse"
+msgstr "API-geheim gebruikt vanaf een verkeerd netwerk"
+
+msgid "admin.alerts.text.api_misuse"
+msgstr "Om {time} werd een geldig geheim of token van een API-client gebruikt vanaf een netwerk dat niet is toegestaan. Het is geweigerd en de tokens van de client zijn ingetrokken. Vernieuw het geheim, of pas de toegestane netwerken aan als de client is verhuisd."
+
+msgid "audit.event.contact_proof_required"
+msgstr "Sessies beëindigd na veel verzoeken om contactgegevens"
+
+msgid "audit.event.api_credential_misused"
+msgstr "API-geheim of token gebruikt vanaf een verkeerd netwerk"

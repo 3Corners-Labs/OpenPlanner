@@ -7,25 +7,38 @@ import pytest
 
 from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.admin import AdminService
+from app.domain.admin_session_service import AdminSessionService
+from app.domain.admin_sessions import SessionPolicy
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Principal
+from app.domain.entitlements import LoginClaims
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.participant_contact import CONTACT_VIEWED, ParticipantContactService
+from app.domain.participant_contact import (
+    CONTACT_VIEWED,
+    PROOF_EVENT,
+    ContactLimit,
+    LoginProofRequired,
+    ParticipantContactService,
+)
 from app.domain.services import BookingService
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import AUDITOR, GROUP_ADMIN, ORG_ADMIN, OTHER_TEAM
 from tests.support.domain import book
 
+POLICY = SessionPolicy(timedelta(hours=8), timedelta(hours=1), timedelta(minutes=5), 5)
+
 ADA_VALUES = ("Ada", "Lovelace", "ada@example.org", "612345678")
 """Ada's name, address and the digits of her number: none of them may reach an audit event."""
 
 
 def _service(
-    uow: InMemoryUnitOfWork, clock: FixedClock, alert_per_hour: int = 20
+    uow: InMemoryUnitOfWork, clock: FixedClock, alert_per_hour: int = 20, limit: int = 500
 ) -> ParticipantContactService:
     admin = AdminService(uow, clock, alert_thresholds={REVEALS_ALERT: alert_per_hour})
-    return ParticipantContactService(uow, clock, admin)
+    return ParticipantContactService(
+        uow, clock, admin, lambda: ContactLimit(limit, timedelta(hours=24))
+    )
 
 
 @pytest.fixture
@@ -46,8 +59,8 @@ async def test_each_request_shows_the_contact_and_is_audited_without_the_data(
 ) -> None:
     booking_id = await _book(bookings)
 
-    first = await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
-    again = await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
+    first = await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    again = await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
 
     assert first is not None
     assert again == first
@@ -70,7 +83,7 @@ async def test_a_booking_of_another_group_is_not_found_through_this_group(
     other = await _book(bookings, "andere-team")
 
     with pytest.raises(DomainError) as caught:
-        await contacts.reveal(GROUP_ADMIN, "demo", other)
+        await contacts.reveal(GROUP_ADMIN, "demo", other, None)
 
     assert caught.value.code is ErrorCode.BOOKING_NOT_FOUND
     assert _views(uow) == []
@@ -80,7 +93,7 @@ async def test_an_unknown_booking_is_not_found(
     contacts: ParticipantContactService, uow: InMemoryUnitOfWork
 ) -> None:
     with pytest.raises(DomainError) as caught:
-        await contacts.reveal(GROUP_ADMIN, "demo", 999)
+        await contacts.reveal(GROUP_ADMIN, "demo", 999, None)
 
     assert caught.value.code is ErrorCode.BOOKING_NOT_FOUND
     assert _views(uow) == []
@@ -96,7 +109,7 @@ async def test_without_bookings_view_on_the_group_nothing_is_shown_and_the_denia
     booking_id = await _book(bookings)
 
     with pytest.raises(DomainError) as caught:
-        await contacts.reveal(principal, "demo", booking_id)
+        await contacts.reveal(principal, "demo", booking_id, None)
 
     assert caught.value.code is ErrorCode.NOT_PERMITTED
     assert _views(uow) == []
@@ -113,7 +126,7 @@ async def test_after_the_purge_there_is_nothing_to_show_and_nothing_is_audited(
     async with uow.locked() as tx:
         await tx.purge_personal_data(booking_id, clock.now())
 
-    assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id) is None
+    assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None) is None
     assert _views(uow) == []
 
 
@@ -130,7 +143,7 @@ async def test_the_request_past_the_hourly_limit_raises_one_system_event_and_sti
     contacts = _service(uow, clock, alert_per_hour=2)
     booking_id = await _book(bookings)
 
-    shown = [await contacts.reveal(GROUP_ADMIN, "demo", booking_id) for _ in range(4)]
+    shown = [await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None) for _ in range(4)]
 
     assert None not in shown
     (alert,) = _alerts(uow)
@@ -157,9 +170,9 @@ async def test_requests_older_than_an_hour_no_longer_count(
     contacts = _service(uow, clock, alert_per_hour=1)
     booking_id = await _book(bookings)
 
-    await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
     clock.advance(timedelta(hours=1, seconds=1))
-    await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
 
     assert _alerts(uow) == []
 
@@ -172,8 +185,8 @@ async def test_only_shown_contact_details_count_not_a_refused_request(
     other = await _book(bookings, "andere-team")
 
     with pytest.raises(DomainError):
-        await contacts.reveal(GROUP_ADMIN, "andere-team", other)
-    await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
+        await contacts.reveal(GROUP_ADMIN, "andere-team", other, None)
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
 
     assert [(e.action, e.outcome) for e in uow.state.audit if e.actor == "g-1"] == [
         ("bookings.view", Outcome.DENIED),
@@ -188,9 +201,65 @@ async def test_each_person_is_counted_on_their_own(
     contacts = _service(uow, clock, alert_per_hour=1)
     booking_id = await _book(bookings)
 
-    await contacts.reveal(GROUP_ADMIN, "demo", booking_id)
-    await contacts.reveal(ORG_ADMIN, "demo", booking_id)
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    await contacts.reveal(ORG_ADMIN, "demo", booking_id, None)
     assert _alerts(uow) == []
 
-    await contacts.reveal(ORG_ADMIN, "demo", booking_id)
+    await contacts.reveal(ORG_ADMIN, "demo", booking_id, None)
     assert [e.detail for e in _alerts(uow)] == ["actor:o-1,reveals:2"]
+
+
+# --- the limit per real login (ADR 0158) ----------------------------------------------------
+
+
+async def test_at_the_limit_every_session_ends_and_nothing_shows(
+    bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    contacts = _service(uow, clock, limit=2)
+    booking_id = await _book(bookings)
+    for subject in (GROUP_ADMIN.subject, GROUP_ADMIN.subject, ORG_ADMIN.subject):
+        claims = LoginClaims(subject, "x")
+        await AdminSessionService(uow, clock).start(claims, "platform", POLICY)
+    for _ in range(2):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+
+    assert len(_views(uow)) == 2
+    live = [s.subject for s in uow.state.admin_sessions if s.ended_at is None]
+    assert live == [ORG_ADMIN.subject]
+    signals = [e for e in uow.state.audit if e.action == PROOF_EVENT]
+    assert [(e.actor, e.group, e.detail, e.source) for e in signals] == [
+        (SYSTEM_ACTOR, "demo", "actor:g-1,sessions:2", Source.SYSTEM)
+    ]
+
+
+async def test_a_real_login_starts_a_new_count_for_that_session_only(
+    bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """The stolen session (no proof of its own) stays stopped while the person goes on."""
+    contacts = _service(uow, clock, limit=2)
+    booking_id = await _book(bookings)
+    for _ in range(2):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    clock.advance(timedelta(minutes=1))
+    proven = clock.now()
+
+    assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven) is not None
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven) is not None
+    with pytest.raises(LoginProofRequired):
+        await contacts.reveal(GROUP_ADMIN, "demo", booking_id, proven)
+
+
+async def test_requests_older_than_the_period_no_longer_count_against_the_limit(
+    bookings: BookingService, uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    contacts = _service(uow, clock, limit=1)
+    booking_id = await _book(bookings)
+    await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None)
+    clock.advance(timedelta(hours=24, seconds=1))
+
+    assert await contacts.reveal(GROUP_ADMIN, "demo", booking_id, None) is not None

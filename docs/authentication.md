@@ -47,7 +47,9 @@ included, creates a new session and ends the one the browser brought; at most
 `admin_max_sessions_per_person` (5) run at once. Changes need a login younger than
 `admin_reauth_minutes` (60 min, ADR 0015), and so does showing a participant's name,
 email address and phone number on the booking page
-(ADR 0156 step 2).
+(ADR 0156 step 2). Above
+`contact_reveals_login_limit` requests the person's sessions end and only a real login counts: the
+provider gets `prompt=login` and `max_age=0` and must send a fresh `auth_time` (ADR 0158).
 
 **How strong.** OpenPlanner does not run the authentication factor; the strength is that of the
 IdP's own policy. It can require proof of a second factor: with the second-factor requirement on

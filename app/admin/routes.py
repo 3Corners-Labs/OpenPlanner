@@ -100,6 +100,7 @@ from app.admin.authz import (
     AdminContext,
     LoginRequired,
     MaintenanceRefused,
+    ProofRequired,
     ReauthRequired,
     RequirePermission,
     admin_service,
@@ -189,6 +190,12 @@ from app.web.templates import render
 router = APIRouter(prefix="/admin", include_in_schema=False)
 log = structlog.get_logger()
 
+NOT_PROVEN = "login_not_proven"
+"""Reason of a login that had to be a real one but was not, or whose provider does not say."""
+
+PROOF_LEEWAY = timedelta(seconds=60)
+"""Difference allowed between the provider's clock and ours; fixed, as the token checks have it."""
+
 LOGIN_REFUSED_TEXTS: dict[str, str] = {
     AMBIGUOUS_CLAIMS: "admin.login_refused.ambiguous_claims",
     TOO_MANY_ENTITLEMENTS: "admin.login_refused.too_many_entitlements",
@@ -198,6 +205,8 @@ LOGIN_REFUSED_TEXTS: dict[str, str] = {
     EMAIL_NOT_VERIFIED: "admin.login_refused.email_not_verified",
     EMAIL_DOMAIN_MISMATCH: "admin.login_refused.email_domain_mismatch",
     "issuer_mismatch": "admin.login_refused.issuer_mismatch",
+    # ADR 0158: a login that had to be a real one came back through single sign-on.
+    NOT_PROVEN: "admin.login_refused.not_proven",
 }
 """What the error page says per refusal reason of the login service (ADR 0049)."""
 
@@ -430,6 +439,8 @@ async def callback(
         await report(request, LOGIN_EVENT, error.code, actor=ANONYMOUS)
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
+    if not _proof_holds(pending, claims):
+        return await _refuse_unproven(request, locale, claims)
     if claims.mfa_missing:  # ADR 0100: the provider's policy is "record"; the login goes on
         await report(
             request,
@@ -448,7 +459,12 @@ async def callback(
         return _message(request, locale, 403, "admin.login_failed.title", text)
     principal = outcome.principal
     await start_session(
-        request, session_service(request), outcome.session_claims, key, session_policy(request)
+        request,
+        session_service(request),
+        outcome.session_claims,
+        key,
+        session_policy(request),
+        proven="proof_from" in pending,
     )
     log.info("admin.login", actor=principal.subject, roles=role_keys(principal))
     if trial is not None and tried is not None:
@@ -456,6 +472,47 @@ async def callback(
         tried_principal = (await logins.preview(tried, prefix)).principal
         return await _finish_login_trial(request, principal, trial, tried_principal)
     return RedirectResponse(safe_next(pending.get("next")), status_code=303)
+
+
+def _proof_holds(pending: dict[str, str], claims: LoginClaims) -> bool:
+    """Whether a login that had to be a real one was (ADR 0158); true for every other login.
+
+    The provider was asked with ``prompt=login`` and ``max_age=0``, so it must send
+    ``auth_time`` (OIDC Core §2). One that ignores the question or sends none fails closed.
+    """
+    asked = pending.get("proof_from")
+    if asked is None:
+        return True
+    at = claims.authenticated_at
+    return at is not None and at >= datetime.fromisoformat(asked) - PROOF_LEEWAY
+
+
+async def _refuse_unproven(request: Request, locale: Locale, claims: LoginClaims) -> Response:
+    """Put the refused login on record and say what to do."""
+    await report(request, LOGIN_EVENT, NOT_PROVEN, actor=claims.subject)
+    text = LOGIN_REFUSED_TEXTS[NOT_PROVEN]
+    return _message(request, locale, 401, "admin.login_failed.title", text)
+
+
+async def _start_proof(request: Request, next_path: str) -> Response:
+    """Send the person to their own provider for a real login (ADR 0158).
+
+    The session has ended on the server, but this request still knows its provider.
+    """
+    locale = resolve_locale(request)
+    own = await _session_provider(request)
+    key, provider = own if own is not None else (PLATFORM, _identity_provider(request))
+    if provider is None:
+        return _message(
+            request, locale, 503, "admin.not_configured.title", "admin.not_configured.text"
+        )
+    try:
+        start = await provider.start_login(_callback_url(request), fresh=True)
+    except IdentityError:
+        return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
+    now = _clock(request).now()
+    save_login_start(request, start, safe_next(next_path), key, proof_from=now)
+    return RedirectResponse(start.url, status_code=303)
 
 
 async def _finish_organisation_login(  # noqa: PLR0913
@@ -492,6 +549,8 @@ async def _finish_organisation_login(  # noqa: PLR0913
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
     claims = found.claims
+    if not _proof_holds(pending, claims):
+        return await _refuse_unproven(request, locale, claims)
     if claims.mfa_missing:
         await report(
             request,
@@ -507,7 +566,12 @@ async def _finish_organisation_login(  # noqa: PLR0913
         text = LOGIN_REFUSED_TEXTS.get(refused.reason, "admin.login_failed.text")
         return _message(request, locale, 403, "admin.login_failed.title", text)
     await start_session(
-        request, session_service(request), outcome.session_claims, key, session_policy(request)
+        request,
+        session_service(request),
+        outcome.session_claims,
+        key,
+        session_policy(request),
+        proven="proof_from" in pending,
     )
     log.info("admin.login", actor=outcome.principal.subject, roles=role_keys(outcome.principal))
     return RedirectResponse(safe_next(pending.get("next")), status_code=303)
@@ -879,7 +943,11 @@ def register_admin(app: FastAPI) -> None:
         target = quote(safe_next(next_path), safe="/")
         return RedirectResponse(f"/admin/login?next={target}", status_code=303)
 
+    async def proof_required(request: Request, exc: Exception) -> Response:
+        return await _start_proof(request, getattr(exc, "next_path", "/admin/"))
+
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {
+        ProofRequired: proof_required,
         LoginRequired: login_required,
         AccessDenied: access_denied,
         MaintenanceRefused: maintenance_refused,

@@ -34,10 +34,17 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.live_settings import LiveSettings
-from app.admin.authz import AdminContext, RequirePermission, can_function, require_recent_login
+from app.admin.authz import (
+    AdminContext,
+    ProofRequired,
+    RequirePermission,
+    can_function,
+    require_recent_login,
+)
 from app.admin.forms import moment_label, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
 from app.admin.pages import Locale, SameOrigin, admin_moment
+from app.admin.session import current_session
 from app.admin.simulator_routes import simulator_view
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission
@@ -57,7 +64,7 @@ from app.domain.form_fields import Purpose, labelled_answers
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import OPEN_STATUSES, RETRYABLE_JOBS, JobStatus, JobSummary, JobType
 from app.domain.journey import JourneyStep, journey, problems_only
-from app.domain.participant_contact import ParticipantContactService
+from app.domain.participant_contact import LoginProofRequired, ParticipantContactService
 from app.domain.ports import Clock
 from app.domain.request_log import request_fields
 from app.domain.scheduling import Group
@@ -426,7 +433,13 @@ async def booking_detail(
     shown, deleted = None, booking.contact is None
     if contact == SHOW_CONTACT and not deleted and from_this_page(request):
         require_recent_login(request)  # ADR 0156 step 2: as for a change
-        shown = await participant_contacts(request).reveal(context.principal, slug, booking_id)
+        session = current_session(request)
+        try:
+            shown = await participant_contacts(request).reveal(
+                context.principal, slug, booking_id, session.proven_at if session else None
+            )
+        except LoginProofRequired as over:
+            raise ProofRequired(f"/admin/groups/{slug}/bookings/{booking_id}") from over
         deleted = shown is None  # deleted since the timeline was read
     return group_page(
         request,

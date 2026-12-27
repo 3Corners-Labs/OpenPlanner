@@ -36,6 +36,8 @@ SETTING_LABELS: dict[str, str] = {
     "integration_probe_timeout_seconds": "settings.field.integration_probe_timeout_seconds.label",
     "contact_center_check_session_days": "settings.field.contact_center_check_session_days.label",
     "alert_repeat_hours": "settings.field.alert_repeat_hours.label",
+    "alert_events_read": "settings.field.alert_events_read.label",
+    "api_misuse_alert_minutes": "settings.field.api_misuse_alert_minutes.label",
     "signal_open_hours": "settings.field.signal_open_hours.label",
     "task_reconcile_interval_minutes": "settings.field.task_reconcile_interval_minutes.label",
     "task_reconcile_after_minutes": "settings.field.task_reconcile_after_minutes.label",
@@ -202,6 +204,8 @@ SETTING_LABELS: dict[str, str] = {
         "settings.field.on_demand_admission_lookahead_minutes.label"
     ),
     "planner_changes_alert_per_hour": "settings.field.planner_changes_alert_per_hour.label",
+    "contact_reveals_login_limit": "settings.field.contact_reveals_login_limit.label",
+    "contact_reveals_login_hours": "settings.field.contact_reveals_login_hours.label",
     "contact_reveals_alert_per_hour": "settings.field.contact_reveals_alert_per_hour.label",
     "planner_rebook_days": "settings.field.planner_rebook_days.label",
     "planner_rebook_reminder_days": "settings.field.planner_rebook_reminder_days.label",

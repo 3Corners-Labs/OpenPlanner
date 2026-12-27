@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote_plus, urlsplit
@@ -998,3 +999,24 @@ def test_only_a_verified_plausible_email_claim_becomes_the_login_address(
     found = login_claims({"sub": "u1", **claims}, MAPPING, log_lockout=False)
     assert found.email == expected
     assert "voorbeeld.nl" not in repr(found)
+
+
+@pytest.mark.parametrize(
+    ("claim", "expected"),
+    [
+        (1_700_000_000, datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)),
+        (None, None),
+        ("yesterday", None),
+        (True, None),
+        (10**30, None),
+    ],
+)
+async def test_the_moment_of_the_real_login_comes_from_auth_time(
+    oidc: OidcIdentityProvider, provider: FakeProvider, claim: object, expected: datetime | None
+) -> None:
+    """ADR 0158: with single sign-on it lies before this login; nonsense counts as absent."""
+    provider.claims["auth_time"] = claim
+
+    _, claims = await login(oidc, provider)
+
+    assert claims.authenticated_at == expected
