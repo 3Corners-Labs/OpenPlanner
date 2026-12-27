@@ -7010,7 +7010,7 @@ msgid "settings.field.admin_session_hours.label"
 msgstr "Sessieduur beheerportaal (uren)"
 
 msgid "settings.field.admin_reauth_minutes.label"
-msgstr "Opnieuw inloggen voor een wijziging na (minuten)"
+msgstr "Opnieuw inloggen voor een wijziging of contactgegevens na (minuten)"
 
 msgid "settings.field.admin_idle_minutes.label"
 msgstr "Inactiviteit voor het beheerportaal uitlogt (minuten)"
@@ -7532,7 +7532,7 @@ msgid "admin.booking.contact"
 msgstr "Contactgegevens"
 
 msgid "admin.booking.contact_lead"
-msgstr "Toon ze alleen als u de deelnemer moet bereiken. Het auditlog legt elke keer vast wie ze bekeek."
+msgstr "Toon ze alleen als u de deelnemer moet bereiken. Het auditlog legt elke keer vast wie ze bekeek. Bent u al een tijd ingelogd, dan gaat u eerst langs de inlogpagina; kies daarna de knop opnieuw."
 
 msgid "admin.booking.contact_shown"
 msgstr "Het auditlog heeft vastgelegd dat u ze bekeek. Verberg ze voordat u een schermafdruk maakt."

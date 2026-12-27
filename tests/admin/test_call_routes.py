@@ -572,16 +572,54 @@ async def test_the_contact_details_show_only_on_request_and_each_request_is_audi
     shown = (await site.client.get(f"{page}?contact=show", headers=_from(page))).text
     english = (await site.client.get(f"{page}?lang=en")).text
 
-    assert '<form method="get" action="#contact">' in plain
-    assert '<input type="hidden" name="contact" value="show">' in plain
-    assert ">Contactgegevens tonen</button>" in plain
+    # A link, not a form: the CSP blocks a form's redirect to an identity provider elsewhere.
+    assert '<a class="button button--secondary" href="?contact=show#contact">' in plain
+    assert ">Contactgegevens tonen</a>" in plain
     assert [v for v in ("Lovelace", "ada@example.org", "+31612345678") if v in plain] == []
     assert "<dt>Naam</dt><dd>Ada Lovelace</dd>" in shown
     assert '<a href="mailto:ada@example.org">ada@example.org</a>' in shown
     assert '<a href="tel:+31612345678">+31612345678</a>' in shown
     assert f'<a href="{page}#contact">Contactgegevens verbergen</a>' in shown
-    assert ">Show contact details</button>" in english
+    assert ">Show contact details</a>" in english
     assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def test_the_contact_details_need_a_recent_login(site: Site) -> None:
+    """ADR 0156 step 2: an older login goes past the identity provider first, as for a change."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    await site.age_login(page)
+
+    plain = await site.client.get(page)
+    refused = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert plain.status_code == 200
+    assert (refused.status_code, refused.headers["location"]) == (303, f"/admin/login?next={page}")
+    assert "ada@example.org" not in refused.text
+    assert await _contact_views(site) == []
+
+    await site.login_as(GROUP_ADMIN)
+    shown = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert "ada@example.org" in shown.text
+    assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:
+    """Only the button asks for the login; a planted link just opens the page."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    await site.age_login(page)
+
+    response = await site.client.get(f"{page}?contact=show", headers={"sec-fetch-site": "none"})
+
+    assert response.status_code == 200
+    assert "ada@example.org" not in response.text
+    assert await _contact_views(site) == []
+    # Without the anchor: to the address it is on, a link with one only scrolls.
+    assert 'href="?contact=show">' in response.text
 
 
 async def test_the_alert_on_many_requests_follows_the_platform_setting(
@@ -645,7 +683,7 @@ async def test_only_the_button_on_the_page_shows_the_contact_details(
 
     assert response.status_code == 200
     assert "ada@example.org" not in response.text
-    assert ">Contactgegevens tonen</button>" in response.text
+    assert ">Contactgegevens tonen</a>" in response.text
     assert await _contact_views(site) == []
 
 

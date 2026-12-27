@@ -7010,7 +7010,7 @@ msgid "settings.field.admin_session_hours.label"
 msgstr "Admin session lifetime (hours)"
 
 msgid "settings.field.admin_reauth_minutes.label"
-msgstr "Log in again for a change after (minutes)"
+msgstr "Log in again for a change or contact details after (minutes)"
 
 msgid "settings.field.admin_idle_minutes.label"
 msgstr "Idle time before the admin portal logs out (minutes)"
@@ -7532,7 +7532,7 @@ msgid "admin.booking.contact"
 msgstr "Contact details"
 
 msgid "admin.booking.contact_lead"
-msgstr "Show them only when you need to reach the participant. The audit log records each time who looked at them."
+msgstr "Show them only when you need to reach the participant. The audit log records each time who looked at them. If you logged in a while ago, you go through the login first; then choose the button again."
 
 msgid "admin.booking.contact_shown"
 msgstr "The audit log has recorded that you looked at them. Hide them before you take a screenshot."

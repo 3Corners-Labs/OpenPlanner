@@ -45,7 +45,9 @@ live on the server. Every request looks the row up and accepts it while it is no
 `admin_session_hours` (8 h) and active within `admin_idle_minutes` (60 min). Every login, a re-login
 included, creates a new session and ends the one the browser brought; at most
 `admin_max_sessions_per_person` (5) run at once. Changes need a login younger than
-`admin_reauth_minutes` (60 min, ADR 0015).
+`admin_reauth_minutes` (60 min, ADR 0015), and so does showing a participant's name,
+email address and phone number on the booking page
+(ADR 0156 step 2).
 
 **How strong.** OpenPlanner does not run the authentication factor; the strength is that of the
 IdP's own policy. It can require proof of a second factor: with the second-factor requirement on

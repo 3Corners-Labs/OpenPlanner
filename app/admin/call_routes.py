@@ -10,12 +10,14 @@ address and phone number only on request: *Show contact details* opens the page 
 product owner's choice of 2026-11-08). Only the button on the page itself counts
 (``from_this_page``): the same address shared in a mail or chat, bookmarked, typed, followed
 from another site or from another page of the portal, or prefetched, shows the page without
-them and writes nothing, so it never puts a request in someone else's name. The ``mailto:``
+them and writes nothing, so it never puts a request in someone else's name. The button needs
+a recent login, as a change does (ADR 0156 step 2): an older one goes past the identity
+provider and comes back to the page, where the person chooses the button again. The ``mailto:``
 link percent-encodes the address (``Contact.mailto``), so what a participant may type before
 the ``@`` cannot fill other fields of the draft.
 
     GET  /admin/groups/{slug}/bookings/{booking_id}         bookings.view
-    GET  /admin/groups/{slug}/bookings/{booking_id}?contact=show   bookings.view, audited
+    GET  /admin/groups/{slug}/bookings/{booking_id}?contact=show   bookings.view (fresh), audited
     POST /admin/groups/{slug}/bookings/{booking_id}/retry   bookings.manage (fresh)
 
 ADR 0068: the page also lists the booking's jobs and every request the platform made to Webex
@@ -32,7 +34,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.live_settings import LiveSettings
-from app.admin.authz import AdminContext, RequirePermission, can_function
+from app.admin.authz import AdminContext, RequirePermission, can_function, require_recent_login
 from app.admin.forms import moment_label, raise_refusal, read_form, redirect_done
 from app.admin.group_routes import group_page
 from app.admin.pages import Locale, SameOrigin, admin_moment
@@ -423,6 +425,7 @@ async def booking_detail(
     gap = await calls.meeting_gap(booking, group, timeline.jobs)
     shown, deleted = None, booking.contact is None
     if contact == SHOW_CONTACT and not deleted and from_this_page(request):
+        require_recent_login(request)  # ADR 0156 step 2: as for a change
         shown = await participant_contacts(request).reveal(context.principal, slug, booking_id)
         deleted = shown is None  # deleted since the timeline was read
     return group_page(
@@ -448,6 +451,7 @@ async def booking_detail(
             "retry_action": f"/admin/groups/{slug}/bookings/{booking_id}/retry",
             "contact": shown,
             "contact_deleted": deleted,
+            "contact_ask": "?contact=show" + ("" if contact else "#contact"),
             "contact_hide": f"/admin/groups/{slug}/bookings/{booking_id}#contact",
             "answers": labelled_answers(
                 booking.contact.answers if booking.contact else None,

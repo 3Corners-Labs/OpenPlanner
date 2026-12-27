@@ -111,6 +111,10 @@ het nummer of het adres belt of mailt u vanuit uw eigen programma.
   contactgegevens door één persoon*, met wie het was en hoe vaak. Ook dezelfde afspraak opnieuw
   telt mee. Het tonen gaat gewoon door; de superuser stelt de grens in (zie
   [Geavanceerde instellingen](advanced-settings.md)).
+- Er is een recente login voor nodig, net als voor een wijziging (standaard hooguit 60 minuten
+  oud). Is die van u ouder, dan gaat u eerst langs de inlogpagina en komt u terug op deze
+  pagina; kies dan opnieuw **Contactgegevens tonen**. Houdt uw organisatie u ingelogd, dan merkt
+  u daar weinig van.
 - Met **Contactgegevens verbergen** haalt u ze weer van het scherm, bijvoorbeeld voordat u een
   schermafdruk maakt voor Webex-support.
 - Alleen de knop op de pagina zelf toont ze. Opent u de pagina via een gedeelde link (in een
