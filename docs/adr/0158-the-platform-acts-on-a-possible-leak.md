@@ -90,7 +90,9 @@ for the token checks.
 
 - A staff member with bad intentions is slowed down and seen, not stopped: they can log in.
 - A provider that sends no `auth_time` after `max_age=0` breaks the standard, and its staff cannot
-  open contact details above the limit. Test this once per provider.
+  open contact details above the limit. Test this once per provider. Checked against Keycloak
+  26.8.1 on 2026-12-27: single sign-on was refused, a real login accepted. Not yet checked:
+  PingFederate and the organisations' own providers.
 - A provider that logs a person in again without asking anything, such as an integrated desktop
   login, reports a fresh `auth_time` and passes. Check this in the same test per provider; if it
   does, that provider needs a second factor for the portal.
