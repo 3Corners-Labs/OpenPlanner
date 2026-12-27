@@ -90,7 +90,7 @@ from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar
 from app.domain.identity_providers import GeneratedKey, OrganisationProvider, SigningKey
 from app.domain.images import ImageFile, ImageText
 from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
-from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
+from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob, QueueCounts
 from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
@@ -1208,8 +1208,11 @@ class StaffDirectory(Protocol):
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
 
-    async def create_user(self, new: NewStaffMember) -> DirectoryUser:
+    async def create_user(self, new: NewStaffMember, values: Collection[str]) -> DirectoryUser:
         """Create a person without a password; the invitation link sets it.
+
+        The entitlement claim ``values`` are part of the same call, so an account that this
+        application made never exists without its rights.
 
         Raises:
             DirectoryError: With code ``conflict`` when the address is already in use.
@@ -2563,6 +2566,10 @@ class Transaction(Protocol):
 
     async def count_group_jobs(self, group_id: int, overdue_before: datetime) -> JobCounts:
         """Count the group's failed jobs and its pending jobs planned before ``overdue_before``."""
+        ...
+
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        """Count the jobs of the whole installation by status (ADR 0159)."""
         ...
 
     async def all_alert_targets(self) -> list[AlertTarget]:

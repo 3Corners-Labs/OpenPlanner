@@ -48,6 +48,14 @@ _DOMAIN_STATUS: dict[ErrorCode, int] = {
     # ADR 0023 step 2: change requests.
     ErrorCode.SLOT_UNAVAILABLE: 409,
     ErrorCode.CHANGE_REQUEST_NOT_FOUND: 404,
+    # ADR 0159: the operations client.
+    ErrorCode.ORGANISATION_NOT_FOUND: 404,
+    ErrorCode.SLUG_TAKEN: 409,
+    ErrorCode.ORGANISATION_IN_USE: 409,
+    ErrorCode.STAFF_ADDRESS_IN_USE: 409,
+    ErrorCode.STAFF_USER_NAME_IN_USE: 409,
+    ErrorCode.STAFF_MAIL_FAILED: 502,
+    ErrorCode.STAFF_DIRECTORY_UNAVAILABLE: 503,
 }
 
 
@@ -115,9 +123,16 @@ def register_errors(app: FastAPI) -> None:
         return problem(exc.code.value, _DOMAIN_STATUS.get(exc.code, 422))
 
     async def invalid_input(request: Request, exc: Exception) -> Response:
-        # Only the names of the offending parameters, never their values.
+        # Only the names of the offending parameters, never their values. An unknown field has a
+        # name the caller made up, which could be anything, so that name is a value too.
         errors = exc.errors() if isinstance(exc, RequestValidationError) else []
-        fields = sorted({str(e["loc"][-1]) for e in errors if e.get("loc")})
+        fields = sorted(
+            {
+                "unknown field" if e.get("type") == "extra_forbidden" else str(e["loc"][-1])
+                for e in errors
+                if e.get("loc")
+            }
+        )
         log.info("agent_api.invalid_request", fields=",".join(fields)[:200])
         return problem("invalid_request", 422)
 

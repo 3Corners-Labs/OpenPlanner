@@ -70,7 +70,13 @@ class TenantContext:
 
     @classmethod
     def for_client(cls, client: ApiClient) -> "TenantContext":
-        """The context of a machine API client: its one organisation (ADR 0023)."""
+        """The context of a machine API client: its one organisation (ADR 0023).
+
+        The operations client has none (ADR 0159): its routes work on the installation, and its
+        scopes, not this lock, keep it away from what belongs to an organisation's teams.
+        """
+        if client.organisation is None:
+            return cls.platform()
         return cls.for_organisations(frozenset({client.organisation}))
 
     @classmethod

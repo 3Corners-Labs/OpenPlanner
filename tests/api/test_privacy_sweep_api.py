@@ -17,7 +17,9 @@ from fastapi.routing import APIRoute
 
 from app.adapters.db.uow import SqlUnitOfWork
 from app.config import Settings
+from app.domain.api_clients import OPERATIONS_CLIENT_ID, IssuedSecret, new_secret
 from app.domain.change_request_service import ChangeRequestService
+from app.domain.operations_client import Declaration, OperationsClient
 from app.domain.services import BookingService, ContactInput
 from tests.support.agent_api import BASE, OPEN_ROUTES, TRANSFER, Agent, agent_api
 from tests.support.configuration_fixtures import PASSPHRASE
@@ -40,6 +42,10 @@ SWEPT = frozenset(
         "PUT /configuration",
         "POST /groups/{slug}/change-requests",
         "GET /change-requests/{request_id}",
+        "GET /installation",
+        "GET /organisations/{organisation}",
+        "PUT /organisations/{organisation}",
+        "PUT /organisations/{organisation}/administrator",
     }
 )
 """Every route of the agent API except the open ones (token, docs); a new one is added here."""
@@ -82,12 +88,16 @@ def test_every_route_of_the_agent_api_is_swept_and_only_one_addresses_a_group(ag
     # The usage API has a `group` query that only narrows within the grant (tested in
     # test_agent_api_usage.py: a foreign group is group_not_found). A change request names its
     # group in the path, checked by the same RequireScope as the availability; so is the
-    # readiness of a group (ADR 0139).
+    # readiness of a group (ADR 0139). The organisation routes belong to the operations client,
+    # whose scope is global (ADR 0159); no other client gets past their RequireScope.
     assert set(scoped_routes(routes)) == {
         "GET /groups/{slug}/availability",
         "GET /groups/{slug}/readiness",
         "GET /reports/usage",
         "POST /groups/{slug}/change-requests",
+        "GET /organisations/{organisation}",
+        "PUT /organisations/{organisation}",
+        "PUT /organisations/{organisation}/administrator",
     }
 
 
@@ -209,3 +219,33 @@ async def test_a_change_request_answer_holds_no_marker_matched_or_not(
         for answer in answers:
             assert _markers_in(answer.text) == set(), "personal data in a change request answer"
             assert code.replace(" ", "") not in answer.text.replace(" ", "")
+
+
+async def test_the_operations_client_gets_no_marker_from_an_organisation_with_bookings(
+    booked: Agent,
+) -> None:
+    """ADR 0159: what who runs the installation can call, on an organisation that is in use."""
+    declared = Declaration(new_secret(), ("127.0.0.0/8",))
+    uow = SqlUnitOfWork(booked.app.state.engine)
+    await OperationsClient(uow, booked.app.state.clock).declare(declared)
+    async with uow.read() as tx:
+        client = await tx.get_api_client(OPERATIONS_CLIENT_ID)
+        demo = await tx.get_organisation("demo")
+    assert client is not None
+    assert demo is not None
+    headers = await booked.bearer(IssuedSecret(client, declared.secret))
+    url = f"{BASE}/organisations/demo"
+    person = {"first_name": "A", "last_name": "B", "email": "a@example.test"}
+    same = {"name": demo.name, "default_locale": demo.default_locale}
+
+    answers = [
+        await booked.client.get(f"{BASE}/installation", headers=headers),
+        await booked.client.get(url, headers=headers),
+        await booked.client.put(url, headers=headers, json=same),
+        await booked.client.put(f"{url}/administrator", headers=headers, json=person),
+    ]
+
+    # No bundled identity provider here: the invitation ends before any account is read.
+    assert [r.status_code for r in answers] == [200, 200, 200, 503]
+    for response in answers:
+        assert _markers_in(response.text) == set(), "personal data in a machine API answer"

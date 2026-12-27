@@ -17181,3 +17181,27 @@ msgstr "Sessies beëindigd na veel verzoeken om contactgegevens"
 
 msgid "audit.event.api_credential_misused"
 msgstr "API-geheim of token gebruikt vanaf een verkeerd netwerk"
+
+msgid "admin.form.error.api_client_host_managed"
+msgstr "De server beheert deze client. Wijzig het secret of de netwerken in de omgevingsinstellingen van de installatie."
+
+msgid "admin.api.whole_installation"
+msgstr "Hele installatie"
+
+msgid "admin.api.no_groups"
+msgstr "Geen teams"
+
+msgid "admin.api.host_managed"
+msgstr "Dit is de beheerclient van wie de installatie beheert. De server legt het secret, de netwerken en de rechten vast; hier kunt u de client alleen in- of uitschakelen en zijn tokens intrekken. Hij kan geen teams, afspraken of deelnemersgegevens lezen."
+
+msgid "admin.api.host_managed_hint"
+msgstr "Uitschakelen trekt alle tokens meteen in en blijft gelden na een herstart."
+
+msgid "authz.api_scope.installation_status"
+msgstr "Status van de installatie lezen (alleen de beheerclient)"
+
+msgid "authz.api_scope.organisations_manage"
+msgstr "Organisaties aanmaken en hun eerste beheerder uitnodigen (alleen de beheerclient)"
+
+msgid "admin.form.error.organisation_in_use"
+msgstr "Deze organisatie heeft al een team of medewerkers."

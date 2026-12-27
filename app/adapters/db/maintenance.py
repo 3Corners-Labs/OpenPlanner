@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.backup import database_path
 from app.config import Settings
-from app.domain.storage import MIB, StorageLimits, StorageUsage
+from app.domain.storage import MIB, GradedStorage, StorageLimits, StorageUsage, assess
 
 INCREMENTAL = 2
 """Value of ``PRAGMA auto_vacuum`` in incremental mode."""
@@ -106,6 +106,14 @@ def measure_storage(database_url: str) -> StorageUsage | None:
     except (ValueError, OSError):
         return None
     return StorageUsage(free_bytes=disk.free, total_bytes=disk.total, database_bytes=size)
+
+
+def graded_storage(settings: Settings) -> GradedStorage | None:
+    """Measure the data volume and grade it; ``None`` when it cannot be measured."""
+    usage = measure_storage(settings.database_url)
+    if usage is None:
+        return None
+    return GradedStorage(usage, assess(usage, storage_limits(settings))[0])
 
 
 def _size(path: Path) -> int:

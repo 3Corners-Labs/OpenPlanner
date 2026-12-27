@@ -421,6 +421,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "keep working. Empty outside a rotation (ADR 0094).",
     ),
     S(
+        "operations_client_secret",
+        K.SECRET,
+        None,
+        _A,
+        T.BOOTSTRAP,
+        "Secret of the operations client, the machine account of who runs the installation "
+        "(`ops_` and at least 43 characters); without it there is no such client (ADR 0159).",
+    ),
+    S(
         "session_secret",
         K.SECRET,
         None,
@@ -875,6 +884,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         _B,
         T.SWITCHES,
         "Machine API for contact-center bots; off means the routes do not exist (ADR 0023).",
+    ),
+    S(
+        "operations_client_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "Networks (CIDR, comma separated) the operations client may work from; required with its "
+        "secret, and never every address (ADR 0159).",
     ),
     S(
         "rate_limit_enabled",

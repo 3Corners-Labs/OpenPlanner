@@ -26,6 +26,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `MANAGEMENT_TOKEN_KEY` | secret | — | Derives management tokens (ADR 0011); required in production. |
 | `SETTINGS_ENCRYPTION_KEY_PREVIOUS` | secret | — | The key before a rotation (at least 32 bytes); sealed values under it stay readable until `rekey` has run. Empty outside a rotation (ADR 0094). |
 | `MANAGEMENT_TOKEN_KEY_PREVIOUS` | secret | — | The token key before a rotation (at least 32 bytes); links of bookings made under it keep working. Empty outside a rotation (ADR 0094). |
+| `OPERATIONS_CLIENT_SECRET` | secret | — | Secret of the operations client, the machine account of who runs the installation (`ops_` and at least 43 characters); without it there is no such client (ADR 0159). |
 | `SESSION_SECRET` | secret | — | Signs admin sessions; required in production. |
 | `OIDC_DISCOVERY_URL` | url | — | IdP discovery document; without it the admin portal is disabled. |
 | `OIDC_CLIENT_ID` | string | `openplanner-admin` | OIDC client of the portal. |
@@ -89,6 +90,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `HOSTING_COUNTRY` | string | — | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
 | `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0137). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
+| `OPERATIONS_CLIENT_NETWORKS` | string | `""` | Networks (CIDR, comma separated) the operations client may work from; required with its secret, and never every address (ADR 0159). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `RATE_LIMIT_STORAGE_URI` | secret | — | Where the rate-limit counters live: empty or `memory://` (this process) or a shared store of the limits library, once more than one `web` process runs (ADR 0036). Tied to the host; its address may carry credentials, so it is a secret. |
 | `LOG_SHIPPING_ENABLED` | bool | `true` | Kill switch of the log destinations (ADR 0085); off stops every one, never in the portal. |

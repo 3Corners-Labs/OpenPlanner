@@ -1,5 +1,6 @@
 """The superuser's API pages (ADR 0023): switches, register, show the secret once, manage."""
 
+import html
 import re
 from datetime import UTC, datetime
 
@@ -7,8 +8,9 @@ import pytest
 
 from app.admin.api_routes import narrow_clients
 from app.domain.api_access import ApiAccessService
-from app.domain.api_clients import ApiClient, credential_hash
-from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site
+from app.domain.api_clients import OPERATIONS_CLIENT_ID, ApiClient, credential_hash, new_secret
+from app.domain.operations_client import Declaration, OperationsClient
+from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, site_uow
 
 NEW_CLIENT = {
     "name": "WxCC AI Agent",
@@ -216,3 +218,42 @@ async def test_the_client_list_counts_and_never_shows_the_search_again(site: Sit
     assert "Clients that match: 1 of 1" in found
     assert "No client matches this filter." in missed
     assert "geheim-zoekwoord" not in missed
+
+
+async def test_the_operations_client_can_only_be_switched_and_revoked(superuser: Site) -> None:
+    """ADR 0159: the host declares it, so the page has no form for its grant or secret."""
+    secret = new_secret()
+    networks = ("198.51.100.0/24",)
+    await OperationsClient(site_uow(superuser), superuser.clock).declare(
+        Declaration(secret, networks)
+    )
+    url = f"/admin/api/clients/{OPERATIONS_CLIENT_ID}"
+
+    overview = await superuser.client.get("/admin/api")
+    page = await superuser.client.get(url)
+
+    assert OPERATIONS_CLIENT_ID in overview.text
+    assert page.status_code == 200
+    assert f'action="{url}/enable"' in page.text
+    assert f'action="{url}/revoke"' in page.text
+    for absent in (f'action="{url}"', f'action="{url}/rotate"', f'action="{url}/delete"'):
+        assert absent not in page.text
+    assert "198.51.100.0/24" in page.text
+    assert secret not in page.text
+
+
+@pytest.mark.parametrize("action", ["", "/rotate", "/delete"])
+async def test_changing_the_operations_client_is_refused(superuser: Site, action: str) -> None:
+    await OperationsClient(site_uow(superuser), superuser.clock).declare(
+        Declaration(new_secret(), ("198.51.100.0/24",))
+    )
+    url = f"/admin/api/clients/{OPERATIONS_CLIENT_ID}"
+    await service(superuser).set_enabled(SUPER, OPERATIONS_CLIENT_ID, False)
+
+    response = await superuser.client.post(
+        f"{url}{action}", data={**NEW_CLIENT, "confirm": "on"}, headers=SAME_ORIGIN
+    )
+
+    assert response.status_code == (409 if action == "/delete" else 422)
+    assert "De server beheert deze client" in html.unescape(response.text)
+    assert (await service(superuser).client(SUPER, OPERATIONS_CLIENT_ID)).host_managed

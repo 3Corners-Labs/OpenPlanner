@@ -1,11 +1,12 @@
 """Managing staff in the bundled identity provider through the portal (ADR 0095)."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
 
 from app.domain.admin import AdminService
-from app.domain.audit import AuditEvent
+from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import (
     LEVELS,
     MATRIX,
@@ -17,9 +18,11 @@ from app.domain.authorization import (
     Role,
 )
 from app.domain.errors import DomainError, ErrorCode
-from app.domain.staff import StaffMember
+from app.domain.scheduling import Organisation
+from app.domain.staff import Membership, StaffMember
 from app.domain.staff_directory import (
     AddressChange,
+    AdministratorState,
     DirectoryState,
     DirectoryUser,
     NewStaffMember,
@@ -879,3 +882,161 @@ async def test_a_confirmation_that_cannot_be_sent_is_reported_after_the_change(
     assert code is ErrorCode.STAFF_MAIL_FAILED
     assert directory.users["kc-mine"].email == "new@x.test"
     assert [row[3] for row in audit_rows(uow)] == ["directory.email_changed:kc-mine"]
+
+
+# ---- the operations client's first administrator (ADR 0159) ----
+
+CLIENT = "opc_installation-operations"
+
+
+@pytest.fixture
+async def acme(uow: InMemoryUnitOfWork) -> str:
+    """An organisation nobody has used yet."""
+    uow.state.next_id = 100  # past the ids of the seeded organisations
+    async with uow.locked() as tx:
+        return (await tx.add_organisation(Organisation(0, "Acme", "acme", "nl"))).slug
+
+
+async def test_the_first_administrator_of_an_empty_organisation_is_invited_once(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, acme: str
+) -> None:
+    staff = service(uow, directory)
+
+    assert await staff.administrator_state(acme) is AdministratorState.NONE
+    for _ in range(2):
+        state = await staff.first_administrator(CLIENT, acme, NEW)
+        assert state is AdministratorState.INVITED
+
+    assert directory.users["kc-1"].entitlements == {f"{P}:org_admin:acme"}
+    assert len(directory.mails) == 1
+    [(actor, action, _, detail, _)] = audit_rows(uow)
+    assert (actor, action) == (CLIENT, "organisations:manage")
+    assert detail == "directory.created:org_admin:acme"
+    assert "nina" not in repr(uow.state.audit).lower()
+
+
+async def test_resend_mails_again_until_the_first_login(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, acme: str
+) -> None:
+    staff = service(uow, directory)
+    await staff.first_administrator(CLIENT, acme, NEW)
+    await staff.first_administrator(CLIENT, acme, NEW, resend=True)
+    assert len(directory.mails) == 2
+
+    logged_in(uow, "kc-1")
+
+    state = await staff.first_administrator(CLIENT, acme, NEW, resend=True)
+    assert state is AdministratorState.ACTIVE
+    assert len(directory.mails) == 2
+
+
+async def test_a_second_administrator_is_the_organisations_own_business(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, acme: str
+) -> None:
+    staff = service(uow, directory)
+    await staff.first_administrator(CLIENT, acme, NEW)
+
+    second = replace(NEW, email="other@example.test")
+    refused = await code_of(staff.first_administrator(CLIENT, acme, second))
+
+    assert refused is ErrorCode.ORGANISATION_IN_USE
+    assert "kc-2" not in directory.users
+
+
+@pytest.mark.parametrize("sign", ["team", "directory", "login"])
+async def test_an_organisation_in_use_gets_no_administrator_from_outside(
+    uow: InMemoryUnitOfWork, acme: str, sign: str
+) -> None:
+    """Each sign of use is enough by itself; the refusal is in the audit log."""
+    organisation, people = acme, []
+    if sign == "team":
+        organisation = "demo"
+    elif sign == "directory":
+        people = [person("kc-there", f"{P}:org_admin:{acme}")]
+    else:
+        membership = frozenset({Membership("org_admin", acme, None)})
+        member = StaffMember("other-idp", "A", frozenset(), frozenset(), NOW, NOW, NOW)
+        uow.state.staff["other-idp"] = replace(member, memberships=membership)
+    directory = FakeStaffDirectory(people)
+
+    call = service(uow, directory).first_administrator(CLIENT, organisation, NEW)
+
+    assert await code_of(call) is ErrorCode.ORGANISATION_IN_USE
+    assert directory.mails == []
+    assert [(e.actor, e.outcome, e.reason, e.organisation) for e in uow.state.audit] == [
+        (CLIENT, Outcome.DENIED, "organisation_in_use", organisation)
+    ]
+
+
+async def test_two_calls_at_once_leave_one_administrator(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory, acme: str
+) -> None:
+    staff = service(uow, directory)
+    listed = directory.list_users
+
+    async def slowly() -> list[DirectoryUser]:
+        found = await listed()
+        await asyncio.sleep(0)
+        return found
+
+    directory.list_users = slowly  # type: ignore[method-assign]
+    second = replace(NEW, email="other@example.test")
+
+    results = await asyncio.gather(
+        staff.first_administrator(CLIENT, acme, NEW),
+        staff.first_administrator(CLIENT, acme, second),
+        return_exceptions=True,
+    )
+
+    assert sum(isinstance(r, DomainError) for r in results) == 1
+    assert [u for u in directory.users.values() if f"{P}:org_admin:acme" in u.entitlements] == [
+        directory.users["kc-1"]
+    ]
+
+
+async def test_an_attempt_that_stopped_before_the_mail_is_finished_by_resend(
+    uow: InMemoryUnitOfWork, acme: str
+) -> None:
+    """The account has its rights from the start, so a repeat finds it as the administrator."""
+    made = replace(directory_user("kc-made", f"{P}:org_admin:acme"), email=NEW.email)
+    directory = FakeStaffDirectory([made])
+
+    state = await service(uow, directory).first_administrator(CLIENT, acme, NEW, resend=True)
+
+    assert state is AdministratorState.INVITED
+    assert list(directory.users) == ["kc-made"]
+    assert len(directory.mails) == 1
+
+
+@pytest.mark.parametrize("case", ["rights", "disabled", "logged_in", "unused"])
+async def test_an_account_that_exists_is_never_taken_over(
+    uow: InMemoryUnitOfWork, acme: str, case: str
+) -> None:
+    values = (f"{P}:org_admin:andere",) if case == "rights" else ()
+    user = directory_user("kc-used", *values, enabled=case != "disabled")
+    directory = FakeStaffDirectory([replace(user, email=NEW.email)])
+    if case == "logged_in":
+        logged_in(uow, "kc-used")
+
+    refused = await code_of(service(uow, directory).first_administrator(CLIENT, acme, NEW))
+
+    assert refused is ErrorCode.STAFF_ADDRESS_IN_USE
+    assert directory.users["kc-used"].entitlements == frozenset(values)
+
+
+async def test_without_a_directory_nobody_is_invited(uow: InMemoryUnitOfWork, acme: str) -> None:
+    staff = service(uow, None)
+
+    refused = await code_of(staff.first_administrator(CLIENT, acme, NEW))
+
+    assert refused is ErrorCode.STAFF_DIRECTORY_UNAVAILABLE
+    assert await staff.administrator_state(acme) is None
+
+
+async def test_an_unknown_organisation_gets_no_administrator(
+    uow: InMemoryUnitOfWork, directory: FakeStaffDirectory
+) -> None:
+    refused = await code_of(service(uow, directory).first_administrator(CLIENT, "nowhere", NEW))
+
+    assert refused is ErrorCode.ORGANISATION_NOT_FOUND
+    assert directory.mails == []

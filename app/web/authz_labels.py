@@ -88,6 +88,8 @@ API_SCOPE_LABELS: dict[ApiScope, str] = {
     ApiScope.READINESS_READ: "authz.api_scope.readiness_read",
     ApiScope.CONFIGURATION_TRANSFER: "authz.api_scope.configuration_transfer",
     ApiScope.BOOKINGS_REQUEST_CHANGE: "authz.api_scope.bookings_request_change",
+    ApiScope.INSTALLATION_STATUS: "authz.api_scope.installation_status",
+    ApiScope.ORGANISATIONS_MANAGE: "authz.api_scope.organisations_manage",
 }
 
 PARTICIPANT_LABELS: dict[str, str] = {

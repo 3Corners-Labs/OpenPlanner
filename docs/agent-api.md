@@ -4,6 +4,8 @@ How a bot such as the Webex Contact Center AI Agent connects to OpenPlanner (ADR
 bot does the conversation, speech recognition and text-to-speech; OpenPlanner answers with
 free times. No request or response contains personal data.
 
+Who runs the installation has a client of its own, with other rights: section 8.
+
 The full reference (every endpoint, parameter and error) is generated from the code and
 served at `/api/agent/v1/docs` and `/api/agent/v1/openapi.json` while the superuser publishes
 it (**API-koppelingen → Documentatie publiceren**).
@@ -134,7 +136,9 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 | 401 | `invalid_token` | Token missing, expired or revoked: get a new one |
 | 403 | `insufficient_scope` | The client may not do this, or not for this team of its own organisation |
 | 403 | `configuration_plaintext_disabled` | An export in clear text (`X-Plain-Secrets`) while the host has not allowed it |
+| 404 | `organisation_not_found` | Unknown organisation (section 8) |
 | 404 | `group_not_found`, `not_found`, `change_request_not_found` | Unknown team (also a team of another organisation, ADR 0148) or path, or not a change request of this client |
+| 409 | `slug_taken`, `organisation_in_use`, `staff_address_in_use`, `staff_user_name_in_use` | The operations client (section 8): the organisation exists with other values, already has a team or staff, or the address or user name belongs to another account |
 | 409 | `slot_unavailable` | The requested new time is not free |
 | 409 | `configuration_plan_stale` | The plan is not the one named by `X-Plan-Hash`, or a plan that deletes came without it |
 | 413 | `configuration_package_too_large` | Above the platform setting *Largest configuration document* |
@@ -142,7 +146,9 @@ Every refusal is `{"error": "<code>"}`; it never repeats input.
 | 422 | `invalid_contact`, `invalid_appointment_code`, `change_requests_disabled` | A change request with no valid phone number or code, or for an organisation that has not switched change requests on |
 | 422 | `configuration_passphrase_short`, `configuration_passphrase_wrong`, `configuration_package_invalid`, `invalid_configuration`, `configuration_out_of_scope`, `configuration_too_many_changes` | The passphrase is under 16 characters or wrong; the body is not a package or a valid document, or names another scope; the plan holds too many changes |
 | 429 | `rate_limited` | Too many requests; wait the seconds in `Retry-After` |
+| 502 | `staff_mail_failed` | The administrator's account exists, the invitation was not sent (section 8) |
 | 503 | `temporarily_unavailable` | The API is switched off (emergency stop) |
+| 503 | `staff_directory_unavailable` | No bundled identity provider, or it does not answer (section 8) |
 
 ### Limits
 
@@ -287,7 +293,82 @@ Content-Type: application/json
   general call limit. Every request is in the audit log with the client id and whether it
   matched; the phone number and code are never stored, logged or audited.
 
-## 8. Operating it
+## 8. Run an installation: the operations client
+
+For who runs one or more installations and wants to deliver and watch them by script (ADR 0159).
+It is one client per installation, declared by the host instead of registered in the portal. It
+belongs to no organisation and reads no team, usage figure, configuration or participant data.
+
+### Declare it
+
+| Variable | Value |
+|---|---|
+| `AGENT_API_ENABLED` | `true` |
+| `OPERATIONS_CLIENT_SECRET` (or `OPERATIONS_CLIENT_SECRET_FILE`) | `ops_` and at least 43 letters, digits, `-` or `_`: `python -c "import secrets; print('ops_' + secrets.token_urlsafe(32))"` |
+| `OPERATIONS_CLIENT_NETWORKS` | The networks it works from, comma separated (CIDR). Required; networks that together allow every address are refused |
+
+The client id is `opc_installation-operations`, on every installation. Get a token as in section 3.
+
+- The environment decides at every start: another secret or network is stored and revokes the
+  tokens, no secret removes the client.
+- Registering it turns on **API aan** only when nobody ever saved that switch. The superuser can
+  switch the client or the API off in the portal, and a restart leaves it off. Clients that were
+  registered before the switch went on work from then on too.
+- A secret works for 365 days from the first start with it. `client_secret_expires_at` in the
+  status tells the date; set another secret before it.
+
+### Read the status
+
+`GET /installation`, scope `installation:status`. `verdict` is `ok` or `attention`; `attention`
+lists the codes:
+
+| Code | What to look at |
+|---|---|
+| `maintenance` | Maintenance is on |
+| `worker_silent`, `worker_version_differs` | The worker does not report, or runs another version than web |
+| `jobs_failed`, `jobs_overdue` | Jobs that failed after their last attempt, or are late |
+| `certificate_expiring`, `certificate_expired`, `certificate_not_yet_valid`, `certificate_untrusted`, `certificate_name_mismatch`, `certificate_unreachable`, `certificate_not_https` | The latest check of the public address |
+| `storage_low`, `storage_critical` | The data volume |
+| `update_failed`, `update_check_failed`, `update_unclaimed` | An update failed in the last day, the look for releases failed, or no updater takes the request |
+| `version_unsupported` | The running line gets no more fixes |
+| `data_migration_failed` | A long data migration stopped |
+| `update_backup_overdue` | A copy made before an update was not deleted in time |
+
+New codes may be added, so treat an unknown one as attention. `update_backups` counts the copies
+that the application makes before an update. The application cannot see a back-up that the host
+makes: watch that one at the host.
+
+### Create an organisation and invite its administrator
+
+Scope `organisations:manage`. Both calls are safe to repeat.
+
+```http
+PUT /api/agent/v1/organisations/acme
+{"name": "Acme", "default_locale": "nl"}
+
+PUT /api/agent/v1/organisations/acme/administrator
+{"first_name": "...", "last_name": "...", "email": "..."}
+```
+
+1. The first call answers `201` when it created the organisation, `200` when it exists with the
+   same name and language, and `409 slug_taken` when it exists with other values. It never changes
+   an existing organisation.
+2. The second call creates the account with the role organisation admin, mails the invitation and
+   answers `{"organisation": "acme", "state": "invited"}`. Later it answers `active` once the
+   person logged in, or `disabled`.
+3. After `502 staff_mail_failed`, after an answer that never arrived, or when the invitation
+   expired, repeat the second call with
+   `"resend": true`.
+
+The administrator can only be invited while the organisation is empty: no team and no staff. After
+that the call answers `409 organisation_in_use`, and the organisation's own administrator invites
+people in the portal. Whoever is invited first stays administrator, so let a new organisation check
+its staff list before it opens for bookings. It needs the bundled identity provider; with another provider the person is
+made there.
+
+`GET /organisations/acme` tells the name, language and the administrator's state.
+
+## 9. Operating it
 
 Rotating secrets, a suspected leak and the emergency stop: `docs/runbook.md`, *API clients of
 contact-center bots*. Every client change, token request and refused call is in the audit log.

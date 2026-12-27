@@ -17168,3 +17168,27 @@ msgstr "Sessions ended after many requests for contact details"
 
 msgid "audit.event.api_credential_misused"
 msgstr "API secret or token used from a wrong network"
+
+msgid "admin.form.error.api_client_host_managed"
+msgstr "The host manages this client. Change its secret or networks in the environment of the installation."
+
+msgid "admin.api.whole_installation"
+msgstr "Whole installation"
+
+msgid "admin.api.no_groups"
+msgstr "No teams"
+
+msgid "admin.api.host_managed"
+msgstr "This is the operations client of whoever runs the installation. The host sets its secret, networks and rights; here you can only switch the client on or off and revoke its tokens. It cannot read teams, appointments or participant data."
+
+msgid "admin.api.host_managed_hint"
+msgstr "Switching off revokes every token at once and stays in force after a restart."
+
+msgid "authz.api_scope.installation_status"
+msgstr "Read the status of the installation (operations client only)"
+
+msgid "authz.api_scope.organisations_manage"
+msgstr "Create organisations and invite their first administrator (operations client only)"
+
+msgid "admin.form.error.organisation_in_use"
+msgstr "This organisation has a team or staff already."

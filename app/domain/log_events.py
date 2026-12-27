@@ -1474,6 +1474,16 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "api.operations_client_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The operations client could not be registered: {error}.",
+        "At start-up the client of `OPERATIONS_CLIENT_SECRET` was not stored or updated "
+        "(ADR 0159); the previous one, if any, stays as it was.",
+        _CHECK_HOST,
+    ),
+    _e(
         "webex.move_failed",
         _OPS,
         "warning",

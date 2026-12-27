@@ -258,6 +258,7 @@ failure `error`. The fields in braces fill the message; `actor`, `organisation`,
 | `address.watch_failed` | `warning` | `error` | The public address check did not run: {error}. | The worker could not run the address round trip; often the schema is not migrated yet. | Look at the container log around it; repeated failures point at the host or the database. |
 | `alert.notify_failed` | `warning` | `error` | The delivery of alerts did not run: {error}. | The worker could not read the open alerts or the alert targets (ADR 0082 point 9). | Look at the container log around it; repeated failures point at the host or the database. |
 | `alerts.read_failed` | `warning` | `error` | The open alerts could not be read: {error}. | An admin page showed without its alert banner, often because the database is full or away (ADR 0061 §7). | Look at the container log around it; repeated failures point at the host or the database. |
+| `api.operations_client_failed` | `warning` | `error` | The operations client could not be registered: {error}. | At start-up the client of `OPERATIONS_CLIENT_SECRET` was not stored or updated (ADR 0159); the previous one, if any, stays as it was. | Look at the container log around it; repeated failures point at the host or the database. |
 | `audit.emit_failed` | `error` | `error` | An audit event could not be written to the log stream: {error}. | The event is in the audit table, but its copy on stdout (and so on the log platform) failed. | Compare the audit log in the portal with the log platform for the period. |
 | `backups.prune_failed` | `warning` | `error` | Old back-ups could not be removed: {error}. | Housekeeping could not prune `data/backups`. | Check the data volume's permissions and free space. |
 | `backups.pruned` | `info` | `backups` | {backups} old back-ups removed. | Housekeeping removed back-ups older than the retention. | Nothing. |
@@ -410,7 +411,7 @@ Three kinds of action are generated, not listed:
 
 - **a permission** (`group.edit`, `staff.manage`, ...): an admin used, or was denied, that
   right; level `outcome`, category `audit`. `docs/authorization.md` says who holds each one.
-- **a machine API scope** (`availability:read`, `reports:read`, `readiness:read`, `configuration:transfer`, `bookings:request_change`): a client of the machine API used, or was denied, that
+- **a machine API scope** (`availability:read`, `reports:read`, `readiness:read`, `configuration:transfer`, `bookings:request_change`, `installation:status`, `organisations:manage`): a client of the machine API used, or was denied, that
   scope (ADR 0023).
 - **a worker job**, `job.<type>`: the outcome of one job, shown on the booking's timeline;
   the types are `create_video_room`, `delete_video_room`, `delete_trial_call`, `send_confirmation`, `send_change`, `send_reminder`, `send_cancellation`, `dispatch_contact_center_task`, `end_wxcc_task`, `purge_pii`, `send_suspension`, `send_closure_update`, `send_reinstatement`, `send_rebook_request`, `send_rebook_reminder`, `send_rebook_lapsed`, `lapse_rebook`, `send_confirm_request`, `send_confirm_reminder`, `expire_unconfirmed`, `send_unconfirmed_lapsed`, `send_team_invite`, `send_team_cancel`, `send_reschedule_proposal`, `send_proposal_reminder`, `expire_proposal`, `send_proposal_released`, `send_change_request`, `send_refusal`, `rename_guest`.

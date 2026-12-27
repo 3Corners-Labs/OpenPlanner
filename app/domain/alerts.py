@@ -60,6 +60,7 @@ from app.domain.settings_registry import lookup
 from app.domain.storage import FREE_SPACE_CRITICAL, STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from app.domain.tls import Finding
+from app.domain.worker_check import is_fresh
 
 FALLBACK_EVENT = "dispatch.fallback"
 """System event of a group's fallback to the own queue (ADR 0082 point 11); written by
@@ -414,7 +415,7 @@ def worker_alert(beat: datetime | None, now: datetime, max_age: timedelta) -> Al
     No heartbeat at all is not an alert: a fresh installation, or a host without a shared
     volume, shows that as *unknown* on System status instead.
     """
-    if beat is None or now - beat <= max_age:
+    if beat is None or is_fresh(beat, now, max_age):
         return None
     return Alert(WORKER_ALERT, AlertLevel.OUTAGE, WORKER_STALE, None, None, "", beat, beat)
 
