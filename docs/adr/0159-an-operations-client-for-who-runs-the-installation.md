@@ -69,8 +69,10 @@ anybody access to an organisation that is in use.
      could make itself an administrator of a working organisation and read its participants.
    - Idempotent: the same address again answers with the state, `invited` or `active`, and sends
      nothing. `"resend": true` sends the invitation again to who has not logged in yet.
-   - An attempt that stopped halfway, an account without any role that never logged in, is
-     finished by repeating the call.
+   - The account and its role are made in one call to the identity provider, so an attempt never
+     leaves an account without a role. An attempt that stopped before the mail is finished with
+     `"resend": true`. An account that exists already without a role here is never given one, not
+     even an unused one: its password may be somebody else's. The answer is `staff_address_in_use`.
    - The address and names are in the body only, never in a URL, a log, the audit log or an answer.
    - It needs the bundled identity provider. With another provider the administrator is made there,
      and the call answers `503 staff_directory_unavailable`.
@@ -122,6 +124,9 @@ host sets another secret; `GET /installation` tells the date.
   organisation is in use. It does leave traces: the invitation is in the audit log, the person is
   in the organisation's staff list, and the real administrator's invitation answers
   `organisation_in_use`. A new organisation checks its staff list before it opens for bookings.
+- "One first administrator" also holds for two calls at the same moment, by a lock inside the one
+  `web` process (ADR 0114). More than one `web` (ADR 0143 step 4) needs a lock that they share;
+  that step's review of process-local state takes this lock along.
 - There is no limit yet on invitations and new organisations besides the call limit per client.
   That belongs to step 4.
 - The rule protects against this API, not against the host itself: who runs the server can read its

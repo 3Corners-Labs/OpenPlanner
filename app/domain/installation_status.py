@@ -10,6 +10,7 @@ Everything here is a count, a code, a version or a time. Nothing names an organi
 person, a host or a file; keep it that way when adding a field.
 """
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -117,6 +118,8 @@ class InstallationStatus:
 class Measurements:
     """What the service reads outside the database, each time it is asked.
 
+    ``storage`` and ``backups`` read the disk and are called in a thread of their own.
+
     Attributes:
         storage: Measures and grades the data volume; ``None`` when it cannot be measured.
         backups: Looks at the update back-ups.
@@ -173,6 +176,10 @@ class InstallationStatusService:
             heartbeat = await tx.get_worker_heartbeat()
             queue = await tx.count_jobs(now - measured.overdue_after())
             certificate = await tx.get_certificate_check()
+        # Both look at the disk, which may be slow: never on the event loop.
+        backups, storage = await asyncio.gather(
+            asyncio.to_thread(measured.backups), asyncio.to_thread(measured.storage)
+        )
         alive = heartbeat is not None and is_fresh(
             heartbeat.seen_at, now, measured.heartbeat_max_age()
         )
@@ -184,7 +191,7 @@ class InstallationStatusService:
             worker=WorkerState(heartbeat, alive),
             queue=queue,
             certificate=certificate,
-            backups=measured.backups(),
-            storage=measured.storage(),
+            backups=backups,
+            storage=storage,
             maintenance=maintenance,
         )

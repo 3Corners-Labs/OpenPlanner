@@ -1,13 +1,20 @@
 """How an installation stands, as codes for who runs it (ADR 0159 point 7)."""
 
+import threading
 from dataclasses import replace
 from datetime import timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 
 from app.domain.backup_age import BACKUP_GRACE, BACKUP_LIFETIME, BackupAge, BackupGrade
 from app.domain.data_migrations import DataMigrationProgress, MigrationState
-from app.domain.installation_status import InstallationStatus, WorkerState
+from app.domain.installation_status import (
+    InstallationStatus,
+    InstallationStatusService,
+    Measurements,
+    WorkerState,
+)
 from app.domain.job_plan import QueueCounts
 from app.domain.maintenance import OFF, MaintenanceState, MaintenanceStatus
 from app.domain.storage import GradedStorage, StorageGrade, StorageUsage
@@ -24,6 +31,8 @@ from app.domain.updates import (
     Version,
 )
 from app.domain.worker_check import WorkerHeartbeat
+from tests.fakes.clock import FixedClock
+from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.domain import NOW
 
 UPDATES = UpdateOverview(
@@ -145,3 +154,27 @@ def test_a_silent_worker_is_not_also_reported_as_another_version() -> None:
 )
 def test_a_success_or_an_old_failure_is_no_finding(request_: UpdateRequest) -> None:
     assert replace(WELL, updates=replace(UPDATES, history=[request_])).attention == ()
+
+
+async def test_the_disk_is_never_read_on_the_event_loop() -> None:
+    """A slow disk must not hold up the other requests of the process."""
+    threads: list[int] = []
+
+    def looked() -> None:
+        threads.append(threading.get_ident())
+
+    uow = InMemoryUnitOfWork()
+    clock = FixedClock(NOW)
+    updates = AsyncMock()
+    updates.standing.return_value = UPDATES
+    maintenance = AsyncMock()
+    maintenance.status.return_value = WELL.maintenance
+    measured = Measurements(looked, looked, lambda: timedelta(1), lambda: timedelta(1))
+    service = InstallationStatusService(
+        uow, clock, lambda: updates, maintenance, measured, version="1.2.0", commit="abc"
+    )
+
+    await service.current()
+
+    assert len(threads) == 2
+    assert threading.get_ident() not in threads

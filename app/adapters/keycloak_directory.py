@@ -175,7 +175,7 @@ class KeycloakDirectory:
         )
         return bool(response.json())
 
-    async def create_user(self, new: NewStaffMember) -> DirectoryUser:
+    async def create_user(self, new: NewStaffMember, values: Collection[str]) -> DirectoryUser:
         """Create a person who must set a password and confirm the address at first use."""
         response = await self._call(
             "POST",
@@ -189,6 +189,7 @@ class KeycloakDirectory:
                 "enabled": True,
                 "emailVerified": False,
                 "requiredActions": ["UPDATE_PASSWORD", "VERIFY_EMAIL"],
+                "attributes": {ENTITLEMENTS_ATTRIBUTE: sorted(values)},
             },
         )
         user_id = response.headers.get("Location", "").rsplit("/", 1)[-1]

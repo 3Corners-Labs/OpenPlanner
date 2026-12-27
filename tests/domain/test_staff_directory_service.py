@@ -994,21 +994,22 @@ async def test_two_calls_at_once_leave_one_administrator(
     ]
 
 
-async def test_an_attempt_that_stopped_halfway_is_finished(
+async def test_an_attempt_that_stopped_before_the_mail_is_finished_by_resend(
     uow: InMemoryUnitOfWork, acme: str
 ) -> None:
-    halfway = replace(directory_user("kc-half"), email=NEW.email)
-    directory = FakeStaffDirectory([halfway])
+    """The account has its rights from the start, so a repeat finds it as the administrator."""
+    made = replace(directory_user("kc-made", f"{P}:org_admin:acme"), email=NEW.email)
+    directory = FakeStaffDirectory([made])
 
-    state = await service(uow, directory).first_administrator(CLIENT, acme, NEW)
+    state = await service(uow, directory).first_administrator(CLIENT, acme, NEW, resend=True)
 
     assert state is AdministratorState.INVITED
-    assert directory.users["kc-half"].entitlements == {f"{P}:org_admin:acme"}
-    assert list(directory.users) == ["kc-half"]
+    assert list(directory.users) == ["kc-made"]
+    assert len(directory.mails) == 1
 
 
-@pytest.mark.parametrize("case", ["rights", "disabled", "logged_in"])
-async def test_an_account_somebody_uses_is_never_taken_over(
+@pytest.mark.parametrize("case", ["rights", "disabled", "logged_in", "unused"])
+async def test_an_account_that_exists_is_never_taken_over(
     uow: InMemoryUnitOfWork, acme: str, case: str
 ) -> None:
     values = (f"{P}:org_admin:andere",) if case == "rights" else ()

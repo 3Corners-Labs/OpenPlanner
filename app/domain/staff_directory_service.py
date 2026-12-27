@@ -152,6 +152,8 @@ class StaffDirectoryService:
         self._directory = directory
         self._settings = settings
         self._missing = missing
+        # Enough while there is one ``web`` process (ADR 0114); more than one (ADR 0143 step 4)
+        # needs a lock they share (ADR 0159, consequences).
         self._inviting = asyncio.Lock()
 
     @property
@@ -335,8 +337,7 @@ class StaffDirectoryService:
         self._refuse_wishes(principal, scope, grants)
         places = await self._directory_of_places()
         values = _planned([], grants, scope, self._settings().prefix, places)
-        user = await self._create_account(directory, new, grants, places, local_part)
-        await _guard(directory.set_entitlements(user.id, values))
+        user = await self._create_account(directory, new, grants, values, places, local_part)
         await self._change(principal, Permission.STAFF_MANAGE, grants, _created(grants))
         await self._mail(directory, user.id, StaffAction.UPDATE_PASSWORD)
 
@@ -345,10 +346,13 @@ class StaffDirectoryService:
         directory: StaffDirectory,
         new: NewStaffMember,
         grants: Collection[Grant],
+        values: Collection[str],
         places: Directory,
         local_part: str = "",
     ) -> DirectoryUser:
-        """Create the account with its user name, without rights yet; the caller decided it may.
+        """Create the account with its user name and rights in one call; the caller decided it may.
+
+        ``values`` are ``grants`` as the provider stores them.
 
         Raises:
             DomainError: As ``invite``.
@@ -361,7 +365,7 @@ class StaffDirectoryService:
             self._settings().login_suffix,
             numbered=not local_part,
         )
-        return await _guard(directory.create_user(replace(new, username=username)))
+        return await _guard(directory.create_user(replace(new, username=username), values))
 
     async def first_administrator(
         self, client_id: str, organisation: str, new: NewStaffMember, *, resend: bool = False
@@ -371,7 +375,8 @@ class StaffDirectoryService:
         No permission is checked here: the route needs the scope ``organisations:manage``. What
         keeps the client away from participants is the rule of ADR 0159 point 9: the organisation
         has no team, nobody holds a role in it and nobody ever logged in with one. Repeating the
-        call for the same address changes nothing and finishes an attempt that stopped halfway.
+        call for the same address changes nothing. An account that exists already without a role
+        here is never given one, whoever made it: its password may be somebody else's.
 
         Args:
             client_id: The operations client, for the audit log.
@@ -413,10 +418,7 @@ class StaffDirectoryService:
         if staff or teams or seen:
             raise DomainError(ErrorCode.ORGANISATION_IN_USE)
         values = _planned([], [grant], scope, self._settings().prefix, places)
-        user = await self._unfinished(users, address) or await self._create_account(
-            directory, new, [grant], places
-        )
-        await _guard(directory.set_entitlements(user.id, values))
+        user = await self._create_account(directory, new, [grant], values, places)
         await self._client_action(client_id, organisation, _created([grant]))
         await self._mail(directory, user.id, StaffAction.UPDATE_PASSWORD)
         return AdministratorState.INVITED
@@ -473,15 +475,6 @@ class StaffDirectoryService:
         """Return who of ``users`` holds a role inside ``scope``."""
         people = (self._person(user, scope, places) for user in users)
         return [person for person in people if person.grants]
-
-    async def _unfinished(
-        self, users: Collection[DirectoryUser], address: str
-    ) -> DirectoryUser | None:
-        """Return the account an earlier attempt left behind: no rights and never logged in."""
-        for user in users:
-            if user.email.casefold() == address and user.enabled and not user.entitlements:
-                return None if await self._has_logged_in(user.id) else user
-        return None
 
     async def _client_action(
         self, client_id: str, organisation: str, detail: str, refused: ErrorCode | None = None

@@ -1208,8 +1208,11 @@ class StaffDirectory(Protocol):
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
 
-    async def create_user(self, new: NewStaffMember) -> DirectoryUser:
+    async def create_user(self, new: NewStaffMember, values: Collection[str]) -> DirectoryUser:
         """Create a person without a password; the invitation link sets it.
+
+        The entitlement claim ``values`` are part of the same call, so an account that this
+        application made never exists without its rights.
 
         Raises:
             DirectoryError: With code ``conflict`` when the address is already in use.
