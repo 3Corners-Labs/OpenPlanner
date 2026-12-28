@@ -70,8 +70,8 @@ instruction = "tests/domain/test_instruction.py"
 [[gap]]
 criteria = ["6.2.1.1", "6.2.1.2"]
 surface = "call"
-what = "The call page has voice but no real-time text. The chat sends whole messages, exists only where a service chose it, and is not real-time text in the sense of the standard."
-next = "Ask the supplier of the video platform whether its web SDK carries real-time text, and ask the auditor how they judge this clause for a call in a web page. Decide after that: build, supplier, or state it in the accessibility statement with the alternative."
+what = "The call page has voice but no real-time text. The chat sends whole messages, exists only where a service chose it, and is not real-time text in the sense of the standard. Looked up on 2026-12-28: the published web SDK (plugin-meetings 3.13.1) and the supplier's conformance reports for the web app (45.7) and the contact center (2.0) do not name real-time text, and staff type in the supplier's agent desktop, which sends whole messages."
+next = "Ask the supplier for a written answer, and the auditor how they judge this clause for a call in a web page. Then decide: a place of our own where staff type during a call, or the limit stated in the accessibility statement with the alternative."
 
 [[gap]]
 criteria = ["1.2.4"]
@@ -82,7 +82,7 @@ next = "Settle O8 with the organisation that runs the service, and prove Dutch c
 [[gap]]
 criteria = ["6.1.1", "6.1.2", "6.5.2", "6.5.3", "6.5.4"]
 surface = "call"
-what = "Sound and picture quality come from the video platform; there is no conformance report of the supplier on file."
+what = "Sound and picture quality come from the video platform; the supplier publishes a conformance report for its web app, not for the web SDK, and not on EN 301 549."
 next = "Ask the supplier for its accessibility conformance report (VPAT, EN 301 549 edition) for the web SDK and keep it with the assurance documents."
 
 [[gap]]

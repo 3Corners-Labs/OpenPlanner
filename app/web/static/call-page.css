@@ -65,8 +65,9 @@ html:has([data-call-controls]:not([hidden])) body {
 }
 
 .call-other-way {
-  display: inline-block;
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--booking-target);
 }
 
 /* --- The device check ------------------------------------------------------------------- */

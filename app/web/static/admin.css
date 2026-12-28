@@ -269,6 +269,8 @@ html {
 }
 
 .admin .language-switcher a {
+  min-width: var(--adm-target);
+  min-height: var(--adm-target);
   border-radius: var(--adm-radius-s);
   font-size: 0.95rem;
 }
