@@ -20,7 +20,6 @@
   "vulnerabilityAlerts": {
     "enabled": true,
     "schedule": ["at any time"],
-    "updateNotScheduled": true,
     "minimumReleaseAge": null,
     "labels": ["security"]
   },

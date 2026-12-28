@@ -321,7 +321,7 @@ terms below. `.github/workflows/ci.yml`, `.github/workflows/main.yml`, `docs/run
 | A vulnerability alert (advisory databases and OSV) | A PR is opened at any time, without the 3-day wait | `renovate.json` |
 | An update PR left open | The weekly `freshness` job fails when one is older than 14 days, or when the Dependency Dashboard was not refreshed within 8 days | `.github/workflows/freshness.yml`, `scripts/check-renovate-alive.sh` |
 | A pinned version Renovate cannot see | `make pins` fails the PR | `scripts/check_pins.py`, `docs/adr/0051-dependency-currency.md` |
-| Merging an update | Renovate updates are build work and merge when every check is green | `docs/adr/0078-merge-on-green-decisions-by-the-product-owner-audit-before-a-minor-release.md` |
+| Merging an update | Renovate updates are build work and merge when every check is green; one that touches `.github/` or the `Makefile` is a decision and waits for the product owner | `docs/adr/0078-merge-on-green-decisions-by-the-product-owner-audit-before-a-minor-release.md` |
 | A security fix | Released the same working day it is merged, as a patch release when only fixes wait | `docs/adr/0052-release-and-versioning-policy.md`, `docs/runbook.md` |
 | A deprecation warning | Fails the build | `scripts/check-deprecations.sh` |
 | A known vulnerability in a dependency or the image | Fails the PR: `pip-audit`, `npm audit`, grype (high, with a fix), trivy | `.github/workflows/ci.yml` |

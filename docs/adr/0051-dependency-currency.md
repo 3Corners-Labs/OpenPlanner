@@ -5,9 +5,11 @@ how updates arrive) and the "Weekly: Renovate" line of CLAUDE.md. Built in the r
 §7 (no automerge) amended by ADR 0078 (§1–2: Renovate updates are build work and merge on
 green). Note (2026-11-01 review): §3: `no deprecation warnings` is not a required check of
 `main` as of 2026-11-01. Note (2026-12-28): §7: an open update PR changes only on Monday
-morning, together with the new ones (`updateNotScheduled: false` in `renovate.json`). Renovate used
-to put every new release in the open PR at once, and each push took the approval of ADR 0078 back.
-Security updates still move at any time.
+morning, like new ones are opened (`updateNotScheduled: false` in `renovate.json`), or when someone
+asks Renovate for a rebase. Before, each release went into the open PR as soon as it was 3 days old,
+on any day; where the update is a decision (`.github/`, `Makefile`; ADR 0078 point 1) that push took
+the approval back (ADR 0104 point 3). What Renovate knows as a vulnerability fix (GitHub alerts and
+OSV: Python, npm, Go) still comes at any time; images, actions and CI tools wait for Monday or a hand.
 
 ## Context
 
