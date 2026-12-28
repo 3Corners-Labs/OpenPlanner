@@ -96,6 +96,7 @@ from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import MaintenanceState
+from app.domain.new_bookings import NewBooking
 from app.domain.own_certificate import HostKeys, OwnCertificate, ParsedChain, ParsedKey
 from app.domain.participant_links import LinkSession
 from app.domain.pool_accounting import Commitment
@@ -2831,6 +2832,17 @@ class Transaction(Protocol):
         ``status`` is ``suspended`` (a closure, ADR 0024) or ``awaiting_rebook`` (a planner's
         request, ADR 0044). The group must lie inside ``scope`` (ADR 0014); otherwise the list
         is empty.
+        """
+        ...
+
+    async def list_new_bookings(
+        self, scope: Scope, group_id: int, since: datetime, now: datetime
+    ) -> list[NewBooking]:
+        """Return the group's bookings made from ``since`` up to ``now``, newest first (ADR 0160).
+
+        Only appointments that still hold a place (``IN_AGENDA``) and start after ``now``, on
+        any slot. A booking that was moved counts from the moment the first one was made. The
+        group must lie inside ``scope`` (ADR 0014); otherwise the list is empty.
         """
         ...
 

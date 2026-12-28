@@ -17223,3 +17223,132 @@ msgstr "Organisaties aanmaken en hun eerste beheerder uitnodigen (alleen de behe
 
 msgid "admin.form.error.organisation_in_use"
 msgstr "Deze organisatie heeft al een team of medewerkers."
+
+msgid "admin.agenda.new_bookings"
+msgstr "Nieuwe afspraken nakijken"
+
+msgid "admin.new_bookings.title"
+msgstr "Nieuwe afspraken nakijken"
+
+msgid "admin.new_bookings.lead"
+msgstr "Zijn er plotseling veel meer afspraken gemaakt dan normaal, dan zoekt u hier de valse op en annuleert u ze in één keer. Er kunnen echte deelnemers tussen staan."
+
+msgid "admin.new_bookings.period"
+msgstr "Periode waarin de afspraken zijn gemaakt"
+
+msgid "admin.new_bookings.period_day"
+msgstr "Afgelopen 24 uur"
+
+msgid "admin.new_bookings.period_days"
+msgstr "Afgelopen {days} dagen"
+
+msgid "admin.new_bookings.to_agenda"
+msgstr "Terug naar de agenda"
+
+msgid "admin.new_bookings.shares"
+msgstr "Wat deze afspraken gemeen hebben"
+
+msgid "admin.new_bookings.shares_lead"
+msgstr "Dit is een aanwijzing, geen bewijs: ook echte deelnemers gebruiken dezelfde maildienst of boeken in dezelfde minuten."
+
+msgid "admin.new_bookings.shares_none"
+msgstr "Geen drie of meer afspraken hebben iets gemeen."
+
+msgid "admin.new_bookings.share"
+msgstr "Kenmerk"
+
+msgid "admin.new_bookings.count"
+msgstr "Aantal afspraken"
+
+msgid "admin.new_bookings.share_unconfirmed"
+msgstr "Nooit bevestigd via de e-mail"
+
+msgid "admin.new_bookings.share_minutes"
+msgstr "Gemaakt op {day} tussen {start} en {end}"
+
+msgid "admin.new_bookings.share_domain"
+msgstr "Zelfde maildomein: {domain}"
+
+msgid "admin.new_bookings.shown_now"
+msgstr "Nu getoond"
+
+msgid "admin.new_bookings.show"
+msgstr "Alleen deze tonen"
+
+msgid "admin.new_bookings.show_ticked"
+msgstr "Tonen en aanvinken"
+
+msgid "admin.new_bookings.show_all"
+msgstr "Alle nieuwe afspraken tonen"
+
+msgid "admin.new_bookings.list"
+msgstr "Afspraken in deze lijst: {count}"
+
+msgid "admin.new_bookings.part"
+msgstr "U ziet nummer {first} tot en met {last}, de nieuwste eerst. Vinkjes gelden alleen voor wat u nu ziet."
+
+msgid "admin.new_bookings.pages"
+msgstr "Meer afspraken in deze lijst"
+
+msgid "admin.new_bookings.newer"
+msgstr "Nieuwere afspraken"
+
+msgid "admin.new_bookings.older"
+msgstr "Oudere afspraken"
+
+msgid "admin.new_bookings.booking"
+msgstr "Afspraak"
+
+msgid "admin.new_bookings.made"
+msgstr "Gemaakt op"
+
+msgid "admin.new_bookings.when"
+msgstr "Tijd van de afspraak"
+
+msgid "admin.new_bookings.state"
+msgstr "Bevestiging"
+
+msgid "admin.new_bookings.state_unconfirmed"
+msgstr "Niet bevestigd"
+
+msgid "admin.new_bookings.state_confirmed"
+msgstr "Bevestigd"
+
+msgid "admin.new_bookings.state_not_asked"
+msgstr "Geen bevestiging gevraagd"
+
+msgid "admin.new_bookings.domain"
+msgstr "Gedeeld maildomein"
+
+msgid "admin.new_bookings.not_listed"
+msgstr "Afspraken die te snel beginnen om met een bericht te annuleren, staan hier niet bij. U vindt ze in de agenda."
+
+msgid "admin.new_bookings.review"
+msgstr "Aangevinkte afspraken nakijken"
+
+msgid "admin.new_bookings.none"
+msgstr "In deze periode zijn geen afspraken gemaakt die u nog kunt annuleren."
+
+msgid "admin.new_bookings.none_chosen"
+msgstr "Vink minstens één afspraak aan."
+
+msgid "admin.new_bookings.cancel_title"
+msgstr "Afspraken annuleren: {count}"
+
+msgid "admin.new_bookings.cancel_lead"
+msgstr "Kijk de lijst nog één keer na. Annuleren kunt u niet terugdraaien; de plekken komen meteen vrij."
+
+msgid "admin.new_bookings.left_out"
+msgstr "Weggelaten: {count}. Deze afspraken zijn intussen gewijzigd of bevestigd, of staan niet meer in de lijst."
+
+msgid "admin.new_bookings.cancel_confirmed"
+msgstr "Bevestigd: {count}. Bij een bevestigde afspraak is de kans op een echte deelnemer groter."
+
+msgid "admin.new_bookings.cancel_button"
+msgstr "Annuleer deze afspraken ({count})"
+
+msgid "admin.new_bookings.back"
+msgstr "Terug, niets annuleren"
+
+msgid "admin.done.cancelled_some"
+msgstr "Geannuleerde afspraken: {count}. De andere gekozen afspraken zijn niet geannuleerd: ze waren intussen gewijzigd of bevestigd, beginnen te snel, of het systeem was te druk. Kijk de lijst nog eens na."

@@ -17210,3 +17210,132 @@ msgstr "Create organisations and invite their first administrator (operations cl
 
 msgid "admin.form.error.organisation_in_use"
 msgstr "This organisation has a team or staff already."
+
+msgid "admin.agenda.new_bookings"
+msgstr "Review new bookings"
+
+msgid "admin.new_bookings.title"
+msgstr "Review new bookings"
+
+msgid "admin.new_bookings.lead"
+msgstr "When far more bookings than usual were made, find the false ones here and cancel them together. Real participants can be among them."
+
+msgid "admin.new_bookings.period"
+msgstr "Period in which the bookings were made"
+
+msgid "admin.new_bookings.period_day"
+msgstr "Last 24 hours"
+
+msgid "admin.new_bookings.period_days"
+msgstr "Last {days} days"
+
+msgid "admin.new_bookings.to_agenda"
+msgstr "Back to the agenda"
+
+msgid "admin.new_bookings.shares"
+msgstr "What these bookings share"
+
+msgid "admin.new_bookings.shares_lead"
+msgstr "This is a sign, not proof: real participants use the same mail provider or book in the same minutes too."
+
+msgid "admin.new_bookings.shares_none"
+msgstr "No three or more bookings have anything in common."
+
+msgid "admin.new_bookings.share"
+msgstr "What they share"
+
+msgid "admin.new_bookings.count"
+msgstr "Number of bookings"
+
+msgid "admin.new_bookings.share_unconfirmed"
+msgstr "Never confirmed by email"
+
+msgid "admin.new_bookings.share_minutes"
+msgstr "Made on {day} between {start} and {end}"
+
+msgid "admin.new_bookings.share_domain"
+msgstr "Same mail domain: {domain}"
+
+msgid "admin.new_bookings.shown_now"
+msgstr "Shown now"
+
+msgid "admin.new_bookings.show"
+msgstr "Show only these"
+
+msgid "admin.new_bookings.show_ticked"
+msgstr "Show and tick"
+
+msgid "admin.new_bookings.show_all"
+msgstr "Show all new bookings"
+
+msgid "admin.new_bookings.list"
+msgstr "Bookings in this list: {count}"
+
+msgid "admin.new_bookings.part"
+msgstr "You see number {first} to {last}, newest first. Ticks count only for what you see now."
+
+msgid "admin.new_bookings.pages"
+msgstr "More bookings in this list"
+
+msgid "admin.new_bookings.newer"
+msgstr "Newer bookings"
+
+msgid "admin.new_bookings.older"
+msgstr "Older bookings"
+
+msgid "admin.new_bookings.booking"
+msgstr "Booking"
+
+msgid "admin.new_bookings.made"
+msgstr "Made on"
+
+msgid "admin.new_bookings.when"
+msgstr "Time of the appointment"
+
+msgid "admin.new_bookings.state"
+msgstr "Confirmation"
+
+msgid "admin.new_bookings.state_unconfirmed"
+msgstr "Not confirmed"
+
+msgid "admin.new_bookings.state_confirmed"
+msgstr "Confirmed"
+
+msgid "admin.new_bookings.state_not_asked"
+msgstr "No confirmation asked"
+
+msgid "admin.new_bookings.domain"
+msgstr "Shared mail domain"
+
+msgid "admin.new_bookings.not_listed"
+msgstr "Appointments that start too soon to cancel with a message are not in this list. Find them in the agenda."
+
+msgid "admin.new_bookings.review"
+msgstr "Review the ticked bookings"
+
+msgid "admin.new_bookings.none"
+msgstr "No bookings were made in this period that you can still cancel."
+
+msgid "admin.new_bookings.none_chosen"
+msgstr "Tick at least one booking."
+
+msgid "admin.new_bookings.cancel_title"
+msgstr "Cancel bookings: {count}"
+
+msgid "admin.new_bookings.cancel_lead"
+msgstr "Check the list once more. You cannot undo a cancellation; the places are freed at once."
+
+msgid "admin.new_bookings.left_out"
+msgstr "Left out: {count}. These bookings have changed or been confirmed meanwhile, or are no longer in the list."
+
+msgid "admin.new_bookings.cancel_confirmed"
+msgstr "Confirmed: {count}. A confirmed booking is more likely to be a real participant."
+
+msgid "admin.new_bookings.cancel_button"
+msgstr "Cancel these bookings ({count})"
+
+msgid "admin.new_bookings.back"
+msgstr "Back, cancel nothing"
+
+msgid "admin.done.cancelled_some"
+msgstr "Cancelled bookings: {count}. The other chosen bookings were not cancelled: they had changed or been confirmed meanwhile, start too soon, or the system was too busy. Check the list again."

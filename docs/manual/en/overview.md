@@ -31,8 +31,8 @@ The overview never shows participants' personal data: only counts, group names a
   group's bookings.
   **Far more bookings than usual** means that a group got many more new bookings in 24 hours than
   on a normal day. A campaign can cause that, but so can a bot that fills the places. The title
-  opens the group's agenda: look for many bookings that still await confirmation or names that
-  look alike. OpenPlanner cancels nothing by itself. The organisation sets the limit with *Never
+  opens **Review new bookings**: it shows what the bookings share, and there you cancel the false
+  ones together. OpenPlanner cancels nothing by itself. The organisation sets the limit with *Never
   an alert up to* and *Alert above*.
   Three alerts are about something that happened: one staff member viewed many contact details, a
   request for another organisation's data was refused, or one caller made many attack attempts.

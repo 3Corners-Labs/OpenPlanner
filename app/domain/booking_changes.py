@@ -55,6 +55,14 @@ from app.domain.usage_recording import (
 
 
 @dataclass(frozen=True)
+class BulkOutcome:
+    """The result of handling several bookings: how many done, how many not possible."""
+
+    done: int
+    skipped: int = 0
+
+
+@dataclass(frozen=True)
 class ProposalTiming:
     """The organisation's periods for a proposal (ADR 0044 and 0057 settings, class D).
 
