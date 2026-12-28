@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.28@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
-# Base images are pinned by tag; Renovate pins and updates their digests.
+# Base images are pinned by tag and digest; Renovate updates both.
 
-FROM ghcr.io/astral-sh/uv:0.13.6 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 AS uv
 
 # The <openplanner-booking> Web Component (ADR 0035): bundled by esbuild here, never committed. Only
 # the bundle reaches the runtime image; node and node_modules stay in this stage.
