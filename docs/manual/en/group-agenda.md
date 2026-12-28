@@ -198,12 +198,13 @@ the screen too, with the same right as move and cancel.
 2. Look at **What these bookings share**. It shows what three or more bookings have in common:
    never confirmed by email, made in the same ten minutes, or the same mail domain (the part after
    the @). **Show only these** lists just those bookings; **Show and tick** ticks them as well.
-3. Tick what has to go and untick what looks real. You see the 100 newest at a time.
+3. Tick what has to go and untick what looks real. You see 100 at a time;
+   **Older bookings** shows the next ones. Ticks count only for what you see.
 4. Choose **Review the ticked bookings**. You see the chosen bookings once more. Choose a reason
    and click **Cancel these bookings**. You cannot undo this.
 
 Every participant gets the usual cancellation message with the chosen reason. When a booking has
-changed meanwhile or starts too soon, OpenPlanner skips it and says so.
+changed or been confirmed meanwhile, or starts too soon, OpenPlanner skips it and says so.
 
 What bookings share is a sign, not proof. Many real participants use the same large mail provider,
 and after a newsletter many book in the same minutes. When in doubt, look at **Details** or call

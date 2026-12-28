@@ -6,11 +6,13 @@ Where the alert on a wave of bookings leads. Under the group's *Agenda* tab and 
     GET  /admin/groups/{slug}/agenda/new-bookings          bookings.manage
          ?days=1|3|7|28                 bookings made in that period, newest first
          &share=…&like=BOOKING_ID       only those that share something with that booking
+         &page=N                        the next ``MAX_BULK`` of them
          &tick=all                      with every box ticked
     POST /admin/groups/{slug}/agenda/new-bookings/review   bookings.manage
          the ticked ones, listed once more with the reason; nothing has changed yet
     POST /admin/groups/{slug}/agenda/new-bookings/cancel   bookings.manage
          ─► 303 back to the list, with how many were cancelled
+    GET  …/review and …/cancel ─► 303 to the list: where a new login or another language leads
 
 A booking shows its reference and first name, as in the agenda. A mail domain shows only when
 several bookings share it, and a link names a share by a booking's id, never by the domain
@@ -18,12 +20,12 @@ several bookings share it, and a link names a share by a booking's id, never by 
 """
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
-from starlette.responses import HTMLResponse, Response
+from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.admin.authz import AdminContext
 from app.admin.forms import FormData, raise_refusal, read_form, redirect_done
@@ -62,6 +64,11 @@ PERIODS = (1, 3, 7, 28)
 calls usual."""
 
 
+def _number(value: str) -> int | None:
+    """Return a number from the query, or ``None`` when it is none."""
+    return int(value) if value.isascii() and value.isdigit() and len(value) <= 12 else None
+
+
 @dataclass(frozen=True)
 class Choice:
     """Which new bookings the page shows, from the query or the form's hidden fields.
@@ -70,26 +77,32 @@ class Choice:
         days: The period, one of ``PERIODS``.
         share: Only bookings that share this with ``like``; ``None`` shows all.
         like: The id of the booking that names the share.
+        page: Which ``MAX_BULK`` bookings of the list, from 1.
     """
 
     days: int = PERIODS[0]
     share: ShareKind | None = None
     like: int = 0
+    page: int = 1
 
     @classmethod
-    def parse(cls, days: str, share: str, like: str) -> "Choice":
+    def parse(cls, days: str, share: str, like: str, page: str = "") -> "Choice":
         """Return the choice; an unknown or malformed value counts as not given."""
         period = next((p for p in PERIODS if str(p) == days), PERIODS[0])
         kind = next((k for k in ShareKind if k.value == share), None)
-        if kind is None or not (like.isascii() and like.isdigit() and len(like) <= 12):
-            return cls(period)
-        return cls(period, kind, int(like))
+        number = max(_number(page) or 1, 1)
+        example = _number(like)
+        if kind is None or example is None:
+            return cls(period, page=number)
+        return cls(period, kind, example, number)
 
     def url(self, slug: str, *, tick: bool = False) -> str:
         """Return the page's address for this choice."""
         query: dict[str, object] = {"days": self.days}
         if self.share is not None:
             query |= {"share": self.share.value, "like": self.like}
+        if self.page > 1:
+            query["page"] = self.page
         if tick:
             query["tick"] = "all"
         return f"/admin/groups/{slug}/agenda/new-bookings?{urlencode(query)}"
@@ -129,21 +142,24 @@ def _state(booking: Booking, _: BoundGettext) -> str:
 def _label(share: Share, group: Group, locale: RequestLocale) -> str:
     """Return what a share is, in words."""
     _, code = locale.gettext, locale.code
-    if share.since is not None:
-        return _(
-            "admin.new_bookings.share_minutes",
-            day=format_day_short(local_day(share.since, group.tz), code),
-            start=format_clock(share.since, group.tz, code),
-            end=format_clock(share.since + SAME_MINUTES, group.tz, code),
-        )
-    if share.domain is not None:
-        return _("admin.new_bookings.share_domain", domain=share.domain)
-    return _("admin.new_bookings.share_unconfirmed")
+    match share.kind:
+        case ShareKind.UNCONFIRMED:
+            return _("admin.new_bookings.share_unconfirmed")
+        case ShareKind.MINUTES:
+            since = share.example.minutes_from
+            return _(
+                "admin.new_bookings.share_minutes",
+                day=format_day_short(local_day(since, group.tz), code),
+                start=format_clock(since, group.tz, code),
+                end=format_clock(since + SAME_MINUTES, group.tz, code),
+            )
+        case ShareKind.DOMAIN:
+            return _("admin.new_bookings.share_domain", domain=share.example.mail_domain)
 
 
 def _rows(
     bookings: Sequence[NewBooking],
-    shown_domains: Collection[str | None],
+    shown_domains: Collection[str],
     ticked: Collection[int] | None,
     group: Group,
     locale: RequestLocale,
@@ -152,14 +168,13 @@ def _rows(
     code, tz = locale.code, group.tz
     rows = []
     for new in bookings:
-        domain = new.trait(ShareKind.DOMAIN)
         rows.append(
             NewBookingRow(
                 booking_view(new.booking, group, code),
                 f"{format_day_short(local_day(new.made_at, tz), code)}, "
                 f"{format_clock(new.made_at, tz, code)}",
                 _state(new.booking, locale.gettext),
-                str(domain) if domain in shown_domains else "–",
+                new.mail_domain if new.mail_domain in shown_domains else "–",
                 ticked is None or new.id in ticked,
             )
         )
@@ -194,9 +209,12 @@ async def _list_page(
     if choice.share is not None:
         bookings = narrowed(every, choice.share, choice.like)
         if not bookings:  # cancelled meanwhile: show all, and never with every box ticked
-            choice, bookings, tick = Choice(choice.days), every, False
+            choice, bookings, tick = Choice(choice.days, page=choice.page), every, False
     shares = shares_of(every)
-    shown = bookings[:MAX_BULK]
+    pages = max(1, -(-len(bookings) // MAX_BULK))
+    choice = replace(choice, page=min(choice.page, pages))
+    first = (choice.page - 1) * MAX_BULK
+    shown = bookings[first : first + MAX_BULK]
     # A share stays marked when the link names it by another of its bookings.
     members = {new.id for new in bookings}
     return group_page(
@@ -212,22 +230,29 @@ async def _list_page(
             "shares": [
                 ShareView(
                     _label(share, group, locale),
-                    share.count,
-                    (only := Choice(choice.days, share.kind, share.example)).url(group.slug),
+                    len(share.members),
+                    (only := Choice(choice.days, share.kind, share.example.id)).url(group.slug),
                     only.url(group.slug, tick=True),
-                    share.kind is choice.share and share.example in members,
+                    share.kind is choice.share and share.example.id in members,
                 )
                 for share in shares
             ],
             "rows": _rows(
                 shown,
-                {share.domain for share in shares if share.domain},
+                {s.example.mail_domain for s in shares if s.kind is ShareKind.DOMAIN},
                 None if tick and choice.share is not None else (),
                 group,
                 locale,
             ),
             "total": len(bookings),
-            "limit": MAX_BULK,
+            "first": first + 1,
+            "last": first + len(shown),
+            "newer": replace(choice, page=choice.page - 1).url(group.slug)
+            if choice.page > 1
+            else None,
+            "older": replace(choice, page=choice.page + 1).url(group.slug)
+            if choice.page < pages
+            else None,
             "errors": errors,
         },
         status,
@@ -243,10 +268,11 @@ async def new_bookings(
     days: str = "",
     share: str = "",
     like: str = "",
+    page: str = "",
     tick: str = "",
 ) -> HTMLResponse:
     """List the bookings made lately with what they share, to choose the false ones."""
-    choice = Choice.parse(days, share, like)
+    choice = Choice.parse(days, share, like, page)
     return await _list_page(request, locale, context, choice, tick=tick == "all")
 
 
@@ -273,6 +299,7 @@ async def _review_page(
         {
             "rows": _rows(chosen, (), None, group, locale),
             "ids": ",".join(str(n.id) for n in chosen),
+            "unconfirmed": ",".join(str(n.id) for n in chosen if n.booking.unverified),
             "confirmed": sum(n.booking.confirmed_at is not None for n in chosen),
             "selection": choice,
             "field": reason_field(form, locale.gettext),
@@ -283,9 +310,22 @@ async def _review_page(
     )
 
 
+@router.get("/groups/{slug}/agenda/new-bookings/review")
+@router.get("/groups/{slug}/agenda/new-bookings/cancel")
+async def back_to_list(request: Request, slug: str, _: ManageBookings) -> Response:
+    """Send a browser that asks for the second page to the list; ``lang`` goes along.
+
+    A new login and the language links open the address of the page before them, and the second
+    page exists only as the answer to a form.
+    """
+    lang = request.query_params.get("lang")
+    query = f"?{urlencode({'lang': lang})}" if lang else ""
+    return RedirectResponse(f"/admin/groups/{slug}/agenda/new-bookings{query}", status_code=303)
+
+
 def _choice_of(form: FormData) -> Choice:
     """Return the choice in the form's hidden fields."""
-    return Choice.parse(form.text("days"), form.text("share"), form.text("like"))
+    return Choice.parse(form.text("days"), form.text("share"), form.text("like"), form.text("page"))
 
 
 @router.post("/groups/{slug}/agenda/new-bookings/review", response_class=HTMLResponse)
@@ -310,7 +350,9 @@ async def cancel_chosen(
     """Cancel exactly the confirmed bookings; each participant gets the cancellation message."""
     form = await read_form(request, locale)
     ids = confirmed_ids(form.text("ids"))
-    if ids is None:
+    seen = form.text("unconfirmed")  # empty when the participants of all of them confirmed
+    unconfirmed = confirmed_ids(seen) if seen else frozenset()
+    if ids is None or unconfirmed is None:
         raise RejectedRequest(400)
     choice = _choice_of(form)
     reason = form.choice("reason", {r.value for r in ChangeReason})
@@ -318,7 +360,7 @@ async def cancel_chosen(
         return await _review_page(request, locale, context, choice, ids, form, 422)
     try:
         result = await planner_of(request).cancel_many(
-            context.principal, slug, ids, ChangeReason(reason)
+            context.principal, slug, ids, ChangeReason(reason), unconfirmed=unconfirmed
         )
     except DomainError as error:
         raise_refusal(error)

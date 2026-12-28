@@ -33,6 +33,7 @@ from app.domain import booking_changes
 from app.domain.admin import AdminService, Authorization, record_change, require
 from app.domain.authorization import Permission, Principal, Scope, scope_for
 from app.domain.booking import Booking
+from app.domain.booking_changes import BulkOutcome
 from app.domain.closure import (
     NOTICE_LOCALES,
     Closure,
@@ -127,14 +128,6 @@ class UpdateOutcome:
 
     notified: int
     suspended: int
-
-
-@dataclass(frozen=True)
-class BulkOutcome:
-    """The result of handling many suspended bookings: how many done, how many not possible."""
-
-    done: int
-    skipped: int = 0
 
 
 class ClosureService:

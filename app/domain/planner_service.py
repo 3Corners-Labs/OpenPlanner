@@ -37,8 +37,8 @@ from app.domain.agenda import AgendaSlot, ShortfallAcceptance
 from app.domain.agenda_service import agenda_days
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope, scope_for
-from app.domain.booking import Booking, BookingStatus, ChangeReason, stored_id
-from app.domain.booking_changes import PlannerRule, ProposalTiming
+from app.domain.booking import IN_AGENDA, Booking, BookingStatus, ChangeReason, stored_id
+from app.domain.booking_changes import BulkOutcome, PlannerRule, ProposalTiming
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.lookups import group_booking, group_by_slug
 from app.domain.new_bookings import NewBooking
@@ -134,14 +134,6 @@ class ProposalRow:
     booking: Booking
     proposed: datetime | None
     options: tuple[datetime, ...]
-
-
-@dataclass(frozen=True)
-class CancelledTogether:
-    """The result of cancelling several bookings: how many, and how many could not be."""
-
-    done: int
-    skipped: int
 
 
 @dataclass(frozen=True)
@@ -287,9 +279,22 @@ class PlannerService:
             DomainError: ``not_permitted``, ``booking_not_found``, ``booking_not_active`` or
                 ``planner_too_late``.
         """
+        return await self._cancel(
+            principal, slug, booking_id, reason, booking_changes.ensure_planner_may_change
+        )
+
+    async def _cancel(
+        self,
+        principal: Principal,
+        slug: str,
+        booking_id: int,
+        reason: ChangeReason,
+        rule: PlannerRule,
+    ) -> Booking:
+        """Cancel a booking that ``rule`` still lets the planner change, in one transaction."""
         authorization = await self._authorize(principal, slug)
         async with self._uow.locked() as tx:
-            booking, group = await self._changeable(tx, slug, booking_id)
+            booking, group = await self._changeable(tx, slug, booking_id, rule=rule)
             now = self._clock.now()
             cancelled = await booking_changes.cancel(
                 tx,
@@ -322,26 +327,51 @@ class PlannerService:
         return [n for n in made if booking_changes.planner_may_change(n.booking, group, now)]
 
     async def cancel_many(
-        self, principal: Principal, slug: str, booking_ids: Collection[int], reason: ChangeReason
-    ) -> CancelledTogether:
+        self,
+        principal: Principal,
+        slug: str,
+        booking_ids: Collection[int],
+        reason: ChangeReason,
+        *,
+        unconfirmed: Collection[int],
+    ) -> BulkOutcome:
         """Cancel the chosen bookings, each as ``cancel`` does; the participants are told.
 
         One transaction per booking, so participants can keep booking in between and one that
-        changed since the planner saw it stops no other: it is skipped and counted.
+        changed since the planner saw it stops no other: it is skipped and counted. When the
+        database stays busy halfway, the rest is left and counted as skipped, so the planner
+        always hears how many are cancelled.
+
+        Args:
+            principal: The planner.
+            slug: The group.
+            booking_ids: The chosen bookings.
+            reason: The reason the participants get.
+            unconfirmed: Those of them that the planner saw as never confirmed by email. A
+                participant who confirmed since is real, so that booking is skipped.
 
         Raises:
-            DomainError: ``not_permitted``.
+            DomainError: ``not_permitted``, or ``database_busy`` when nothing was cancelled yet.
         """
+
+        def as_seen(booking: Booking, group: Group, now: datetime) -> None:
+            booking_changes.ensure_planner_may_change(booking, group, now)
+            seen_unconfirmed = stored_id(booking) in unconfirmed
+            if booking.status not in IN_AGENDA or booking.unverified != seen_unconfirmed:
+                raise DomainError(ErrorCode.BOOKING_NOT_ACTIVE)
+
         done = 0
         for booking_id in sorted(booking_ids):
             try:
-                await self.cancel(principal, slug, booking_id, reason)
+                await self._cancel(principal, slug, booking_id, reason, as_seen)
             except DomainError as error:
+                if error.code is ErrorCode.DATABASE_BUSY and done:
+                    break
                 if error.code not in CHANGED_SINCE:
                     raise
             else:
                 done += 1
-        return CancelledTogether(done, len(booking_ids) - done)
+        return BulkOutcome(done, len(booking_ids) - done)
 
     async def request_rebook(
         self, principal: Principal, slug: str, booking_id: int, reason: ChangeReason

@@ -661,8 +661,6 @@ OBJECTS = (
                     f"{_GROUP}/agenda/slot-rebook",
                     f"{_GROUP}/agenda/waiting",
                     f"{_GROUP}/agenda/new-bookings",
-                    f"{_GROUP}/agenda/new-bookings/review",
-                    f"{_GROUP}/agenda/new-bookings/cancel",
                     f"{_GROUP}/agenda/bookings/{{booking_id}}/propose",
                     f"{_GROUP}/agenda/slot-propose",
                 ),
@@ -882,6 +880,9 @@ ANSWERS_ON: dict[str, str] = {
     # provider's id of a person never stands in an address; it lives where the invitation does.
     "/admin/staff/directory/email/form": "/admin/staff/invite",
     "/admin/staff/directory/email": "/admin/staff/invite",
+    # ADR 0160 step 2: the second page of *Review new bookings* is the answer to its form.
+    f"{_GROUP}/agenda/new-bookings/review": f"{_GROUP}/agenda/new-bookings",
+    f"{_GROUP}/agenda/new-bookings/cancel": f"{_GROUP}/agenda/new-bookings",
 }
 """POST routes that answer with a page at an address that is not the page's.
 

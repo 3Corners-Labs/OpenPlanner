@@ -10,11 +10,12 @@ from app.domain.agenda_service import AgendaService
 from app.domain.audit import SYSTEM_ACTOR, Outcome, Source
 from app.domain.authorization import Principal
 from app.domain.booking import BookingStatus, ChangeReason
+from app.domain.booking_changes import BulkOutcome
 from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import JobType
-from app.domain.planner_service import CancelledTogether, PlannerService, ReviewScope
+from app.domain.planner_service import PlannerService, ReviewScope
 from app.domain.services import BookingService
 from app.domain.usage import ActorClass, FactKind, UsageFact
 from tests.fakes.clock import FixedClock
@@ -585,9 +586,51 @@ async def test_the_new_bookings_and_cancelling_them_need_the_right_to_change_boo
         with pytest.raises(DomainError, match="not_permitted"):
             await planner.new_bookings(principal, "demo", timedelta(days=1))
         with pytest.raises(DomainError, match="not_permitted"):
-            await planner.cancel_many(principal, "demo", {booking_id}, STAFFING)
+            await planner.cancel_many(principal, "demo", {booking_id}, STAFFING, unconfirmed=())
 
     assert uow.state.bookings[booking_id].status is BookingStatus.CONFIRMED
+
+
+async def test_a_booking_confirmed_or_asked_to_rebook_since_is_not_cancelled(
+    planner: PlannerService, bookings: BookingService, uow: InMemoryUnitOfWork
+) -> None:
+    """The planner chose it as never confirmed; the participant turned out to be real."""
+    confirmed, asked = await _book(bookings), await _book(bookings, SLOT_0930)
+    await planner.request_rebook(GROUP_ADMIN, "demo", asked, STAFFING)
+
+    result = await planner.cancel_many(
+        GROUP_ADMIN, "demo", {confirmed, asked}, STAFFING, unconfirmed={confirmed}
+    )
+
+    assert result == BulkOutcome(done=0, skipped=2)
+    assert uow.state.bookings[confirmed].status is BookingStatus.CONFIRMED
+    assert uow.state.bookings[asked].status is BookingStatus.AWAITING_REBOOK
+
+
+@pytest.mark.parametrize("before_busy", [0, 1])
+async def test_a_busy_database_halfway_still_says_how_many_were_cancelled(
+    planner: PlannerService,
+    bookings: BookingService,
+    uow: InMemoryUnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+    before_busy: int,
+) -> None:
+    ids = [await _book(bookings, s) for s in (SLOT_0900, SLOT_0930, SLOT_0930)]
+    locked, calls = uow.locked, iter(range(9))
+
+    def busy_later():
+        if next(calls) >= before_busy:
+            raise DomainError(ErrorCode.DATABASE_BUSY)
+        return locked()
+
+    monkeypatch.setattr(uow, "locked", busy_later)
+    cancelling = planner.cancel_many(GROUP_ADMIN, "demo", ids, STAFFING, unconfirmed=())
+
+    if before_busy:
+        assert await cancelling == BulkOutcome(done=1, skipped=2)
+    else:
+        with pytest.raises(DomainError, match="database_busy"):
+            await cancelling
 
 
 async def test_the_chosen_bookings_are_cancelled_and_a_changed_one_is_skipped(
@@ -600,10 +643,14 @@ async def test_the_chosen_bookings_are_cancelled_and_a_changed_one_is_skipped(
     await planner.cancel(GROUP_ADMIN, "demo", before, STAFFING)
 
     result = await planner.cancel_many(
-        GROUP_ADMIN, "demo", {second, before, other, first, 999}, ChangeReason.UNFORESEEN
+        GROUP_ADMIN,
+        "demo",
+        {second, before, other, first, 999},
+        ChangeReason.UNFORESEEN,
+        unconfirmed=(),
     )
 
-    assert result == CancelledTogether(done=2, skipped=3)
+    assert result == BulkOutcome(done=2, skipped=3)
     state = uow.state.bookings
     assert state[first].status is state[second].status is BookingStatus.CANCELLED
     assert state[first].change_reason is ChangeReason.UNFORESEEN

@@ -209,13 +209,14 @@ verplaatsen en annuleren.
    bevestigd via de e-mail, gemaakt in dezelfde tien minuten of hetzelfde maildomein (het deel na
    de @). Met **Alleen deze tonen** ziet u alleen die afspraken; met **Tonen en aanvinken** staan
    ze ook meteen aangevinkt.
-3. Vink aan wat weg moet en haal het vinkje weg bij wat echt lijkt. U ziet de 100 nieuwste
-   tegelijk.
+3. Vink aan wat weg moet en haal het vinkje weg bij wat echt lijkt. U ziet er 100
+   tegelijk; met **Oudere afspraken** gaat u verder. Vinkjes gelden alleen voor wat u ziet.
 4. Kies **Aangevinkte afspraken nakijken**. U ziet de gekozen afspraken nog één keer. Kies een
    reden en klik op **Annuleer deze afspraken**. Terugdraaien kan niet.
 
 Elke deelnemer krijgt het gewone annuleringsbericht met de gekozen reden. Is een afspraak
-intussen gewijzigd of begint hij te snel, dan slaat OpenPlanner die over en meldt dat.
+intussen gewijzigd of alsnog bevestigd, of begint hij te snel, dan slaat OpenPlanner die over en
+meldt dat.
 
 Wat afspraken delen, is een aanwijzing en geen bewijs. Veel echte deelnemers gebruiken dezelfde
 grote maildienst, en na een nieuwsbrief boeken er veel in dezelfde minuten. Twijfelt u, kijk dan

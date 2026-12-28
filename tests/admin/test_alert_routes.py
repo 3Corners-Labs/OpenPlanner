@@ -210,7 +210,9 @@ async def test_an_agent_sees_the_wait_alert_of_their_queue_with_a_link_to_it(sit
         assert "Wachtrij van demo" not in text, principal.display_name
 
 
-async def test_a_planner_sees_a_wave_of_bookings_with_a_link_to_the_agenda(site: Site) -> None:
+async def test_a_planner_sees_a_wave_of_bookings_with_a_link_to_the_new_bookings(
+    site: Site,
+) -> None:
     await _condition(
         site,
         BOOKING_WAVE_EVENT,

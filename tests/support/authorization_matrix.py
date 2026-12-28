@@ -1356,6 +1356,16 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
             200, 403, 403, 200, 403, 403, 403, 403, 200
         ),
     },
+    "GET /admin/groups/{slug}/agenda/new-bookings/review": {
+        "/admin/groups/demo/agenda/new-bookings/review": statuses(
+            303, 303, 303, 403, 403, 403, 403, 303, 403
+        ),
+    },
+    "GET /admin/groups/{slug}/agenda/new-bookings/cancel": {
+        "/admin/groups/demo/agenda/new-bookings/cancel": statuses(
+            303, 303, 303, 403, 403, 403, 403, 303, 403
+        ),
+    },
     "POST /admin/groups/{slug}/agenda/new-bookings/review": {
         "/admin/groups/demo/agenda/new-bookings/review": statuses(
             422, 422, 422, 403, 403, 403, 403, 422, 403

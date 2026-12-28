@@ -17271,8 +17271,17 @@ msgstr "Show all new bookings"
 msgid "admin.new_bookings.list"
 msgstr "Bookings in this list: {count}"
 
-msgid "admin.new_bookings.first"
-msgstr "You see the {limit} newest. The next ones appear after you cancel these."
+msgid "admin.new_bookings.part"
+msgstr "You see number {first} to {last}, newest first. Ticks count only for what you see now."
+
+msgid "admin.new_bookings.pages"
+msgstr "More bookings in this list"
+
+msgid "admin.new_bookings.newer"
+msgstr "Newer bookings"
+
+msgid "admin.new_bookings.older"
+msgstr "Older bookings"
 
 msgid "admin.new_bookings.booking"
 msgstr "Booking"
@@ -17326,4 +17335,4 @@ msgid "admin.new_bookings.back"
 msgstr "Back, cancel nothing"
 
 msgid "admin.done.cancelled_some"
-msgstr "Appointments cancelled: {count}. The other chosen ones were not cancelled: they had changed already or start too soon."
+msgstr "Cancelled bookings: {count}. The other chosen bookings were not cancelled: they had changed or been confirmed meanwhile, start too soon, or the system was too busy. Check the list again."

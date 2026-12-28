@@ -60,13 +60,22 @@ def test_a_mail_domain_shows_from_three_bookings_on() -> None:
 
     assert shares_of(two) == []
     (share,) = shares_of(three)
-    assert (share.kind, share.count, share.domain) == (ShareKind.DOMAIN, 3, "bots.example")
+    assert (share.kind, share.example.mail_domain) == (ShareKind.DOMAIN, "bots.example")
+    assert len(share.members) == 3
 
 
 def test_a_link_to_a_domain_of_two_bookings_reveals_nothing() -> None:
     two = [_new(n, domain="own.example") for n in (1, 2)]
 
     assert narrowed(two, ShareKind.DOMAIN, 1) == []
+
+
+def test_the_domain_of_one_participant_with_three_bookings_stays_hidden() -> None:
+    first = _new(1, domain="own.example")
+    same = [NewBooking(replace(first.booking, id=n), MADE + timedelta(hours=n)) for n in (1, 2, 3)]
+
+    assert shares_of(same) == []
+    assert narrowed(same, ShareKind.DOMAIN, 1) == []
 
 
 def test_bookings_made_in_the_same_ten_minutes_share_them() -> None:
@@ -76,8 +85,8 @@ def test_bookings_made_in_the_same_ten_minutes_share_them() -> None:
 
     (share,) = shares_of([*inside, last, after])
 
-    assert (share.kind, share.count) == (ShareKind.MINUTES, 3)
-    assert share.since == datetime(2026, 1, 2, 8, 0, tzinfo=UTC)
+    assert (share.kind, len(share.members)) == (ShareKind.MINUTES, 3)
+    assert share.example.minutes_from == datetime(2026, 1, 2, 8, 0, tzinfo=UTC)
     assert [n.id for n in narrowed([*inside, last, after], ShareKind.MINUTES, 2)] == [1, 2, 3]
 
 
@@ -86,7 +95,7 @@ def test_never_confirmed_leaves_out_the_confirmed_ones() -> None:
 
     (share,) = shares_of(bookings)
 
-    assert (share.kind, share.count) == (ShareKind.UNCONFIRMED, 3)
+    assert (share.kind, len(share.members)) == (ShareKind.UNCONFIRMED, 3)
     assert [n.id for n in narrowed(bookings, ShareKind.UNCONFIRMED, 1)] == [1, 3, 4]
     assert narrowed(bookings, ShareKind.UNCONFIRMED, 2) == []  # confirmed itself
 
@@ -108,7 +117,7 @@ def test_the_largest_shares_come_first_and_the_list_is_short() -> None:
 
     shares = shares_of(bookings)
 
-    assert [s.count for s in shares] == [9, 8, 7, 6, 5]
+    assert [len(s.members) for s in shares] == [9, 8, 7, 6, 5]
 
 
 def test_an_unknown_example_or_purged_details_share_nothing() -> None:

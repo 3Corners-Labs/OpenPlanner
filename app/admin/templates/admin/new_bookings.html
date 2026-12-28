@@ -51,12 +51,19 @@
 <form class="card" method="post" action="/admin/groups/{{ summary.group.slug }}/agenda/new-bookings/review" novalidate aria-labelledby="bookings">
   <div class="card__header">
     <h2 id="bookings" tabindex="-1">{{ _("admin.new_bookings.list", count=total) }}</h2>
-    {% if total > limit %}<p class="card__lead">{{ _("admin.new_bookings.first", limit=limit) }}</p>{% endif %}
+    {% if newer or older %}
+    <p class="card__lead">{{ _("admin.new_bookings.part", first=first, last=last) }}</p>
+    <nav class="day-nav" aria-label="{{ _("admin.new_bookings.pages") }}">
+      {% if newer %}<a href="{{ newer }}">{{ _("admin.new_bookings.newer") }}</a>{% endif %}
+      {% if older %}<a href="{{ older }}">{{ _("admin.new_bookings.older") }}</a>{% endif %}
+    </nav>
+    {% endif %}
     {% if narrowed %}<p><a href="{{ all_href }}">{{ _("admin.new_bookings.show_all") }}</a></p>{% endif %}
   </div>
   <input type="hidden" name="days" value="{{ selection.days }}">
   {% if selection.share %}<input type="hidden" name="share" value="{{ selection.share.value }}">
   <input type="hidden" name="like" value="{{ selection.like }}">{% endif %}
+  {% if selection.page > 1 %}<input type="hidden" name="page" value="{{ selection.page }}">{% endif %}
   {% if rows %}
   <div class="table-scroll" role="region" aria-labelledby="bookings" tabindex="0">
   <table class="data-table">

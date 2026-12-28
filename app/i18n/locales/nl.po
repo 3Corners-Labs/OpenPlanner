@@ -17284,8 +17284,17 @@ msgstr "Alle nieuwe afspraken tonen"
 msgid "admin.new_bookings.list"
 msgstr "Afspraken in deze lijst: {count}"
 
-msgid "admin.new_bookings.first"
-msgstr "U ziet de {limit} nieuwste. Na het annuleren komen de volgende in beeld."
+msgid "admin.new_bookings.part"
+msgstr "U ziet nummer {first} tot en met {last}, de nieuwste eerst. Vinkjes gelden alleen voor wat u nu ziet."
+
+msgid "admin.new_bookings.pages"
+msgstr "Meer afspraken in deze lijst"
+
+msgid "admin.new_bookings.newer"
+msgstr "Nieuwere afspraken"
+
+msgid "admin.new_bookings.older"
+msgstr "Oudere afspraken"
 
 msgid "admin.new_bookings.booking"
 msgstr "Afspraak"
@@ -17339,4 +17348,4 @@ msgid "admin.new_bookings.back"
 msgstr "Terug, niets annuleren"
 
 msgid "admin.done.cancelled_some"
-msgstr "Geannuleerde afspraken: {count}. De andere gekozen afspraken zijn niet geannuleerd: ze waren al gewijzigd of beginnen te snel."
+msgstr "Geannuleerde afspraken: {count}. De andere gekozen afspraken zijn niet geannuleerd: ze waren intussen gewijzigd of bevestigd, beginnen te snel, of het systeem was te druk. Kijk de lijst nog eens na."

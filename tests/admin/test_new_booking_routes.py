@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from app.admin import new_booking_routes
 from app.domain.booking import BookingStatus, ChangeReason
 from app.domain.services import BookingService, ContactInput
 from tests.support.admin_site import GROUP_ADMIN, Site, post_form, site_uow
@@ -120,6 +121,7 @@ async def test_nothing_is_cancelled_before_the_second_page(site: Site) -> None:
     assert "Afspraken annuleren: 2" in review.text
     assert "Bevestigd: 1." in review.text
     assert f'name="ids" value="{real},{bots[0]}"' in review.text
+    assert f'name="unconfirmed" value="{bots[0]}"' in review.text
     assert '<option value="unforeseen" selected' in review.text
     assert (await _status(site, bots[0]))[0] is BookingStatus.PENDING_CONFIRMATION
 
@@ -129,7 +131,7 @@ async def test_the_chosen_bookings_are_cancelled_together(site: Site) -> None:
     await site.login_as(GROUP_ADMIN)
     ids = ",".join(map(str, bots))
 
-    form = {"ids": ids, "days": "3", "reason": "unforeseen"}
+    form = {"ids": ids, "unconfirmed": ids, "days": "3", "reason": "unforeseen"}
     done = await post_form(site, f"{PAGE}/cancel", form)
     again = await post_form(site, f"{PAGE}/cancel", form)
 
@@ -169,6 +171,8 @@ async def test_a_missing_reason_shows_the_second_page_again(site: Site) -> None:
     ("path", "form"),
     [
         ("review", {"booking-x": "yes"}),
+        ("review", {"booking-²": "yes"}),
+        ("cancel", {"ids": "1", "unconfirmed": "x", "reason": "unforeseen"}),
         ("review", {f"booking-{n}": "yes" for n in range(101)}),
         ("cancel", {"ids": "1,x", "reason": "unforeseen"}),
         ("cancel", {"ids": ",".join(map(str, range(101))), "reason": "unforeseen"}),
@@ -180,6 +184,39 @@ async def test_malformed_or_too_many_ids_are_rejected(
     await site.login_as(GROUP_ADMIN)
 
     assert (await post_form(site, f"{PAGE}/{path}", form)).status_code == 400
+
+
+async def test_the_older_bookings_are_on_the_next_page(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bots, real = await _wave(site)
+    monkeypatch.setattr(new_booking_routes, "MAX_BULK", 3)
+    await site.login_as(GROUP_ADMIN)
+
+    first = (await site.client.get(PAGE)).text
+    second = (await site.client.get(f"{PAGE}?page=2")).text
+    beyond = (await site.client.get(f"{PAGE}?page=99")).text
+
+    assert _listed(first) == [real, bots[2], bots[1]]
+    assert f'href="{PAGE}?days=1&amp;page=2">Oudere afspraken' in first
+    assert "Nieuwere afspraken" not in first
+    assert _listed(second) == _listed(beyond) == [bots[0]]
+    assert f'href="{PAGE}?days=1">Nieuwere afspraken' in second
+    assert "Oudere afspraken" not in second
+
+
+@pytest.mark.parametrize("step", ["review", "cancel"])
+async def test_opening_the_second_page_by_its_address_leads_to_the_list(
+    site: Site, step: str
+) -> None:
+    """A new login and the language links do that; nothing is cancelled."""
+    await site.login_as(GROUP_ADMIN)
+
+    plain = await site.client.get(f"{PAGE}/{step}", follow_redirects=False)
+    english = await site.client.get(f"{PAGE}/{step}?lang=en&x=1", follow_redirects=False)
+
+    assert (plain.status_code, plain.headers["location"]) == (303, PAGE)
+    assert english.headers["location"] == f"{PAGE}?lang=en"
 
 
 async def test_the_agenda_links_to_the_new_bookings(site: Site) -> None:
