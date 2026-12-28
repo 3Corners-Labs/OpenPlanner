@@ -17330,13 +17330,16 @@ msgid "admin.new_bookings.none"
 msgstr "In deze periode zijn geen afspraken gemaakt die u nog kunt annuleren."
 
 msgid "admin.new_bookings.none_chosen"
-msgstr "Vink minstens één afspraak aan die nog in de lijst staat."
+msgstr "Vink minstens één afspraak aan."
 
 msgid "admin.new_bookings.cancel_title"
 msgstr "Afspraken annuleren: {count}"
 
 msgid "admin.new_bookings.cancel_lead"
 msgstr "Kijk de lijst nog één keer na. Annuleren kunt u niet terugdraaien; de plekken komen meteen vrij."
+
+msgid "admin.new_bookings.left_out"
+msgstr "Weggelaten: {count}. Deze afspraken zijn intussen gewijzigd of bevestigd, of staan niet meer in de lijst."
 
 msgid "admin.new_bookings.cancel_confirmed"
 msgstr "Bevestigd: {count}. Bij een bevestigde afspraak is de kans op een echte deelnemer groter."

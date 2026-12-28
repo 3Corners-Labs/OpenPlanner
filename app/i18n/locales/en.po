@@ -17317,13 +17317,16 @@ msgid "admin.new_bookings.none"
 msgstr "No bookings were made in this period that you can still cancel."
 
 msgid "admin.new_bookings.none_chosen"
-msgstr "Tick at least one booking that is still in the list."
+msgstr "Tick at least one booking."
 
 msgid "admin.new_bookings.cancel_title"
 msgstr "Cancel bookings: {count}"
 
 msgid "admin.new_bookings.cancel_lead"
 msgstr "Check the list once more. You cannot undo a cancellation; the places are freed at once."
+
+msgid "admin.new_bookings.left_out"
+msgstr "Left out: {count}. These bookings have changed or been confirmed meanwhile, or are no longer in the list."
 
 msgid "admin.new_bookings.cancel_confirmed"
 msgstr "Confirmed: {count}. A confirmed booking is more likely to be a real participant."

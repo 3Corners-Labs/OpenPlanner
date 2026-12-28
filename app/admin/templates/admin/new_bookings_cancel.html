@@ -8,14 +8,12 @@
   <div class="card__header">
     <h2 id="cancel-heading">{{ _("admin.new_bookings.cancel_title", count=rows|length) }}</h2>
     <p class="card__lead">{{ _("admin.new_bookings.cancel_lead") }}</p>
+    {% if left_out %}<p>{{ _("admin.new_bookings.left_out", count=left_out) }}</p>{% endif %}
     {% if confirmed %}<p>{{ _("admin.new_bookings.cancel_confirmed", count=confirmed) }}</p>{% endif %}
   </div>
   <input type="hidden" name="ids" value="{{ ids }}">
   <input type="hidden" name="unconfirmed" value="{{ unconfirmed }}">
-  <input type="hidden" name="days" value="{{ selection.days }}">
-  {% if selection.share %}<input type="hidden" name="share" value="{{ selection.share.value }}">
-  <input type="hidden" name="like" value="{{ selection.like }}">{% endif %}
-  {% if selection.page > 1 %}<input type="hidden" name="page" value="{{ selection.page }}">{% endif %}
+  {% for name, value in selection.fields().items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <h3 id="chosen-bookings">{{ _("admin.planner.slot_bookings") }}</h3>
   <ul aria-labelledby="chosen-bookings">
     {% for row in rows %}<li>{{ row.booking.reference }} · {{ row.booking.first_name }} · {{ row.booking.when }} · {{ row.state }}</li>{% endfor %}

@@ -204,7 +204,8 @@ the screen too, with the same right as move and cancel.
    and click **Cancel these bookings**. You cannot undo this.
 
 Every participant gets the usual cancellation message with the chosen reason. When a booking has
-changed or been confirmed meanwhile, or starts too soon, OpenPlanner skips it and says so.
+changed or been confirmed since you opened the list, or starts too soon,
+OpenPlanner skips it and says so.
 
 What bookings share is a sign, not proof. Many real participants use the same large mail provider,
 and after a newsletter many book in the same minutes. When in doubt, look at **Details** or call

@@ -215,8 +215,8 @@ verplaatsen en annuleren.
    reden en klik op **Annuleer deze afspraken**. Terugdraaien kan niet.
 
 Elke deelnemer krijgt het gewone annuleringsbericht met de gekozen reden. Is een afspraak
-intussen gewijzigd of alsnog bevestigd, of begint hij te snel, dan slaat OpenPlanner die over en
-meldt dat.
+intussen gewijzigd of alsnog bevestigd sinds u de lijst opende, of begint hij te
+snel, dan slaat OpenPlanner die over en meldt dat.
 
 Wat afspraken delen, is een aanwijzing en geen bewijs. Veel echte deelnemers gebruiken dezelfde
 grote maildienst, en na een nieuwsbrief boeken er veel in dezelfde minuten. Twijfelt u, kijk dan

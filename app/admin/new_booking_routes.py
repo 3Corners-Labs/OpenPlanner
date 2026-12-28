@@ -96,15 +96,18 @@ class Choice:
             return cls(period, page=number)
         return cls(period, kind, example, number)
 
+    def fields(self) -> dict[str, str]:
+        """Return the choice as query or hidden form fields, only what differs from the start."""
+        fields = {"days": str(self.days)}
+        if self.share is not None:
+            fields |= {"share": self.share.value, "like": str(self.like)}
+        if self.page > 1:
+            fields["page"] = str(self.page)
+        return fields
+
     def url(self, slug: str, *, tick: bool = False) -> str:
         """Return the page's address for this choice."""
-        query: dict[str, object] = {"days": self.days}
-        if self.share is not None:
-            query |= {"share": self.share.value, "like": self.like}
-        if self.page > 1:
-            query["page"] = self.page
-        if tick:
-            query["tick"] = "all"
+        query = self.fields() | ({"tick": "all"} if tick else {})
         return f"/admin/groups/{slug}/agenda/new-bookings?{urlencode(query)}"
 
 
@@ -115,6 +118,7 @@ class NewBookingRow:
     booking: BookingView
     made: str
     state: str
+    unconfirmed: bool
     domain: str
     ticked: bool
 
@@ -160,11 +164,11 @@ def _label(share: Share, group: Group, locale: RequestLocale) -> str:
 def _rows(
     bookings: Sequence[NewBooking],
     shown_domains: Collection[str],
-    ticked: Collection[int] | None,
+    ticked: bool,
     group: Group,
     locale: RequestLocale,
 ) -> list[NewBookingRow]:
-    """Return the rows of ``bookings``; ``ticked=None`` ticks every one."""
+    """Return the rows of ``bookings``, each ticked or none."""
     code, tz = locale.code, group.tz
     rows = []
     for new in bookings:
@@ -174,8 +178,9 @@ def _rows(
                 f"{format_day_short(local_day(new.made_at, tz), code)}, "
                 f"{format_clock(new.made_at, tz, code)}",
                 _state(new.booking, locale.gettext),
+                new.booking.unverified,
                 new.mail_domain if new.mail_domain in shown_domains else "–",
-                ticked is None or new.id in ticked,
+                ticked,
             )
         )
     return rows
@@ -209,7 +214,7 @@ async def _list_page(
     if choice.share is not None:
         bookings = narrowed(every, choice.share, choice.like)
         if not bookings:  # cancelled meanwhile: show all, and never with every box ticked
-            choice, bookings, tick = Choice(choice.days, page=choice.page), every, False
+            choice, bookings, tick = Choice(choice.days), every, False
     shares = shares_of(every)
     pages = max(1, -(-len(bookings) // MAX_BULK))
     choice = replace(choice, page=min(choice.page, pages))
@@ -240,7 +245,7 @@ async def _list_page(
             "rows": _rows(
                 shown,
                 {s.example.mail_domain for s in shares if s.kind is ShareKind.DOMAIN},
-                None if tick and choice.share is not None else (),
+                tick and choice.share is not None,
                 group,
                 locale,
             ),
@@ -282,14 +287,26 @@ async def _review_page(
     context: AdminContext,
     choice: Choice,
     ids: Collection[int],
+    unconfirmed: Collection[int],
     form: FormData,
     status: int = 200,
 ) -> HTMLResponse:
-    """Render the chosen bookings once more, with the reason; none left shows the list again."""
+    """Render the chosen bookings once more, with the reason; none left shows the list again.
+
+    One that the planner saw as never confirmed (``unconfirmed``) and that is confirmed by now is
+    left out, and the page says how many are.
+    """
     group = context.group.group
     chosen = [n for n in await _load(request, context, choice.days) if n.id in ids]
+    chosen = [n for n in chosen if n.booking.unverified == (n.id in unconfirmed)]
     if not chosen:
-        error = FormError("bookings", locale.gettext("admin.new_bookings.none_chosen"))
+        _ = locale.gettext
+        text = (
+            _("admin.new_bookings.left_out", count=len(ids))
+            if ids
+            else _("admin.new_bookings.none_chosen")
+        )
+        error = FormError("bookings", text)
         return await _list_page(request, locale, context, choice, errors=[error], status=422)
     return group_page(
         request,
@@ -297,9 +314,10 @@ async def _review_page(
         context,
         "admin/new_bookings_cancel.html",
         {
-            "rows": _rows(chosen, (), None, group, locale),
+            "rows": _rows(chosen, (), True, group, locale),
             "ids": ",".join(str(n.id) for n in chosen),
             "unconfirmed": ",".join(str(n.id) for n in chosen if n.booking.unverified),
+            "left_out": len(ids) - len(chosen),
             "confirmed": sum(n.booking.confirmed_at is not None for n in chosen),
             "selection": choice,
             "field": reason_field(form, locale.gettext),
@@ -338,9 +356,10 @@ async def review(
     ids = confirmed_ids(",".join(ticked)) if ticked else frozenset()
     if ids is None:
         raise RejectedRequest(400)
+    unconfirmed = {n for n in ids if form.text(f"booking-{n}") == "unconfirmed"}
     # Of the fixed reasons, the one that fits: no staffing problem and no failure.
     reason = FormData({"reason": ChangeReason.UNFORESEEN.value}, locale.gettext)
-    return await _review_page(request, locale, context, _choice_of(form), ids, reason)
+    return await _review_page(request, locale, context, _choice_of(form), ids, unconfirmed, reason)
 
 
 @router.post("/groups/{slug}/agenda/new-bookings/cancel", response_class=HTMLResponse)
@@ -357,7 +376,7 @@ async def cancel_chosen(
     choice = _choice_of(form)
     reason = form.choice("reason", {r.value for r in ChangeReason})
     if reason is None:
-        return await _review_page(request, locale, context, choice, ids, form, 422)
+        return await _review_page(request, locale, context, choice, ids, unconfirmed, form, 422)
     try:
         result = await planner_of(request).cancel_many(
             context.principal, slug, ids, ChangeReason(reason), unconfirmed=unconfirmed

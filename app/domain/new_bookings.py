@@ -107,10 +107,12 @@ def _may_show(kind: ShareKind, members: Sequence[NewBooking]) -> bool:
     """Return whether enough bookings share it; a mail domain needs as many different addresses.
 
     One participant may hold several bookings, and their own domain can be their surname.
+    ``name+1@`` and ``name+2@`` are one mailbox at most providers, so they count as one.
     """
     if kind is ShareKind.DOMAIN:
         contacts = (new.booking.contact for new in members)
-        return len({c.email.lower() for c in contacts if c}) >= LEAST_SHARED
+        names = {c.email.rpartition("@")[0].partition("+")[0].lower() for c in contacts if c}
+        return len(names) >= LEAST_SHARED
     return len(members) >= LEAST_SHARED
 
 

@@ -65,7 +65,7 @@ def _listed(text: str) -> list[int]:
 
 
 def _ticked(text: str) -> list[int]:
-    return [int(n) for n in re.findall(r'name="booking-(\d+)" value="yes" checked', text)]
+    return [int(n) for n in re.findall(r'name="booking-(\d+)" value="\w+" checked', text)]
 
 
 async def test_the_page_lists_the_new_bookings_and_what_they_share(site: Site) -> None:
@@ -114,7 +114,7 @@ async def test_nothing_is_cancelled_before_the_second_page(site: Site) -> None:
     bots, real = await _wave(site)
     await site.login_as(GROUP_ADMIN)
 
-    chosen = {f"booking-{n}": "yes" for n in (bots[0], real)}
+    chosen = {f"booking-{bots[0]}": "unconfirmed", f"booking-{real}": "yes"}
     review = await post_form(site, f"{PAGE}/review", {"days": "1", **chosen})
 
     assert review.status_code == 200
@@ -124,6 +124,25 @@ async def test_nothing_is_cancelled_before_the_second_page(site: Site) -> None:
     assert f'name="unconfirmed" value="{bots[0]}"' in review.text
     assert '<option value="unforeseen" selected' in review.text
     assert (await _status(site, bots[0]))[0] is BookingStatus.PENDING_CONFIRMATION
+
+
+async def test_a_booking_confirmed_while_the_planner_ticks_is_left_out(site: Site) -> None:
+    """The list showed it as never confirmed; the second page says that it is left out."""
+    bots, real = await _wave(site)
+    await site.login_as(GROUP_ADMIN)
+    listed = (await site.client.get(PAGE)).text
+    assert f'name="booking-{bots[0]}" value="unconfirmed"' in listed
+    assert f'name="booking-{real}" value="yes"' in listed
+
+    chosen = {f"booking-{n}": "unconfirmed" for n in (bots[0], real)}
+    review = await post_form(site, f"{PAGE}/review", {"days": "1", **chosen})
+
+    assert f'name="ids" value="{bots[0]}"' in review.text
+    assert "Weggelaten: 1." in review.text
+
+    alone = await post_form(site, f"{PAGE}/review", {f"booking-{real}": "unconfirmed"})
+    assert alone.status_code == 422
+    assert '<a href="#bookings">Weggelaten: 1.' in alone.text
 
 
 async def test_the_chosen_bookings_are_cancelled_together(site: Site) -> None:
@@ -160,7 +179,9 @@ async def test_a_missing_reason_shows_the_second_page_again(site: Site) -> None:
     bots, _real = await _wave(site)
     await site.login_as(GROUP_ADMIN)
 
-    response = await post_form(site, f"{PAGE}/cancel", {"ids": str(bots[0]), "days": "1"})
+    response = await post_form(
+        site, f"{PAGE}/cancel", {"ids": str(bots[0]), "unconfirmed": str(bots[0]), "days": "1"}
+    )
 
     assert response.status_code == 422
     assert "Afspraken annuleren: 1" in response.text

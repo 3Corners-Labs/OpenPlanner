@@ -119,6 +119,12 @@ PATHS: dict[str, str] = {
     "/admin/groups/{slug}/agenda/week": "/admin/groups/demo/agenda/week",
     "/admin/groups/{slug}/agenda/waiting": "/admin/groups/demo/agenda/waiting",
     "/admin/groups/{slug}/agenda/new-bookings": "/admin/groups/demo/agenda/new-bookings?days=28",
+    "/admin/groups/{slug}/agenda/new-bookings/review": (
+        "/admin/groups/demo/agenda/new-bookings/review"
+    ),
+    "/admin/groups/{slug}/agenda/new-bookings/cancel": (
+        "/admin/groups/demo/agenda/new-bookings/cancel"
+    ),
     "/admin/groups/{slug}/agenda/slot-rebook": (
         "/admin/groups/demo/agenda/slot-rebook?start=2026-01-09T08:00:00Z"
     ),

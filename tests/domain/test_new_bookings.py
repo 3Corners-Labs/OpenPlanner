@@ -78,6 +78,20 @@ def test_the_domain_of_one_participant_with_three_bookings_stays_hidden() -> Non
     assert narrowed(same, ShareKind.DOMAIN, 1) == []
 
 
+def test_variants_of_one_address_do_not_show_its_domain() -> None:
+    contact = _new(1, domain="own.example").booking.contact
+    assert contact is not None
+    variants = [
+        NewBooking(
+            replace(new.booking, contact=replace(contact, email=f"me+{n}@own.example")), MADE
+        )
+        for n in (1, 2, 3)
+        for new in [_new(n)]
+    ]
+
+    assert ShareKind.DOMAIN not in {share.kind for share in shares_of(variants)}
+
+
 def test_bookings_made_in_the_same_ten_minutes_share_them() -> None:
     inside = [_new(n, made=datetime(2026, 1, 2, 8, m, tzinfo=UTC)) for n, m in ((1, 0), (2, 5))]
     last = _new(3, made=datetime(2026, 1, 2, 8, 9, 59, tzinfo=UTC))

@@ -60,10 +60,7 @@
     {% endif %}
     {% if narrowed %}<p><a href="{{ all_href }}">{{ _("admin.new_bookings.show_all") }}</a></p>{% endif %}
   </div>
-  <input type="hidden" name="days" value="{{ selection.days }}">
-  {% if selection.share %}<input type="hidden" name="share" value="{{ selection.share.value }}">
-  <input type="hidden" name="like" value="{{ selection.like }}">{% endif %}
-  {% if selection.page > 1 %}<input type="hidden" name="page" value="{{ selection.page }}">{% endif %}
+  {% for name, value in selection.fields().items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if rows %}
   <div class="table-scroll" role="region" aria-labelledby="bookings" tabindex="0">
   <table class="data-table">
@@ -80,7 +77,7 @@
     <tbody>
       {% for row in rows %}
       <tr>
-        <th scope="row"><div class="choice__option"><input type="checkbox" id="booking-{{ row.booking.id }}" name="booking-{{ row.booking.id }}" value="yes"{% if row.ticked %} checked{% endif %}><label for="booking-{{ row.booking.id }}">{{ row.booking.reference }} · {{ row.booking.first_name }}</label></div></th>
+        <th scope="row"><div class="choice__option"><input type="checkbox" id="booking-{{ row.booking.id }}" name="booking-{{ row.booking.id }}" value="{{ "unconfirmed" if row.unconfirmed else "yes" }}"{% if row.ticked %} checked{% endif %}><label for="booking-{{ row.booking.id }}">{{ row.booking.reference }} · {{ row.booking.first_name }}</label></div></th>
         <td>{{ row.made }}</td>
         <td>{{ row.booking.when }}</td>
         <td>{{ row.state }}</td>
