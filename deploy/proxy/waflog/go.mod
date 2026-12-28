@@ -7,7 +7,7 @@ require (
 	github.com/corazawaf/coraza-caddy/v2 v2.7.1
 	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2
 	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
-	github.com/corazawaf/coraza/v3 v3.8.2
+	github.com/corazawaf/coraza/v3 v3.9.0
 	github.com/jcchavezs/mergefs v0.1.1
 	go.uber.org/zap v1.28.0
 )
