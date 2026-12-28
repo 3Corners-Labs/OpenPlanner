@@ -11,6 +11,7 @@
   "labels": ["dependencies"],
   "timezone": "Europe/Amsterdam",
   "schedule": ["before 6am on monday"],
+  "updateNotScheduled": false,
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "prConcurrentLimit": 0,
@@ -19,6 +20,7 @@
   "vulnerabilityAlerts": {
     "enabled": true,
     "schedule": ["at any time"],
+    "updateNotScheduled": true,
     "minimumReleaseAge": null,
     "labels": ["security"]
   },

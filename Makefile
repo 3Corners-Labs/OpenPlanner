@@ -43,7 +43,7 @@ shellcheck:
 # ADR 0127: no unused code in app/. vulture runs from PyPI like shellcheck, pinned, never installed
 # in the project; its settings are [tool.vulture] in pyproject.toml.
 # renovate: datasource=pypi depName=vulture
-VULTURE_VERSION := 2.14
+VULTURE_VERSION := 2.16
 deadcode:
 	uvx --from vulture==$(VULTURE_VERSION) vulture
 
@@ -80,7 +80,7 @@ lock:
 
 # ADR 0051: every pinned version is one Renovate can update, and renovate.json is valid.
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION := 44.201.0
+RENOVATE_VERSION := 45.53.0
 pins:
 	$(UV) python -m scripts.check_pins
 	npx --yes --package renovate@$(RENOVATE_VERSION) renovate-config-validator --strict renovate.json
@@ -98,7 +98,7 @@ semgrep:
 	uvx semgrep scan --error --config p/python --config p/owasp-top-ten --config p/secrets --metrics=off --config .semgrep/rules.yml --exclude app/web/static/vendor/webex/meetings.min.js app/
 
 # renovate: datasource=npm depName=jscpd
-JSCPD_VERSION := 5.4.2
+JSCPD_VERSION := 5.4.4
 duplication:
 	npx --yes jscpd@$(JSCPD_VERSION)
 
