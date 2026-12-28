@@ -2978,6 +2978,22 @@ release. Raise the tag in the `Dockerfile` by hand within a month after the offi
 offers the next one, and drop or raise the pinned packages below it: an Alpine release the
 official image no longer builds gets no updates.
 
+### The OpenSSF Scorecard
+
+Every Wednesday `scorecard.yml` measures how this repository is set up and puts the findings in
+the Security tab of GitHub (*Code scanning*, tool *Scorecard*). Nothing waits for it. For each new
+finding: fix it, or dismiss it there with the reason. Never change something only to raise the
+score. Expect these to stay:
+
+- *Code-Review*: build work merges on green checks without a second person (ADR 0078).
+- *CII-Best-Practices*: we did not apply for that badge.
+- *Branch-Protection*: some settings are readable only with an administrator's token, which the
+  workflow does not get.
+
+A red run means the measurement itself failed; run it again by hand and read its log. The score is
+not published on scorecard.dev by this workflow. OpenSSF also measures public repositories by
+itself, so a score may appear there without us.
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`
