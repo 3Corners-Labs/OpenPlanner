@@ -47,7 +47,9 @@ maintainer before they run (ADR 0150). GitHub refuses a workflow run that uses a
 
 Weekly: Renovate dependency updates; security updates are opened immediately. Every pinned
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly
-`freshness` workflow fails when Renovate stops running (ADR 0051).
+`freshness` workflow fails when Renovate stops running (ADR 0051). OpenSSF Scorecard measures how
+the repository is set up (pinned actions, workflow permissions, branch rules, signed releases);
+the maintainers read its findings in the Security tab. It is a measurement, not an audit.
 
 Daily: the published images are scanned again, without the CI filters that pass a vulnerability
 with no fixed release, and every finding is ranked by CISA's Known Exploited Vulnerabilities

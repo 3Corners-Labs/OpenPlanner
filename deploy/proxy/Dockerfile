@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.28@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
 # TLS-terminating reverse proxy (ADR 0030): Caddy with certificates from a public ACME CA.
-# Base image pinned by tag; Renovate pins and updates its digest.
+# Base images are pinned by tag and digest; Renovate updates both.
 # The release binary of the official image lags behind Go security fixes, so Caddy is rebuilt
 # with a pinned Go toolchain (GOTOOLCHAIN, fetched and checksum-verified like any module) and
 # patched dependencies. Raise GOTOOLCHAIN when trivy reports the Go stdlib; drop it once the
@@ -24,7 +24,7 @@
 # up to 3 times (waits of 10 s and 30 s); the module cache is a BuildKit cache mount, so a retry
 # only fetches what is still missing. Checksum verification stays on: never set GOSUMDB=off,
 # GONOSUMDB, GONOSUMCHECK or GOFLAGS=-insecure here.
-FROM caddy:2.11.9-builder-alpine AS build
+FROM caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS build
 # Go 1.27.5 fixes the stdlib CVEs trivy reports for 1.27.3 (CVE-2026-97044, -97047, -97048,
 # -97049, -97053).
 ENV GOTOOLCHAIN=go1.27.5
@@ -63,7 +63,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       echo "go-jose/v3 is in the binary: it has no fixed release (waflog/go.mod)" >&2; exit 1; \
     fi
 
-FROM caddy:2.11.9-alpine
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # Alpine's security updates the base tag does not carry yet, pinned: BusyBox
 # (CVE-2026-140044, fixed from r32 on Alpine 3.24), OpenSSL
 # (CVE-2026-107494, CVE-2026-124709) and zlib (1.4-r0: Alpine's record of CVE-2026-4738, which
