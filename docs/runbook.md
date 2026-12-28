@@ -2987,11 +2987,12 @@ score. Expect these to stay:
 
 - *Code-Review*: build work merges on green checks without a second person (ADR 0078).
 - *CII-Best-Practices*: we did not apply for that badge.
-- *Branch-Protection*: some settings are readable only with an administrator's token, which the
-  workflow does not get.
+- *Branch-Protection*: `main` asks for no approving review and no code owner, the choice of
+  ADR 0078.
 
 A red run means the measurement itself failed; run it again by hand and read its log. The score is
-not published on scorecard.dev by this workflow. OpenSSF also measures public repositories by
+not published on scorecard.dev by this workflow, but the findings are in the run's log, which anyone
+can read. OpenSSF also measures public repositories by
 itself, so a score may appear there without us.
 
 ## Build steps as issues and the ADR drift report (ADR 0078)
