@@ -174,6 +174,12 @@ def problems(register: Register, root: Path = ROOT) -> list[str]:
         found += [f"a {kind} names {i}, which is not listed" for i in sorted(set(ids) - known)]
         if surface not in register.surfaces:
             found.append(f"a {kind} names the surface {surface}, which is not listed")
+    # A version in it would make next year's pass another set-up, and the old failure would stay.
+    found += [
+        f"the pass of {p.surface} names a version in its setup ({p.setup}): use versions"
+        for p in register.passes
+        if any(character.isdigit() for character in p.setup)
+    ]
     open_gaps = {(i, gap.surface) for gap in register.gaps for i in gap.criteria}
     for surface in register.surfaces:
         failed = {i for last in register.last_passes(surface) for i in last.failed}

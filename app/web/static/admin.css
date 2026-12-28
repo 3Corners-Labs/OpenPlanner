@@ -47,7 +47,12 @@
   --adm-space-2xl: 1.5rem;
   --adm-space-3xl: 2rem;
   --adm-space-4xl: 3rem;
-  --adm-control: 2.5rem; /* The height of a button and of every control of one line. */
+  /* The height of what a person clicks: the least a target may be (WCAG 2.5.8), a small button or
+     a link of a menu, a button and every control of one line, and a target for a thumb. */
+  --adm-target: 1.5rem;
+  --adm-control-s: 2rem;
+  --adm-control: 2.5rem;
+  --adm-control-l: 2.75rem;
   --adm-radius: 10px;
   --adm-radius-s: 6px;
   --adm-radius-round: 1.25rem; /* Round ends on one line; a rounded box on several. */
@@ -208,7 +213,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-m);
-  min-height: 24px;
+  min-height: var(--adm-target);
   color: var(--adm-text);
   font-weight: 700;
   font-size: 1.05rem;
@@ -239,7 +244,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-xs);
-  min-height: 32px;
+  min-height: var(--adm-control-s);
   padding: var(--adm-space-2xs) var(--adm-space-s);
   border-radius: var(--adm-radius-s);
   font-size: 0.95rem;
@@ -271,7 +276,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-xs);
-  min-height: 32px;
+  min-height: var(--adm-control-s);
   max-width: 22rem;
   padding: var(--adm-space-2xs) var(--adm-space-s);
   border-radius: var(--adm-radius-s);
@@ -377,7 +382,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-s);
-  min-height: 32px;
+  min-height: var(--adm-control-s);
   padding: var(--adm-space-3xs) var(--adm-space-s) var(--adm-space-3xs) var(--adm-space-3xs);
   border-radius: var(--adm-radius-round);
   cursor: pointer;
@@ -488,7 +493,7 @@ html {
   display: flex;
   align-items: center;
   gap: var(--adm-space-s);
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 .admin-profile__alerts button {
@@ -549,7 +554,7 @@ html {
   display: flex;
   align-items: center;
   gap: var(--adm-space-m);
-  min-height: 36px;
+  min-height: var(--adm-control);
   padding: var(--adm-space-xs) var(--adm-space-m);
   border-radius: var(--adm-radius-s);
   color: var(--adm-text);
@@ -665,7 +670,7 @@ html {
   .admin-nav a {
     position: relative;
     justify-content: center;
-    min-height: 44px;
+    min-height: var(--adm-control-l);
     padding: var(--adm-space-s);
   }
 
@@ -706,7 +711,7 @@ html {
   align-items: center;
   justify-content: center;
   min-width: 2.5rem;
-  min-height: 2.5rem;
+  min-height: var(--adm-control);
   padding: var(--adm-space-2xs);
   border: 1px solid transparent;
   border-radius: var(--adm-radius-s);
@@ -847,7 +852,7 @@ html {
   }
 
   .admin-bottombar__panel a {
-    min-height: 44px;
+    min-height: var(--adm-control-l);
   }
 
   .admin-topbar {
@@ -941,7 +946,7 @@ html {
 
 .breadcrumbs a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 .tabs {
@@ -987,7 +992,7 @@ html {
 }
 
 .admin-main > .tabs a {
-  min-height: 40px;
+  min-height: var(--adm-control);
 }
 
 .tabs ul {
@@ -1003,7 +1008,7 @@ html {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-xs);
-  min-height: 44px;
+  min-height: var(--adm-control-l);
   padding: var(--adm-space-s) var(--adm-space-m);
   border-bottom: 3px solid transparent;
   color: var(--adm-text-muted);
@@ -1110,7 +1115,7 @@ fieldset.card {
 
 .page-toc a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   padding: var(--adm-space-3xs) 0;
 }
 
@@ -1264,10 +1269,9 @@ td .chip {
 
 .checklist__item {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--adm-space-s);
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 /* The editor of a flow (ADR 0121 step 2d): the checklist stays in view beside the form where the
@@ -1348,7 +1352,7 @@ td .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-xs);
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 .empty-state {
@@ -1739,7 +1743,6 @@ td .chip {
   flex: none;
   width: 0.7rem;
   height: 0.7rem;
-  border-radius: var(--adm-radius-s);
 }
 
 .chart-data {
@@ -1907,7 +1910,7 @@ td .chip {
 
 .view-links a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   padding: var(--adm-space-2xs) 0;
   border-bottom: 3px solid transparent;
 }
@@ -2162,7 +2165,7 @@ td .chip {
 }
 
 .admin .button--quiet {
-  min-height: 28px;
+  min-height: var(--adm-control-s);
   padding: var(--adm-space-3xs) var(--adm-space-xs);
   border-color: transparent;
   background: transparent;
@@ -2179,7 +2182,7 @@ td .chip {
 }
 
 .admin .button--small {
-  min-height: 32px;
+  min-height: var(--adm-control-s);
   padding: var(--adm-space-2xs) var(--adm-space-m);
   font-size: 0.9rem;
 }
@@ -2316,7 +2319,7 @@ td .chip {
   display: flex;
   align-items: center;
   gap: var(--adm-space-s);
-  min-height: 32px;
+  min-height: var(--adm-control-s);
 }
 
 .admin .choice__option input {
@@ -2387,7 +2390,7 @@ td .chip {
   display: inline-flex;
   align-items: center;
   min-width: 24px;
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 /* --- Alerts -------------------------------------------------------------------------------- */
@@ -2659,7 +2662,7 @@ td .chip {
 
 .day__add {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   margin-top: var(--adm-space-m);
   padding: var(--adm-space-2xs) 0;
 }
@@ -2711,7 +2714,7 @@ td .chip {
 
 .window__actions a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   padding: var(--adm-space-2xs) 0;
 }
 
@@ -2757,7 +2760,7 @@ td .chip {
 
 .day-nav a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   padding: var(--adm-space-2xs) 0;
 }
 
@@ -2889,7 +2892,7 @@ td .chip {
 
 .admin .field input[type="color"] {
   width: 6rem;
-  min-height: 2.75rem;
+  min-height: var(--adm-control-l);
   padding: var(--adm-space-2xs);
   cursor: pointer;
 }
@@ -3037,7 +3040,7 @@ td .chip {
   display: inline-flex;
   align-items: center;
   gap: var(--adm-space-xs);
-  min-height: 24px;
+  min-height: var(--adm-target);
   color: var(--adm-accent-strong);
 }
 
@@ -3221,7 +3224,7 @@ td .chip {
 
 .contact-block__link {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
   padding-block: var(--adm-space-3xs);
   overflow-wrap: anywhere;
 }

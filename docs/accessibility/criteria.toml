@@ -45,7 +45,8 @@ instruction = "tests/domain/test_instruction.py"
 # [[pass]]
 # surface = "booking"
 # date = 2027-01-15
-# setup = "NVDA 2026.4 with Firefox 147, Windows 11"
+# setup = "NVDA with Firefox"          # the same words every time: a new pass replaces the last one
+# versions = "NVDA 2026.4, Firefox 147, Windows 11"
 # commit = "abc1234"
 # failed = ["2.4.6"]        # each one also gets a [[gap]] until it is solved
 # not_applicable = ["2.5.4"]

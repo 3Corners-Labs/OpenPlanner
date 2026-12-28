@@ -216,6 +216,17 @@ def test_distances_and_corners_are_steps_of_the_scale(sheet: Path) -> None:
     assert own == [], "take the nearest step of the scale (docs/styling.md)"
 
 
+def test_the_portal_takes_the_height_of_a_control_from_the_scale() -> None:
+    own = {
+        value
+        for name, value in _declarations(_read(STATIC / "admin.css"))
+        if name == "min-height" and "var(--adm-" not in value
+    }
+
+    # A whole window, the bar at the bottom of a phone, a field of several lines, and none.
+    assert own == {"100vh", "3.5rem", "5rem", "0"}, "take --adm-target or --adm-control"
+
+
 def test_the_style_guide_names_what_exists() -> None:
     guide = (STATIC.parents[2] / "docs" / "styling.md").read_text(encoding="utf-8")
     sheets = "".join(_read(sheet) for sheet in SHEETS)

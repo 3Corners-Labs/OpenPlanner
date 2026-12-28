@@ -14,14 +14,15 @@ holds the sheets to these rules, and `e2e/tests/pages.spec.ts` the pages.
 
 ## Tokens
 
-Take a token, and the nearest step of a scale. A size, a colour or a distance of your own fails the test.
+Take a token, and the nearest step of a scale. A colour, distance, corner, text size or height of a
+control of your own fails the test.
 
 | Subject | Tokens of the portal | Tokens of the booking pages |
 |---|---|---|
 | Colour | `--adm-accent`, `--adm-text`, `--adm-border`, `--adm-danger` and the others at the top of the sheet | `--booking-color-*` |
 | Distance | `--adm-space-3xs` to `--adm-space-4xl` | `--booking-space-xs` to `--booking-space-xl` |
 | Corner | `--adm-radius`, `--adm-radius-s`, `--adm-radius-round` | `--booking-radius`, `--booking-radius-small`, `--booking-radius-round` |
-| Height of a control | `--adm-control` | `--booking-target` |
+| Height of a control | `--adm-target`, `--adm-control-s`, `--adm-control`, `--adm-control-l` | `--booking-target` |
 | Shadow | `--adm-shadow`, `--adm-shadow-popover` | `--booking-shadow` |
 | Text size | the closed list `FONT_SIZES` in the test | `--booking-font-size` and the headings |
 

@@ -17,7 +17,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 import { openVariant, requireKeycloak } from '../keycloak';
-import { contentProblems, layoutProblems, textProblems } from '../layout.mjs';
+import { contentProblems, cutTables, layoutProblems, textProblems } from '../layout.mjs';
 import { keyboardProblems, textSpacingProblems } from '../page-checks';
 import { allVariants, type Variant } from '../pages';
 
@@ -63,6 +63,7 @@ for (const variant of allVariants()) {
     });
     await test.step('layout and form on a laptop', async () => {
       expect.soft(await layoutProblems(page)).toEqual([]);
+      expect.soft(await cutTables(page)).toEqual([]);
     });
     if (variant.locale === 'nl') {
       // Only the portal has a dark side; the participant pages are the same in both.

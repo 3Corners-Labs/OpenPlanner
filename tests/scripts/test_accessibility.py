@@ -191,3 +191,9 @@ def test_a_source_that_cannot_be_read_compares_nothing(
 def test_doc_prints_the_report(capsys: pytest.CaptureFixture[str]) -> None:
     assert a11y.main(["doc"]) == 0
     assert capsys.readouterr().out == a11y.doc(a11y.load())
+
+
+def test_a_version_does_not_belong_in_the_setup() -> None:
+    register = _register(passes=(_pass(TODAY, setup="NVDA 2026.4 with Firefox"),))
+
+    assert [p for p in a11y.problems(register) if "names a version" in p]

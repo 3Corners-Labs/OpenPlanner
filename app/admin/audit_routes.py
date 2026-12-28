@@ -48,7 +48,7 @@ from app.admin.forms import (
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.planner_routes import REASON_LABELS as CHANGE_REASON_LABELS
-from app.domain import staff
+from app.domain import request_queue, staff
 from app.domain.activity_alert import CHANGES_ALERT, REVEALS_ALERT
 from app.domain.admin import (
     AMBIGUOUS_CLAIMS_EVENT,
@@ -411,6 +411,11 @@ VALUE_LABELS: dict[str, str] = {
     "organisation.remove": "admin.audit.detail.organisation_remove",
     "group.add": "admin.audit.detail.group_add",
     "group.remove": "admin.audit.detail.group_remove",
+    # ADR 0121 step 7: work without an appointment; the value is the request's number.
+    request_queue.CLAIMED: "admin.audit.detail.request_claimed",
+    request_queue.RELEASED: "admin.audit.detail.request_released",
+    request_queue.STARTED: "admin.audit.detail.request_started",
+    request_queue.COMPLETED: "admin.audit.detail.request_completed",
     "skill": "admin.audit.detail.skill",
     "pool": "admin.audit.detail.pool",
     "staff": "admin.audit.detail.staff",

@@ -11,11 +11,13 @@ import pytest
 import structlog
 
 from app.admin.audit_routes import EXPORT_REFUSALS
+from app.domain import request_queue
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Category, Level, Outcome, Source
 from app.domain.csv_export import ExportRefusal
 from app.domain.diagnostics import DiagnosticLog
 from app.domain.event_context import TRACE_ID
 from app.domain.event_schema import rfc3339
+from app.i18n import Translator, load_catalogues
 from app.logging import configure_logging
 from tests.support.admin_site import (
     AUDITOR,
@@ -522,3 +524,22 @@ async def test_the_audit_list_says_how_many_events_it_shows(logged: Site) -> Non
     text = (await logged.client.get("/admin/audit?lang=en")).text
 
     assert re.search(r"Events: \d+", text)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        request_queue.CLAIMED,
+        request_queue.RELEASED,
+        request_queue.STARTED,
+        request_queue.COMPLETED,
+    ],
+)
+def test_work_without_an_appointment_reads_as_a_sentence(code: str) -> None:
+    from app.admin.audit_routes import _detail_label
+
+    _ = Translator(load_catalogues()).bind("nl")
+
+    label = _detail_label(f"{code}:12", _)
+
+    assert label.startswith("verzoek 12 ")

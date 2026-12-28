@@ -10727,10 +10727,10 @@ msgid "admin.settings.org_idps.title"
 msgstr "Identity providers of organisations"
 
 msgid "admin.settings.org_idps.on"
-msgstr "On on this host (ORGANISATION_IDPS_ENABLED): logins on a verified domain go to that organisation's provider."
+msgstr "Switched on for this host (ORGANISATION_IDPS_ENABLED): logins on a verified domain go to that organisation's provider."
 
 msgid "admin.settings.org_idps.off"
-msgstr "Off on this host (ORGANISATION_IDPS_ENABLED): everyone logs in at the platform provider."
+msgstr "Switched off for this host (ORGANISATION_IDPS_ENABLED): everyone logs in at the platform provider."
 
 msgid "admin.settings.org_idps.provider"
 msgstr "Provider"
@@ -13874,6 +13874,18 @@ msgstr "Skills of a staff member changed"
 
 msgid "admin.audit.detail.skill"
 msgstr "skill {value}"
+
+msgid "admin.audit.detail.request_claimed"
+msgstr "request {value} picked up"
+
+msgid "admin.audit.detail.request_released"
+msgstr "request {value} released"
+
+msgid "admin.audit.detail.request_started"
+msgstr "request {value} started"
+
+msgid "admin.audit.detail.request_completed"
+msgstr "request {value} completed"
 
 msgid "admin.audit.detail.pool"
 msgstr "pool {value}"

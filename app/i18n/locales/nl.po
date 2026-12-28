@@ -13888,6 +13888,18 @@ msgstr "Vaardigheden van een medewerker gewijzigd"
 msgid "admin.audit.detail.skill"
 msgstr "vaardigheid {value}"
 
+msgid "admin.audit.detail.request_claimed"
+msgstr "verzoek {value} opgepakt"
+
+msgid "admin.audit.detail.request_released"
+msgstr "verzoek {value} vrijgegeven"
+
+msgid "admin.audit.detail.request_started"
+msgstr "verzoek {value} begonnen"
+
+msgid "admin.audit.detail.request_completed"
+msgstr "verzoek {value} afgerond"
+
 msgid "admin.audit.detail.pool"
 msgstr "pool {value}"
 

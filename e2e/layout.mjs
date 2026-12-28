@@ -9,6 +9,10 @@
  * of the verify-openplanner skill import it; tests/page-checks.spec.ts proves that each finds its
  * fault.
  */
+import { readFileSync } from 'node:fs';
+
+/** The first parts of the text keys of app/i18n; tests/i18n/test_catalogues.py keeps the list right. */
+const TEXT_KEYS = JSON.parse(readFileSync(new URL('./text-keys.json', import.meta.url), 'utf8'));
 
 /**
  * Give the page the few helpers that every check uses, as `window.__checks`. Shadow roots (the
@@ -114,6 +118,10 @@ export async function layoutProblems(page) {
       const [a, b] = [el.getBoundingClientRect(), next.getBoundingClientRect()];
       const gap = b.top - a.bottom;
       const beside = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      // One block over the other, instead of beside it or as its background.
+      if (gap < -1 && beside > 0 && b.top > a.top + 1 && b.bottom > a.bottom + 1 && Math.abs(gap) < a.height / 2 && (drawn(el) || drawn(next))) {
+        problems.push(`${name(next)} lies over ${name(el)}`);
+      }
       if (gap < -1 || gap >= 3 || beside <= 0) continue;
       const [above, under] = [edge(el, 'bottom'), edge(next, 'top')];
       if (under.at - above.at < 3 && (above.drawn || under.drawn)) problems.push(`${name(el)} touches ${name(next)}`);
@@ -187,17 +195,18 @@ export async function cutTables(page) {
  */
 export async function textProblems(page) {
   await prepare(page);
-  return page.evaluate(() => {
+  return page.evaluate((keys) => {
     const { all, seen, name } = window.__checks;
     const faults = [
-      ['a text key', /(?<![\w./@:-])(?!www\.)[a-z][a-z_]*(?:\.[a-z][a-z0-9_]*){2,}(?![\w./@-])/],
+      ['a text key', new RegExp(`(?<![\\w./@:-])(?:${keys.join('|')})(?:\\.[a-z0-9_]+)+(?![\\w./@-])`)],
       // An address may name a part of itself: /g/{slug}.
       ['a placeholder', /(?<!\/)\{[a-z_]*\}|\{\{|\{%|%\([a-z_]+\)s/],
       ['a value of the program', /\b(?:undefined|NaN|\[object \w+\])(?!\w)|^(?:null|True|False)$/],
       // In English "None" is an answer; the same page in Dutch shows whether the program wrote it.
       ...(document.documentElement.lang.startsWith('en') ? [] : [['a value of the program', /^None$/]]),
       ['a design record', /\bADR \d{4}\b/],
-      ['a word twice', /(?<![\p{L}\d-])(\p{L}{2,}) \1(?![\p{L}\d-])/iu],
+      // Dutch may say "dat dat" and "die die".
+      ['a word twice', /(?<![\p{L}\d-])(?!(?:dat|die) )(\p{L}{2,}) \1(?![\p{L}\d-])/iu],
       ['an addition twice', /(\([^()]+\)) \1/],
       ['a space before a mark', /[\p{L}\d)] [,;:!?](?=\s|$)|[\p{L}\d)] \.(?=\s|$)/u],
       ['a mark twice', /(?:,,|;;|(?<!\.)\.\.(?!\.)|::)(?=\s|$)/],
@@ -221,7 +230,7 @@ export async function textProblems(page) {
       }
     }
     return [...new Set(problems)];
-  });
+  }, TEXT_KEYS);
 }
 
 /** What the server answered for an address of the application, so that a run asks once. */
@@ -250,6 +259,7 @@ export async function contentProblems(page, { links = true, as = '' } = {}) {
     for (const el of all('h1, h2, h3, h4, th[scope], legend, label, button, a[href], .card, .alert, main ul, main ol, main dl, main table')) {
       if (seen(el) && !says(el)) problems.push(`${name(el)} is empty`);
     }
+    // Not the page itself in another language: asking for it would change the person's language.
     const hrefs = [];
     for (const el of all('a[href]')) {
       const url = new URL(el.href, document.baseURI);
@@ -257,7 +267,7 @@ export async function contentProblems(page, { links = true, as = '' } = {}) {
       if (here && url.hash.length > 1 && !all('[id]').some((target) => target.id === decodeURIComponent(url.hash.slice(1)))) {
         problems.push(`${name(el)} leads to ${url.hash}, which is not on the page`);
       }
-      if (url.origin === location.origin && !here && seen(el)) hrefs.push([name(el), url.pathname, url.href.split('#')[0]]);
+      if (url.origin === location.origin && url.pathname !== location.pathname && seen(el)) hrefs.push([name(el), url.pathname, url.href.split('#')[0]]);
     }
     return { problems, hrefs };
   });

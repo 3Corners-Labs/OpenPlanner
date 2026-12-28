@@ -82,6 +82,8 @@ const FAULTS: Record<string, [Check, string, string, string]> = {
   ],
   'a button that touches the text under it': [layoutProblems, stack('0'), 'button#b "B" touches p "Text"', stack('1rem')],
   'controls of a different height on one row': [layoutProblems, row('30px'), 'input#i and button#k "K" on one row differ 10 px in height', row('40px')],
+  'a button over the text above it': [layoutProblems, stack('-10px').replace('<button', '<p style="margin:0;height:3em">Up</p><button').replace('border:', 'position:relative;margin-top:-10px;border:').replace('margin-bottom:-10px', 'margin-bottom:1rem'), 'button#b "B" lies over p "Up"', stack('1rem')],
+  'a text key of two parts': [textProblems, '<p>home.title</p>', 'a text key in p: home.title', '<p>See example.org</p>'],
   'a control that no style sheet reached': [layoutProblems, '<main><input id="i"></main>', 'input#i has no style of its own', '<main><input id="i" style="border:1px solid"></main>'],
   'a word broken by a column that is too narrow': [layoutProblems, column('3em'), 'the word "december" is broken in p', column('10em')],
   'a table wider than its region': [
