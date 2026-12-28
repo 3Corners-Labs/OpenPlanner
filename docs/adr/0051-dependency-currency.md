@@ -9,7 +9,9 @@ morning, like new ones are opened (`updateNotScheduled: false` in `renovate.json
 asks Renovate for a rebase. Before, each release went into the open PR as soon as it was 3 days old,
 on any day; where the update is a decision (`.github/`, `Makefile`; ADR 0078 point 1) that push took
 the approval back (ADR 0104 point 3). What Renovate knows as a vulnerability fix (GitHub alerts and
-OSV: Python, npm, Go) still comes at any time; images, actions and CI tools wait for Monday or a hand.
+OSV: packages from PyPI, npm and Go, the CI tools among them) still comes at any time. Images and tools
+pinned by image tag or GitHub release (uv, syft, grype) have no such feed: they wait for Monday or a
+hand.
 
 ## Context
 
