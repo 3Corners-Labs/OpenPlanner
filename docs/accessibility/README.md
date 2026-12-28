@@ -51,7 +51,7 @@ An auditor looks at accessibility; a person who uses the page sees all of it. Ev
 | Subject | The check finds | The review judges |
 |---|---|---|
 | Accessibility | what axe finds, the Tab key, focus, contrast in every appearance, text spacing | the questions of the register |
-| Layout | sideways scroll, something past its box, blocks that touch, broken words, cut tables | alignment, rhythm, what draws the eye |
+| Layout | sideways scroll, something past its box, blocks that touch or overlap, broken words, cut tables | alignment, rhythm, what draws the eye |
 | Form | a control without a style, controls on one row that differ in height; in the style sheets: colours, sizes and classes from the shared set | whether the same part looks the same everywhere |
 | Text | a text key, an unfilled placeholder, a word twice, a wrong space, a text that was not translated | plain language, one tone, the same word for the same thing |
 | Content | no title, not exactly one level 1 heading, something empty, a part that did not load, a link that leads nowhere | whether it is right, complete, and says what to do next |
@@ -68,7 +68,8 @@ an extension. An overlay does not solve a fault in the page and can get in the w
   work differently (a new flow, another menu, another calendar).
 - **How:** `../a11y-audit.md`. The questions are those of the register, the same for every surface.
 - **Afterwards:** add a `[[pass]]` to `criteria.toml`, one per set-up (a screen reader and a
-  browser): a pass with one never hides what another found. Write the role of the tester, never a
+  browser) from the list `setups`, with what you used in `versions`: a pass with one never hides
+  what another found. Write the role of the tester, never a
   name, a disability or an internal address: this repository is public. Each requirement that
   did not pass gets a `[[gap]]` until it is solved; a test holds the two together. Then run
   `uv run python -m scripts.accessibility doc > docs/accessibility/conformance.md`.

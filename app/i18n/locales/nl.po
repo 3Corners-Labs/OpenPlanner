@@ -13888,6 +13888,120 @@ msgstr "Vaardigheden van een medewerker gewijzigd"
 msgid "admin.audit.detail.skill"
 msgstr "vaardigheid {value}"
 
+msgid "admin.audit.detail.calendar_add"
+msgstr "feestdagkalender toegevoegd"
+
+msgid "admin.audit.detail.calendar_remove"
+msgstr "feestdagkalender verwijderd"
+
+msgid "admin.audit.detail.calendar_rename"
+msgstr "feestdagkalender hernoemd"
+
+msgid "admin.audit.detail.fallback_off"
+msgstr "terugval uit"
+
+msgid "admin.audit.detail.fallback_on"
+msgstr "terugval aan"
+
+msgid "admin.audit.detail.field_add"
+msgstr "veld toegevoegd"
+
+msgid "admin.audit.detail.field_move"
+msgstr "veld verplaatst"
+
+msgid "admin.audit.detail.field_retire"
+msgstr "veld uit gebruik genomen"
+
+msgid "admin.audit.detail.field_update"
+msgstr "veld gewijzigd"
+
+msgid "admin.audit.detail.holiday_add"
+msgstr "feestdag toegevoegd"
+
+msgid "admin.audit.detail.holiday_close"
+msgstr "gesloten op een feestdag"
+
+msgid "admin.audit.detail.holiday_open"
+msgstr "open op een feestdag"
+
+msgid "admin.audit.detail.holiday_remove"
+msgstr "feestdag verwijderd"
+
+msgid "admin.audit.detail.language_add"
+msgstr "taal {value} toegevoegd"
+
+msgid "admin.audit.detail.language_disable"
+msgstr "taal {value} uitgezet"
+
+msgid "admin.audit.detail.language_enable"
+msgstr "taal {value} aangezet"
+
+msgid "admin.audit.detail.language_remove"
+msgstr "taal {value} verwijderd"
+
+msgid "admin.audit.detail.queue_checked_in"
+msgstr "deelnemer aangemeld"
+
+msgid "admin.audit.detail.queue_claimed"
+msgstr "opgepakt"
+
+msgid "admin.audit.detail.queue_completed"
+msgstr "behandeling afgerond"
+
+msgid "admin.audit.detail.queue_released"
+msgstr "teruggezet in de wachtrij"
+
+msgid "admin.audit.detail.queue_started"
+msgstr "behandeling begonnen"
+
+msgid "admin.audit.detail.queue_started_in_conflict"
+msgstr "begonnen terwijl de plek nog bezet was"
+
+msgid "admin.audit.detail.request_cancel"
+msgstr "verzoek om een update ingetrokken"
+
+msgid "admin.audit.detail.restore_failed"
+msgstr "herstel mislukt"
+
+msgid "admin.audit.detail.restore_request"
+msgstr "herstel aangevraagd"
+
+msgid "admin.audit.detail.restore_rolled_back"
+msgstr "herstel teruggedraaid"
+
+msgid "admin.audit.detail.restore_succeeded"
+msgstr "herstel gelukt"
+
+msgid "admin.audit.detail.subject_add"
+msgstr "onderwerp toegevoegd"
+
+msgid "admin.audit.detail.subject_move"
+msgstr "onderwerp verplaatst"
+
+msgid "admin.audit.detail.subject_remove"
+msgstr "onderwerp verwijderd"
+
+msgid "admin.audit.detail.subject_update"
+msgstr "onderwerp gewijzigd"
+
+msgid "admin.audit.detail.update_auto_request"
+msgstr "update automatisch aangevraagd"
+
+msgid "admin.audit.detail.update_failed"
+msgstr "update mislukt"
+
+msgid "admin.audit.detail.update_request"
+msgstr "update aangevraagd"
+
+msgid "admin.audit.detail.update_rolled_back"
+msgstr "update teruggedraaid"
+
+msgid "admin.audit.detail.update_succeeded"
+msgstr "update gelukt"
+
+msgid "admin.audit.detail.version_changed"
+msgstr "versie gewijzigd"
+
 msgid "admin.audit.detail.request_claimed"
 msgstr "verzoek {value} opgepakt"
 

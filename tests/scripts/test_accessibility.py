@@ -26,6 +26,7 @@ def _register(**changes: Any) -> a11y.Register:
         norms=NORMS,
         law=a11y.Law(TODAY, "3.2.1", "Note."),
         surfaces={"booking": "Booking pages"},
+        setups=("NVDA", "VoiceOver"),
         evidence={"axe": "pyproject.toml"},
         criteria=(a11y.Requirement("1.4.3", "Contrast", ("booking",), ("axe",), "Look?", "AA"),),
         clauses=(),
@@ -36,7 +37,7 @@ def _register(**changes: Any) -> a11y.Register:
 
 
 def _pass(day: date, *failed: str, setup: str = "NVDA") -> a11y.Pass:
-    return a11y.Pass("booking", day, setup, failed)
+    return a11y.Pass("booking", day, setup, "2026.4", failed)
 
 
 GAP = a11y.Gap("booking", ("1.4.3",), "Faint.", "Fix.")
@@ -128,7 +129,7 @@ def test_a_pass_with_one_screen_reader_does_not_hide_what_another_found() -> Non
     register = _register(passes=(older, _pass(TODAY, setup="VoiceOver")))
 
     assert a11y.problems(register) == ["1.4.3 failed in the last pass of booking and has no gap"]
-    assert "| Booking pages | 2027-05-01 | NVDA | 1.4.3 |" in a11y.doc(register)
+    assert "| Booking pages | 2027-05-01 | NVDA (2026.4) | 1.4.3 |" in a11y.doc(register)
     assert "| 1.4.3 | Contrast | AA | axe | Look? | failed |" in a11y.doc(register)
 
 
@@ -193,7 +194,7 @@ def test_doc_prints_the_report(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out == a11y.doc(a11y.load())
 
 
-def test_a_version_does_not_belong_in_the_setup() -> None:
+def test_a_setup_comes_from_the_list() -> None:
     register = _register(passes=(_pass(TODAY, setup="NVDA 2026.4 with Firefox"),))
 
-    assert [p for p in a11y.problems(register) if "names a version" in p]
+    assert [p for p in a11y.problems(register) if "names the set-up NVDA 2026.4 with Firefox" in p]

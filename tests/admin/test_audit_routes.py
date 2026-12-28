@@ -6,6 +6,7 @@ import logging
 import re
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 import structlog
@@ -526,20 +527,26 @@ async def test_the_audit_list_says_how_many_events_it_shows(logged: Site) -> Non
     assert re.search(r"Events: \d+", text)
 
 
-@pytest.mark.parametrize(
-    "code",
-    [
-        request_queue.CLAIMED,
-        request_queue.RELEASED,
-        request_queue.STARTED,
-        request_queue.COMPLETED,
-    ],
-)
-def test_work_without_an_appointment_reads_as_a_sentence(code: str) -> None:
+def test_no_code_a_service_writes_as_a_detail_reaches_the_reader() -> None:
+    """The audit list shows words: every ``subject.verb`` a service records has a label."""
+    from app.admin.audit_routes import DETAIL_LABELS, VALUE_LABELS
+
+    first = "calendar|fallback|field|holiday|language|queue|restore|subject|update|version"
+    code = re.compile(rf'"((?:{first}|request)\.[a-z_]+)(?=[",:])')
+    names = "fallback form_service holiday_service language_service queue_service request_queue"
+    names += " routing_service update_service updates"
+    domain = Path(request_queue.__file__).parent
+    written = {
+        c for name in names.split() for c in code.findall((domain / f"{name}.py").read_text())
+    }
+
+    assert request_queue.CLAIMED in written
+    assert sorted(written - {"request.withdrawn"} - set(DETAIL_LABELS) - set(VALUE_LABELS)) == []
+
+
+def test_work_without_an_appointment_reads_as_a_sentence() -> None:
     from app.admin.audit_routes import _detail_label
 
     _ = Translator(load_catalogues()).bind("nl")
 
-    label = _detail_label(f"{code}:12", _)
-
-    assert label.startswith("verzoek 12 ")
+    assert _detail_label(f"{request_queue.CLAIMED}:12", _) == "verzoek 12 opgepakt"

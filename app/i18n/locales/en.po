@@ -13875,6 +13875,120 @@ msgstr "Skills of a staff member changed"
 msgid "admin.audit.detail.skill"
 msgstr "skill {value}"
 
+msgid "admin.audit.detail.calendar_add"
+msgstr "holiday calendar added"
+
+msgid "admin.audit.detail.calendar_remove"
+msgstr "holiday calendar removed"
+
+msgid "admin.audit.detail.calendar_rename"
+msgstr "holiday calendar renamed"
+
+msgid "admin.audit.detail.fallback_off"
+msgstr "fallback off"
+
+msgid "admin.audit.detail.fallback_on"
+msgstr "fallback on"
+
+msgid "admin.audit.detail.field_add"
+msgstr "field added"
+
+msgid "admin.audit.detail.field_move"
+msgstr "field moved"
+
+msgid "admin.audit.detail.field_retire"
+msgstr "field retired"
+
+msgid "admin.audit.detail.field_update"
+msgstr "field changed"
+
+msgid "admin.audit.detail.holiday_add"
+msgstr "holiday added"
+
+msgid "admin.audit.detail.holiday_close"
+msgstr "closed on a holiday"
+
+msgid "admin.audit.detail.holiday_open"
+msgstr "open on a holiday"
+
+msgid "admin.audit.detail.holiday_remove"
+msgstr "holiday removed"
+
+msgid "admin.audit.detail.language_add"
+msgstr "language {value} added"
+
+msgid "admin.audit.detail.language_disable"
+msgstr "language {value} switched off"
+
+msgid "admin.audit.detail.language_enable"
+msgstr "language {value} switched on"
+
+msgid "admin.audit.detail.language_remove"
+msgstr "language {value} removed"
+
+msgid "admin.audit.detail.queue_checked_in"
+msgstr "participant checked in"
+
+msgid "admin.audit.detail.queue_claimed"
+msgstr "picked up"
+
+msgid "admin.audit.detail.queue_completed"
+msgstr "treatment completed"
+
+msgid "admin.audit.detail.queue_released"
+msgstr "put back in the queue"
+
+msgid "admin.audit.detail.queue_started"
+msgstr "treatment started"
+
+msgid "admin.audit.detail.queue_started_in_conflict"
+msgstr "started while the place was still taken"
+
+msgid "admin.audit.detail.request_cancel"
+msgstr "request for an update withdrawn"
+
+msgid "admin.audit.detail.restore_failed"
+msgstr "restore failed"
+
+msgid "admin.audit.detail.restore_request"
+msgstr "restore requested"
+
+msgid "admin.audit.detail.restore_rolled_back"
+msgstr "restore rolled back"
+
+msgid "admin.audit.detail.restore_succeeded"
+msgstr "restore succeeded"
+
+msgid "admin.audit.detail.subject_add"
+msgstr "subject added"
+
+msgid "admin.audit.detail.subject_move"
+msgstr "subject moved"
+
+msgid "admin.audit.detail.subject_remove"
+msgstr "subject removed"
+
+msgid "admin.audit.detail.subject_update"
+msgstr "subject changed"
+
+msgid "admin.audit.detail.update_auto_request"
+msgstr "update requested automatically"
+
+msgid "admin.audit.detail.update_failed"
+msgstr "update failed"
+
+msgid "admin.audit.detail.update_request"
+msgstr "update requested"
+
+msgid "admin.audit.detail.update_rolled_back"
+msgstr "update rolled back"
+
+msgid "admin.audit.detail.update_succeeded"
+msgstr "update succeeded"
+
+msgid "admin.audit.detail.version_changed"
+msgstr "version changed"
+
 msgid "admin.audit.detail.request_claimed"
 msgstr "request {value} picked up"
 

@@ -4,6 +4,15 @@
 #   uv run python -m scripts.accessibility doc > docs/accessibility/conformance.md
 # How to work with it: docs/accessibility/README.md.
 
+# What a person tests with, without versions: a new pass with the same set-up replaces the last one.
+setups = [
+  "Keyboard only",
+  "NVDA with Firefox",
+  "VoiceOver with Safari on macOS",
+  "VoiceOver with Safari on iOS",
+  "Zoom and text size",
+]
+
 # The editions the register was last held against. The weekly watch compares them with what W3C
 # and ETSI publish. Change one only after working through what changed in it (README, "A new edition").
 [norms]
@@ -45,7 +54,7 @@ instruction = "tests/domain/test_instruction.py"
 # [[pass]]
 # surface = "booking"
 # date = 2027-01-15
-# setup = "NVDA with Firefox"          # the same words every time: a new pass replaces the last one
+# setup = "NVDA with Firefox"          # one of the setups above
 # versions = "NVDA 2026.4, Firefox 147, Windows 11"
 # commit = "abc1234"
 # failed = ["2.4.6"]        # each one also gets a [[gap]] until it is solved

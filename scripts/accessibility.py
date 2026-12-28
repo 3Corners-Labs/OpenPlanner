@@ -62,6 +62,7 @@ class Pass:
     surface: str
     date: date
     setup: str
+    versions: str
     failed: tuple[str, ...]
     not_applicable: tuple[str, ...] = ()
 
@@ -92,6 +93,7 @@ class Register:
     norms: Mapping[str, str]
     law: Law
     surfaces: Mapping[str, str]
+    setups: tuple[str, ...]
     evidence: Mapping[str, str]
     criteria: tuple[Requirement, ...]
     clauses: tuple[Requirement, ...]
@@ -128,12 +130,15 @@ def load(path: Path = REGISTER) -> Register:
 
     def seen(row: Mapping[str, Any]) -> Pass:
         absent = tuple(row.get("not_applicable", ()))
-        return Pass(row["surface"], row["date"], row["setup"], tuple(row["failed"]), absent)
+        return Pass(
+            row["surface"], row["date"], row["setup"], row["versions"], tuple(row["failed"]), absent
+        )
 
     return Register(
         norms=raw["norms"],
         law=Law(**raw["law"]),
         surfaces=raw["surfaces"],
+        setups=tuple(raw["setups"]),
         evidence=raw["evidence"],
         criteria=tuple(required(row) for row in raw["criterion"]),
         clauses=tuple(required(row) for row in raw["clause"]),
@@ -174,11 +179,11 @@ def problems(register: Register, root: Path = ROOT) -> list[str]:
         found += [f"a {kind} names {i}, which is not listed" for i in sorted(set(ids) - known)]
         if surface not in register.surfaces:
             found.append(f"a {kind} names the surface {surface}, which is not listed")
-    # A version in it would make next year's pass another set-up, and the old failure would stay.
+    # A name of its own would make next year's pass another set-up, and the old failure would stay.
     found += [
-        f"the pass of {p.surface} names a version in its setup ({p.setup}): use versions"
+        f"the pass of {p.surface} names the set-up {p.setup}, which is not listed"
         for p in register.passes
-        if any(character.isdigit() for character in p.setup)
+        if p.setup not in register.setups
     ]
     open_gaps = {(i, gap.surface) for gap in register.gaps for i in gap.criteria}
     for surface in register.surfaces:
@@ -219,7 +224,8 @@ def doc(register: Register) -> str:
         if not rows:
             lines.append(f"| {name} | never | | not judged |")
         lines += [
-            f"| {name} | {row.date} | {row.setup} | {', '.join(row.failed) or '–'} |"
+            f"| {name} | {row.date} | {row.setup} ({row.versions}) "
+            f"| {', '.join(row.failed) or '–'} |"
             for row in rows
         ]
     last = max(register.examinations, default="none yet")

@@ -220,7 +220,8 @@ def test_the_portal_takes_the_height_of_a_control_from_the_scale() -> None:
     own = {
         value
         for name, value in _declarations(_read(STATIC / "admin.css"))
-        if name == "min-height" and "var(--adm-" not in value
+        if name == "min-height"
+        and not re.fullmatch(r"var\(--adm-(?:target|control(?:-[sl])?)\)", value)
     }
 
     # A whole window, the bar at the bottom of a phone, a field of several lines, and none.

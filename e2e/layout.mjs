@@ -50,7 +50,7 @@ export async function prepare(page) {
 
 /**
  * Return what is wrong with the layout: the page scrolls sideways, something runs past its box, two
- * blocks touch, a word is broken by a column that is too narrow, or controls on one row differ in
+ * blocks touch or one lies over the other, a word is broken by a column that is too narrow, or controls on one row differ in
  * height.
  *
  * @param {import('@playwright/test').Page} page
@@ -103,9 +103,9 @@ export async function layoutProblems(page) {
     };
     // What a person sees at the edge of a block: its drawn boxes and its lines of text, not its empty room.
     const written = (el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
-    // A bar that floats over the page is not part of the block that holds it.
+    // A fixed bar that floats over the page is not part of the block that holds it.
     const floats = (part, el) => {
-      for (let box = part; box && box !== el; box = around(box)) if (['fixed', 'sticky'].includes(getComputedStyle(box).position)) return true;
+      for (let box = part; box && box !== el; box = around(box)) if (getComputedStyle(box).position === 'fixed') return true;
       return false;
     };
     const edge = (el, side) => {
@@ -121,15 +121,13 @@ export async function layoutProblems(page) {
       if (!next || next.closest('svg')) continue;
       if ([el, next].some((e) => ['absolute', 'fixed', 'sticky'].includes(getComputedStyle(e).position) || getComputedStyle(e).display === 'inline')) continue;
       const [a, b] = [el.getBoundingClientRect(), next.getBoundingClientRect()];
-      const gap = b.top - a.bottom;
-      const beside = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-      // One block over the other, instead of beside it or as its background.
-      if (gap < -1 && beside > 0 && b.top > a.top + 1 && b.bottom > a.bottom + 1 && Math.abs(gap) < a.height / 2 && (drawn(el) || drawn(next))) {
-        problems.push(`${name(next)} lies over ${name(el)}`);
-      }
-      if (gap < -1 || gap >= 3 || beside <= 0) continue;
+      if (b.top - a.bottom >= 3 || Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0) continue;
       const [above, under] = [edge(el, 'bottom'), edge(next, 'top')];
-      if (under.at - above.at < 3 && (above.drawn || under.drawn)) problems.push(`${name(el)} touches ${name(next)}`);
+      const gap = under.at - above.at;
+      if (gap >= 3 || !(above.drawn || under.drawn)) continue;
+      // Beside each other, or one as the background of the other, is no overlap.
+      if (gap >= -1) problems.push(`${name(el)} touches ${name(next)}`);
+      else if (b.top > a.top + 1 && b.bottom > a.bottom + 1) problems.push(`${name(next)} lies over ${name(el)}`);
     }
 
     // A control as the browser draws it by itself: no style sheet reached it.
@@ -203,7 +201,8 @@ export async function textProblems(page) {
   return page.evaluate((keys) => {
     const { all, seen, name } = window.__checks;
     const faults = [
-      ['a text key', new RegExp(`(?<![\\w./@:-])(?:${keys.join('|')})(?:\\.[a-z0-9_]+)+(?![\\w./@-])`)],
+      // Not an address or the name of a file: booking.example.org, form.pdf.
+      ['a text key', new RegExp(`(?<![\\w./@:-])(?![\\w.]+\\.(?:com|csv|eu|example|html|ics|json|mp4|net|nl|org|pdf|png|svg|test|txt|xml|zip)\\b)(?:${keys.join('|')})(?:\\.[a-z0-9_]+)+(?![\\w/@-]|\\.\\w)`)],
       // An address may name a part of itself: /g/{slug}.
       ['a placeholder', /(?<!\/)\{[a-z_]*\}|\{\{|\{%|%\([a-z_]+\)s/],
       ['a value of the program', /\b(?:undefined|NaN|\[object \w+\])(?!\w)|^(?:null|True|False)$/],

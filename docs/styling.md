@@ -14,8 +14,8 @@ holds the sheets to these rules, and `e2e/tests/pages.spec.ts` the pages.
 
 ## Tokens
 
-Take a token, and the nearest step of a scale. A colour, distance, corner, text size or height of a
-control of your own fails the test.
+Take a token, and the nearest step of a scale. A colour, distance, corner or text size of your own
+fails the test, and in the portal so does a least height.
 
 | Subject | Tokens of the portal | Tokens of the booking pages |
 |---|---|---|
