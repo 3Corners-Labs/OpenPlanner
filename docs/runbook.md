@@ -2978,6 +2978,13 @@ release. Raise the tag in the `Dockerfile` by hand within a month after the offi
 offers the next one, and drop or raise the pinned packages below it: an Alpine release the
 official image no longer builds gets no updates.
 
+### The accessibility watch (ADR 0161)
+
+Every Wednesday `accessibility-watch.yml` compares `docs/accessibility/criteria.toml` with what W3C
+and ETSI publish and keeps the issue `Accessibility watch <date>` with what a person has to do. What
+each line asks is in `docs/accessibility/README.md`. A red run means that a source could not be read:
+open the address in the workflow file; when W3C or ETSI moved it, correct it there.
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`

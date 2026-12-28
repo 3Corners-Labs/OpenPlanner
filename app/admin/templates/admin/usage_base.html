@@ -20,7 +20,7 @@
       {% endif %}
     </ul>
   </nav>
-  <form method="get" action="{{ base }}" class="filters">
+  <form method="get" action="{{ base }}" class="inline-forms">
     <input type="hidden" name="view" value="{{ view }}">
     <div class="field">
       <label for="usage-from">{{ _("reports.usage.from") }}</label>
@@ -40,7 +40,7 @@
       </select>
     </div>
     {% endif %}
-    <div class="form-actions"><button type="submit" class="button">{{ _("reports.usage.apply") }}</button></div>
+    <button type="submit" class="button">{{ _("reports.usage.apply") }}</button>
   </form>
   {{ error_message(export_error) }}
   {% if (summary is defined and can("reports.export", group=summary)) or (summary is not defined and can("reports.export", organisation=usage.organisation_slug)) %}

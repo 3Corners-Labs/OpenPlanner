@@ -54,7 +54,7 @@ Per PR (ADR 0058: all of these run in the merge queue before anything reaches `m
 - `gitleaks`.
 - `hadolint` on the Dockerfile; `trivy` on the built image (CVE + misconfiguration); image runs as non-root with a read-only filesystem.
 - `schemathesis` against the generated OpenAPI spec.
-- Playwright: keyboard-only booking flow (no mouse), `axe-core` zero violations (WCAG 2.2 AA), Lighthouse accessibility ≥ 95, for every page in `e2e/pages.json` in every locale; for a page marked `island` also scripts off, a keyboard run of every interaction, 320 px and 400 % zoom, forced-colors and reduced-motion, no CSP console errors (ADR 0118 §10).
+- Playwright: keyboard-only booking flow (no mouse), `axe-core` zero violations (WCAG 2.2 AA), Lighthouse accessibility ≥ 95, for every page in `e2e/pages.json` in every locale; for a page marked `island` also scripts off, a keyboard run of every interaction, 320 px and 400 % zoom, forced-colors and reduced-motion, no CSP console errors (ADR 0118 §10). Every page, in Chromium and Dutch, also: Tab reaches every control in order with visible, readable and uncovered focus, contrast in dark and with more contrast, text spacing, 320 px (ADR 0161).
 - Alembic migration applied up and down on a fresh database.
 - CycloneDX SBOM generated and scanned with `grype`.
 On merge to `main`:
@@ -62,9 +62,11 @@ On merge to `main`:
 - `mutmut` on the critical modules of `scripts/mutation_floors.json` (rights, deletion of personal data, capacity, deadlines): each reaches ≥ 90% by itself, never as an average (ADR 0152). A new module that decides one of these joins the list in the PR that adds it. Every night `mutation.yml` runs all of `app/domain/` and `app/i18n/` and lists each module, without a minimum.
 - Image pushed to GHCR and signed keyless with `cosign`, SBOM attested; deployment verifies the signature (ADR 0006).
 Per PR also: `make pins` (every pinned version tracked by Renovate, actions pinned as `<sha> # vX.Y.Z`; ADR 0051) and the job `no deprecation warnings` (any deprecation annotation fails the run).
-Weekly: Renovate updates (security updates immediately, majors as their own PR), `freshness` (Renovate still running, no update PR older than 14 days), ZAP full scan against staging. Daily: alert if `purge_pii` backlog > 0; the vulnerability watch (ADR 0155) scans the published images without the fixed-only filters and ranks findings by CISA KEV, EPSS, severity and fix (P0 the same day, P1 7 days, P2 30 days).
+Weekly: Renovate updates (security updates immediately, majors as their own PR), `freshness` (Renovate still running, no update PR older than 14 days), ZAP full scan against staging. `accessibility watch`: new editions of WCAG and EN 301 549, and checks by a person that are due (ADR 0161). Daily: alert if `purge_pii` backlog > 0; the vulnerability watch (ADR 0155) scans the published images without the fixed-only filters and ranks findings by CISA KEV, EPSS, severity and fix (P0 the same day, P1 7 days, P2 30 days).
 
 ## Accessibility rules (WCAG 2.2 AA; axe is necessary, not sufficient)
+- Way of working (ADR 0161, `docs/accessibility/README.md`): a fault is solved at its source (token, shared style, template or script), never per page; a fault a machine can find becomes a check in `e2e/wcag.ts`, which runs on every page of `e2e/pages.json`; whoever changes the interface looks at the rendered pages (skill `accessibility-review`). `docs/accessibility/criteria.toml` is the one register of requirements, passes by a person and known gaps; `conformance.md` is generated from it and CI fails if it differs. No accessibility overlay and no contrast or read-aloud button of our own: the person's browser and system settings win.
+- Style sheets of the application and the widget (`tests/web/test_stylesheets.py`): colours are tokens, no `!important`, no `forced-color-adjust`, motion only inside `prefers-reduced-motion: no-preference`, text sizes from the closed list, a class in a template has a rule.
 - All ARIA labels, roles and live regions live **inside** the shadow root; nothing relies on the host page.
 - Calendar grid: `role="grid"`, arrow-key navigation with roving `tabindex`, visible focus ring (3:1 contrast), Escape closes overlays, focus moves to the next step's heading after each transition.
 - `aria-live="polite"` region announces availability changes, errors and the booking result.
@@ -102,7 +104,7 @@ Weekly: Renovate updates (security updates immediately, majors as their own PR),
   5. Is a dependency added, and why?
   6. Which settings does this add or change (key, class A–D, default, bounds, permission), and which tunable value stays hard-coded, and why?
   7. Which admin screen or setting is new or moved, where does it live in the admin structure (scope → object → tab, ADR 0047), and why does it fit there? A new section, top-level entry or seventh tab needs an ADR.
-- If a `security-review` skill exists in `.claude/skills/`, run it before opening the PR and paste its findings into the description.
+- If a `security-review` skill exists in `.claude/skills/`, run it before opening the PR and paste its findings into the description; for a change of the interface also `accessibility-review`.
 - Licence (ADR 0054): EUPL-1.2 only, declared for every file in `REUSE.toml`; CI runs `reuse lint`. A file copied from elsewhere gets its own annotation there. Outside contributions come under `docs/cla.md`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `security:`). Release notes (ADR 0144): a PR titled `feat`, `fix`, `security` or `perf` (not scope `deps`) adds a note file `docs/release-notes/unreleased/<name>.toml` (kind, `nl`, `en`; one or two sentences for the operator or staff member, no ADR or step numbers; guide in `docs/release-notes/README.md`), or says `Release note: none (reason)` in its description; CI fails otherwise. Never write in `CHANGELOG.md` by hand: the release PR gathers the notes into `docs/release-notes/X.Y.Z.toml` and writes the changelog section from them.
 - Neutral repository (ADR 0115): no client names and no sector words anywhere (code, tests, docs, ADRs, texts, commit messages, branch names). Say participant (*deelnemer*); examples use `acme`, `voorbeeld.nl`, `demo`. `tests/test_terminology.py` fails on a violation; external standards are cited exactly and listed there.
@@ -122,6 +124,7 @@ Weekly: Renovate updates (security updates immediately, majors as their own PR),
 - `docs/authorization.md` — the authorisation matrix, generated by `python -m app.cli authz-matrix`; CI fails if it differs from the code.
 - `docs/settings.md` — every setting with its class (ADR 0042), generated by `python -m app.cli settings-doc`; CI fails if it differs from the code.
 - `docs/admin-map.md` — the admin structure (sections, objects, tabs), generated by `python -m app.cli admin-map` (ADR 0047, from its build step 2); CI fails if it differs from the code.
+- `docs/accessibility/` — how we keep to WCAG and EN 301 549, the register and the report generated from it (ADR 0161); `docs/a11y-audit.md` — the passes a person does.
 - `docs/dependencies.md` — every dependency with purpose, license and maintenance check.
 - `docs/runbook.md` — deploy, rollback, backup/restore, rotating secrets, what to do when Webex Contact Center or the SMS gateway (Webex Connect) is down.
 - `docs/dataflow.md`, `docs/threat-model.md` — privacy and security inputs.

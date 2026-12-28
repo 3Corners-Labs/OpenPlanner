@@ -416,7 +416,13 @@ body:has(.call-state--centred:not([hidden])) .product-footer {
   border: 4px solid var(--booking-color-border);
   border-top-color: var(--booking-color-accent);
   border-radius: 50%;
-  animation: call-spin 1s linear infinite;
+}
+
+/* A ring that stands still still says that something is going on: the words say it too. */
+@media (prefers-reduced-motion: no-preference) {
+  .call-spinner {
+    animation: call-spin 1s linear infinite;
+  }
 }
 
 @keyframes call-spin {
@@ -975,13 +981,6 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
 }
 
 /* --- Preferences ------------------------------------------------------------------------ */
-@media (prefers-reduced-motion: reduce) {
-  /* A ring that stands still still says that something is going on: the words say it too. */
-  .call-spinner {
-    animation: none;
-  }
-}
-
 @media (forced-colors: active) {
   .call-card,
   .call-stage,

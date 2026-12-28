@@ -1031,8 +1031,9 @@
           }
         ],
         "open": [
-          "De handmatige controle met schermlezers (NVDA met Firefox, VoiceOver met Safari op macOS en iOS) is nog niet gedaan. Er zijn checklists voor de chat naast het gesprek en de interactieve delen van het portaal; voor het boeken, de widget en de beheerpagina van een afspraak nog niet. De resultaten zijn nog leeg.",
-          "Automatische tests vinden niet elk probleem. Een oordeel van een toegankelijkheidsexpert is er nog niet."
+          "De handmatige controle met schermlezers (NVDA met Firefox, VoiceOver met Safari op macOS en iOS) is nog niet gedaan. De checklist voor elk onderdeel is er; de resultaten zijn nog leeg.",
+          "Automatische tests vinden niet elk probleem. Een oordeel van een toegankelijkheidsexpert is er nog niet.",
+          "Het gesprek op de eigen pagina heeft geen realtime tekst (letter voor letter meelezen), die de Europese norm EN 301 549 vraagt bij spraak in twee richtingen. Nederlandse live-ondertiteling is nog niet in een echt gesprek getoetst."
         ],
         "sources": [
           {

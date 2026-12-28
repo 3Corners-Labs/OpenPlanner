@@ -64,14 +64,6 @@
   box-sizing: border-box;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none;
-    transition: none;
-    scroll-behavior: auto;
-  }
-}
-
 body {
   margin: 0;
   color: var(--booking-color-text);
@@ -79,6 +71,20 @@ body {
   font-family: var(--booking-font-family);
   font-size: var(--booking-font-size);
   line-height: var(--booking-line-height);
+  overflow-wrap: break-word;
+}
+
+/* Running text and codes break anywhere rather than widen the page: no sideways scroll at 320 px or
+   400 % zoom (WCAG 1.4.10), whatever an organisation, a translation or a key puts there. One rule
+   for every page; a component needs its own only where it lays text out as something else. A table
+   is that case: `anywhere` would squeeze its columns to a few letters per line, so in a table a word
+   stays whole and the table scrolls in its own region. */
+:where(p, dd, code, li:not(nav li)) {
+  overflow-wrap: anywhere;
+}
+
+:where(td, th) :where(p, dd, li, code) {
+  overflow-wrap: break-word;
 }
 
 a {
@@ -97,7 +103,9 @@ a:hover {
   box-shadow: 0 0 0 6px var(--booking-color-focus-background);
 }
 
-a:focus-visible {
+/* Not in the portal: its links have colours of their own, light and dark, that would stay on the
+   fill (WCAG 1.4.3). There the ring and its halo alone show the focus, as on every other control. */
+:where(body:not(.admin)) a:focus-visible {
   background: var(--booking-color-focus-background);
   color: var(--booking-color-text);
 }
@@ -387,14 +395,26 @@ main > .notice {
 }
 
 .details {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--booking-space-s) var(--booking-space-l);
   max-width: var(--booking-text-width);
+}
+
+/* Term beside value where both have room; on a narrow screen the value goes under its term. */
+@media (min-width: 30rem) {
+  .details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--booking-space-s) var(--booking-space-l);
+  }
 }
 
 .details dt {
   color: var(--booking-color-text-muted);
+}
+
+@media (max-width: 29.99rem) {
+  .details dt:not(:first-child) {
+    margin-top: var(--booking-space-s);
+  }
 }
 
 .details dd {
@@ -845,7 +865,7 @@ a.calendar__day:focus-visible {
 
 .times__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 5.25rem), 1fr));
   gap: var(--booking-space-s);
 }
 

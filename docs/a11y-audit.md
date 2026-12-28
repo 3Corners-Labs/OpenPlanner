@@ -7,6 +7,37 @@ Firefox on Windows and with VoiceOver and Safari on macOS and iOS, and records t
 This file starts with what each pass must check; results are added under *Results* with the date,
 the tester, the versions and what was found.
 
+The same pass holds for every surface (*The pass* below). The tables after it add what only the call
+page and the live parts of the portal have. ADR 0161 and `docs/accessibility/README.md` say when a
+pass is due and what happens with its result.
+
+## The pass, the same for every surface
+
+The surfaces are those of `docs/accessibility/criteria.toml`. Do the tasks with real content, in
+Dutch, on a test installation. Then answer the register's question (*A person judges* in
+`docs/accessibility/conformance.md`) for each requirement: passed, failed or does not apply.
+
+| Surface | Tasks to finish |
+|---|---|
+| Booking pages | Choose a day and a time, make a mistake in the form, book, confirm by the email, move the appointment, cancel it |
+| Widget | The same booking on a website of another origin, with that site's own style |
+| Call page | The device check with a refused camera, join, lobby, a call with captions, the chat, leave |
+| Admin portal | Log in with a second factor, find an appointment, change a setting with an error in it, change the staffing, close a service, read a report, pick up from the queue |
+| Messages | Read a confirmation, a reminder and a cancellation in a mail program; add the calendar file; read a manual as PDF |
+| Website | Find what is built for a topic and what is still open, the release notes, and the way to report a problem |
+
+| How | What to do |
+|---|---|
+| Keyboard alone | Put the mouse away. Tab, Shift and Tab, Enter, Space, arrow keys, Escape |
+| Screen reader | NVDA with Firefox on Windows; VoiceOver with Safari on macOS and on an iPhone. Walk by heading, by landmark and by form field, then do the tasks |
+| Read aloud | The read-aloud function of Edge and one extension for reading or dyslexia: is all text read, in the right order and with the right voice, the widget (a shadow root) included, and nothing that is hidden? |
+| Voice control | Say the words on the buttons (Voice Control on macOS or Windows Voice Access) |
+| Zoom and text | 200 % and 400 % zoom, 200 % text size, the text spacing bookmarklet, a phone in both directions |
+| Colour | Greyscale, forced colours (Windows contrast themes), more contrast, dark in the portal |
+
+Record the pass as a `[[pass]]` in `criteria.toml`, write each finding under *Results* below, and
+make a `[[gap]]` of what failed.
+
 ## The call page: the chat beside the call (ADR 0123 point 8, step 7c; run in step 8)
 
 Only a booking whose task is a conversation has the side bar. Run the pass on such a booking and

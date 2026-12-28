@@ -1,0 +1,48 @@
+name: accessibility watch
+
+# ADR 0161: every week, compare the register of accessibility requirements
+# (docs/accessibility/criteria.toml) with the editions W3C and ETSI publish, and list which checks
+# by a person are due. `scripts/accessibility.py` decides; this file fetches its sources and keeps
+# the one open issue `Accessibility watch <date>`, closed when nothing is due. A source that
+# cannot be read turns the run red: silence must never look like "nothing changed".
+on:
+  schedule:
+    - cron: "23 5 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write   # the report issue, with the workflow's own token
+
+concurrency:
+  group: accessibility-watch
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: editions of the standards and checks that are due
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: fetch the published editions (W3C, ETSI)
+        run: |
+          mkdir "$RUNNER_TEMP/sources"
+          get() {
+            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+              -H 'Accept: application/json' -o "$RUNNER_TEMP/sources/$1" "$2"
+          }
+          get series.json https://api.w3.org/specification-series/wcag
+          get wcag.json https://api.w3.org/specifications/WCAG22/versions/latest
+          get wcag-em.json https://api.w3.org/specifications/wcag-em-2/versions/latest
+          get etsi.html https://www.etsi.org/deliver/etsi_en/301500_301599/301549/
+      - name: compare and keep the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.accessibility watch "$RUNNER_TEMP/sources" --summary "$GITHUB_STEP_SUMMARY"

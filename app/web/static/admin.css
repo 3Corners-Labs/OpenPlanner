@@ -1105,7 +1105,7 @@ fieldset.card {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -1165,7 +1165,8 @@ fieldset.card {
   gap: 0.3rem;
   padding: 0.1rem 0.6rem;
   border: 1px solid var(--adm-border);
-  border-radius: 999px;
+  /* Round ends on one line; a label of several lines is a rounded box, not a circle. */
+  border-radius: 1rem;
   background: var(--adm-surface-muted);
   color: var(--adm-text);
   font-size: 0.85rem;
@@ -1173,7 +1174,13 @@ fieldset.card {
   /* A long label wraps instead of widening the page (WCAG 1.4.10, ADR 0118 step 2). */
   max-width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* In a table the longest word of a label sets the width of its column, as other text does. */
+td .chip {
+  max-width: none;
+  overflow-wrap: normal;
 }
 
 .admin .nowrap {
@@ -1352,6 +1359,15 @@ fieldset.card {
 .widget__body {
   flex: 1;
   padding: 1rem 1.25rem;
+}
+
+/* The pause button lines up with the header above it and the body below. */
+.widget > .live-controls {
+  padding-inline: 1.25rem;
+}
+
+.widget .live-controls__pause {
+  margin-top: 0.75rem;
 }
 
 /* A live widget's refreshed part (ADR 0061 §4): body and footer together. */
@@ -1823,7 +1839,8 @@ fieldset.card {
 }
 
 /* The busiest hours (metric C4): a table with a shade and the number in every cell, so the shade
-   is never the only signal. */
+   is never the only signal. The darkest shade keeps the number at 5:1 or more in every appearance,
+   dark with more contrast included (WCAG 1.4.3). */
 .heat-table td {
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1834,15 +1851,15 @@ fieldset.card {
 }
 
 .heat--2 {
-  background: color-mix(in srgb, var(--adm-accent) 22%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 20%, var(--adm-surface));
 }
 
 .heat--3 {
-  background: color-mix(in srgb, var(--adm-accent) 34%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 30%, var(--adm-surface));
 }
 
 .heat--4 {
-  background: color-mix(in srgb, var(--adm-accent) 46%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 38%, var(--adm-surface));
   font-weight: 700;
 }
 
@@ -1935,7 +1952,7 @@ fieldset.card {
 /* --- Definition lists ---------------------------------------------------------------------- */
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: 1rem 1.5rem;
   margin: 0;
 }
@@ -1958,7 +1975,6 @@ fieldset.card {
   margin: 0.15rem 0 0;
   font-size: 1.05rem;
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 /* --- Tables -------------------------------------------------------------------------------- */
@@ -1971,6 +1987,13 @@ fieldset.card {
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
   box-shadow: var(--adm-shadow);
+}
+
+/* What follows a form or its fields keeps its distance. */
+.card > form + .table-scroll,
+.card > form + .facts,
+.form-grid + .alert {
+  margin-top: 1rem;
 }
 
 .admin .data-table {
@@ -1990,8 +2013,13 @@ fieldset.card {
   border-bottom: 1px solid var(--adm-border);
 }
 
-/* A grid of many narrow columns (the agenda's day and week, the rights matrix): half the room
-   between its columns, so it fits beside the full menu at 1280 px (ADR 0080). */
+/* A grid of many narrow columns (the agenda's day and week, the rights matrix, the flows): half
+   the room between its columns and codes as small as a chip, so it fits beside the full menu at
+   1280 px (ADR 0080). */
+.admin .data-table--grid code {
+  font-size: 0.85rem;
+}
+
 .admin .data-table--grid th,
 .admin .data-table--grid td {
   padding-inline: 0.5rem;
@@ -2003,12 +2031,6 @@ fieldset.card {
 
 .admin .data-table--grid :is(th, td):last-child {
   padding-right: 1rem;
-}
-
-/* An identifier in a cell (a code, an address, a list of role values) wraps instead of widening
-   its table past the page. */
-.admin .data-table code {
-  overflow-wrap: anywhere;
 }
 
 /* A long compound in a heading (CONTACTCENTERTAAK) breaks at a syllable where the browser
@@ -2142,7 +2164,7 @@ fieldset.card {
 /* --- Forms --------------------------------------------------------------------------------- */
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 1rem 1.5rem;
 }
 
@@ -2343,8 +2365,8 @@ fieldset.card {
 
 /* --- Alerts -------------------------------------------------------------------------------- */
 .alert {
-  display: flex;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
   margin: 0 0 1.5rem;
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--adm-border);
@@ -2378,7 +2400,10 @@ fieldset.card {
 }
 
 /* Update banner (ADR 0029): colour follows the kind; the text always says it too. */
-.update-banner {
+.update-banner,
+.alert-banner {
+  display: flex;
+  gap: 0.75rem;
   align-items: flex-start;
 }
 
@@ -2421,7 +2446,6 @@ fieldset.card {
 
 /* Alert banner (ADR 0061 §7): open outages; the level chip says it in words too. */
 .alert-banner {
-  align-items: flex-start;
   border-color: var(--adm-danger);
   background: var(--adm-danger-soft);
 }
@@ -2771,7 +2795,7 @@ fieldset.card {
 /* --- Preview of the participant's slots ---------------------------------------------------------- */
 .preview-days {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 0.75rem;
   margin: 0;
   padding: 0;
@@ -3270,7 +3294,6 @@ fieldset.card {
   margin-top: 0.15rem;
   color: var(--adm-text-muted);
   font-size: 0.85rem;
-  overflow-wrap: anywhere;
 }
 
 .admin .setting__value input,
@@ -3318,7 +3341,6 @@ fieldset.card {
 
 .setting__facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 47.99rem) {
@@ -3348,7 +3370,7 @@ fieldset.card {
 /* --- Report figure tiles (ADR 0117 step 6b) ------------------------------------------------- */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
   margin: 0 0 1rem;
 }

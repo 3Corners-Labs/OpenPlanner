@@ -198,6 +198,7 @@ a {
 
 .picker {
   display: grid;
+  margin-block: var(--_space-m);
   gap: var(--_space-m);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   align-items: start;

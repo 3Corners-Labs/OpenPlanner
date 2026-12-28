@@ -1,8 +1,9 @@
 /**
  * The gates of a page marked `island` in pages.json (ADR 0118 point 10, docs/islands.md): the page
- * is complete with scripts off, every control is reachable with the keyboard, nothing scrolls
- * sideways at 320 px (WCAG 1.4.10, which is also 400 % zoom on 1280 px), forced colours and reduced
- * motion are honoured, and no script is refused by the content security policy.
+ * is complete with scripts off, nothing scrolls sideways at 320 px (WCAG 1.4.10, which is also
+ * 400 % zoom on 1280 px), forced colours and reduced motion are honoured, and no script is refused
+ * by the content security policy. That every control is reached with the keyboard is checked on
+ * every page, island or not, in wcag.spec.ts.
  *
  * Admin island pages need Keycloak and the demo seed, like admin-shell.spec.ts.
  */
@@ -11,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectNoAxeViolations, holdCookie } from '../helpers';
 import { loginAs, requireKeycloak } from '../keycloak';
 import { islandVariants } from '../pages';
+import { reflowProblems } from '../wcag';
 
 const variants = islandVariants();
 if (variants.some((v) => v.user)) requireKeycloak();
@@ -37,28 +39,9 @@ for (const variant of variants) {
       await expectNoAxeViolations(page);
     });
 
-    test('keyboard: every control takes focus in turn and focus is never lost', async ({ page }) => {
-      await open(page, variant);
-      const seen = new Set<string>();
-      for (let i = 0; i < 80; i += 1) {
-        await page.keyboard.press('Tab');
-        const id = await page.evaluate(() => {
-          const el = document.activeElement;
-          if (!el || el === document.body) return '';
-          const r = el.getBoundingClientRect();
-          return `${el.tagName}|${el.getAttribute('href') ?? el.id}|${Math.round(r.x)},${Math.round(r.y)}`;
-        });
-        if (id === '') break; // focus left the page for the browser: the loop has gone round
-        seen.add(id);
-      }
-      expect(seen.size).toBeGreaterThan(0);
-    });
-
     test('320 px: no sideways scroll', async ({ page }) => {
-      await page.setViewportSize({ width: 320, height: 800 });
       await open(page, variant);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await reflowProblems(page)).toEqual([]);
       await expectNoAxeViolations(page);
     });
 
