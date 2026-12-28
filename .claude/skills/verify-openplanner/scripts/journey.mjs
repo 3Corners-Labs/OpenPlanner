@@ -34,7 +34,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { layoutProblems } from '../../../../e2e/layout.mjs';
+import { cutTables, layoutProblems, textProblems } from '../../../../e2e/layout.mjs';
 import {
   DEMO_GROUP, HAS_TOKEN, NL, SUBJECT, agendaRow, assertOurs, chooseDay, confirmLinkIn, escapeRe, h1, launchBrowser,
   linksIn, loadRun, login, mailFor, mailMessage, manageLinkIn, referenceOf, safeText, statusText, until, waitForMail,
@@ -421,15 +421,7 @@ async function adminLayout({ page, rec, run, browser }) {
       },
     },
     { user: 'super', path: '/admin/idp-mapping', step: 'idp-mapping' },
-    {
-      user: 'super',
-      path: '/admin/roles/new',
-      step: 'new-role',
-      texts: async (target) => {
-        const mentions = (await target.locator('main').innerText()).match(/\bADR \d{4}\b/g) ?? [];
-        return mentions.map((mention) => `the page text mentions "${mention}", a design record`);
-      },
-    },
+    { user: 'super', path: '/admin/roles/new', step: 'new-role' },
     {
       user: 'super',
       path: `/admin/groups/${DEMO_GROUP}`,
@@ -465,7 +457,7 @@ async function adminLayout({ page, rec, run, browser }) {
       }
       await target.goto(path);
       await until(`a level 1 heading on ${path}`, async () => (await h1(target)) !== '');
-      const problems = [...(await target.evaluate(layoutProblems)), ...(texts ? await texts(target) : [])];
+      const problems = [...(await layoutProblems(target)), ...(await cutTables(target)), ...(await textProblems(target)), ...(texts ? await texts(target) : [])];
       if (problems.length) failed.push(step);
       await rec.step(target, step, `${user} on ${path} at ${LAPTOP.width} × ${LAPTOP.height}: nothing runs past its box${texts ? ', the texts read right' : ''}`, problems);
     }

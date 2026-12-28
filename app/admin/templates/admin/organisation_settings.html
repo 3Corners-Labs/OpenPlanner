@@ -4,7 +4,7 @@
 {% block title %}{{ _("admin.org_settings.page_title", name=organisation.name) }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
-<h2 class="section-title" id="page-title">{{ _("admin.org_settings.page_title", name=organisation.name) }}</h2>
+<h2 id="page-title">{{ _("admin.org_settings.page_title", name=organisation.name) }}</h2>
 <p>{{ _("admin.org_settings.page_lead") }}</p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% if unknown_error %}<div class="alert alert--error" role="alert"><p>{{ unknown_error }}</p></div>{% endif %}

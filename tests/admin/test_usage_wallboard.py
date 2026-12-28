@@ -49,9 +49,9 @@ async def test_the_board_is_a_report_family_of_the_usage_page(site: Site) -> Non
     volume = (await site.client.get(GROUP)).text
 
     assert page.status_code == 200
-    nav = page.text.split('class="report-views"', 1)[1].split("</nav>", 1)[0]
+    nav = page.text.split('class="view-links"', 1)[1].split("</nav>", 1)[0]
     assert f'href="{BOARD}" aria-current="page"' in nav
-    assert f'href="{BOARD}"' in volume.split('class="report-views"', 1)[1].split("</nav>", 1)[0]
+    assert f'href="{BOARD}"' in volume.split('class="view-links"', 1)[1].split("</nav>", 1)[0]
     assert "Wallboard" in nav
 
 
@@ -96,7 +96,7 @@ async def test_the_kiosk_layout_has_no_menu_and_the_same_board(site: Site) -> No
     kiosk = (await site.client.get(f"{BOARD}&layout=kiosk")).text
 
     assert "admin-nav" not in kiosk
-    assert "report-views" not in kiosk
+    assert "view-links" not in kiosk
     assert kiosk.count("<h1") == 1
     assert 'class="wb__tile"' in kiosk
     assert f'href="{BOARD}"' in kiosk  # the way back
@@ -130,7 +130,7 @@ async def test_a_refusal_is_audited_and_the_menu_link_is_not_offered(site: Site)
     volume = (await site.client.get(GROUP)).text
     await site.client.get(BOARD)
 
-    nav = volume.split('class="report-views"', 1)[1].split("</nav>", 1)[0]
+    nav = volume.split('class="view-links"', 1)[1].split("</nav>", 1)[0]
     assert "view=wallboard" not in nav
     assert any(e.action == "reports.wallboard.view" for e in await audit_log(site, limit=5))
 
@@ -233,7 +233,7 @@ async def test_a_bad_layout_is_the_framed_page(site: Site) -> None:
 
     page = (await site.client.get(f"{BOARD}&layout=weird")).text
 
-    assert "report-views" in page
+    assert "view-links" in page
 
 
 async def test_the_organisation_sets_when_a_wait_is_long(site: Site) -> None:

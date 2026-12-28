@@ -11,7 +11,7 @@
     <p class="card__lead">{{ _("admin.routing.subjects.lead") }}</p>
   </div>
   {% if rows %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.routing.subjects.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.routing.subjects.title") }}</caption>
     <thead>
@@ -106,7 +106,7 @@
       <input type="text" id="variable_{{ m.source }}" name="variable_{{ m.source }}" value="{{ m.variable }}" maxlength="64" autocomplete="off" spellcheck="false"
         aria-describedby="variable_{{ m.source }}-hint{% if m.error %} variable_{{ m.source }}-error{% endif %}"{% if m.error %} aria-invalid="true"{% endif %}>
     </div>
-    <div class="table-scroll">
+    <div class="table-scroll" role="region" aria-label="{{ _("admin.routing.mapping.values", source=m.label) }}" tabindex="0">
     <table class="data-table">
       <caption class="visually-hidden">{{ _("admin.routing.mapping.values", source=m.label) }}</caption>
       <thead>

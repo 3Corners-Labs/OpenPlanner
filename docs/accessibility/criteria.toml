@@ -1,0 +1,667 @@
+# The register of accessibility requirements (ADR 0161): what applies, which check proves which
+# part of it, what only a person can judge, what a person found, and what we know is not in order.
+# docs/accessibility/conformance.md is generated from this file:
+#   uv run python -m scripts.accessibility doc > docs/accessibility/conformance.md
+# How to work with it: docs/accessibility/README.md.
+
+# What a person tests with, without versions: a new pass with the same set-up replaces the last one.
+setups = [
+  "Keyboard only",
+  "NVDA with Firefox",
+  "VoiceOver with Safari on macOS",
+  "VoiceOver with Safari on iOS",
+  "Zoom and text size",
+]
+
+# The editions the register was last held against. The weekly watch compares them with what W3C
+# and ETSI publish. Change one only after working through what changed in it (README, "A new edition").
+[norms]
+wcag = "WCAG22"            # W3C's name of the current WCAG 2 or 3 recommendation
+wcag_edition = "20241212"  # its latest publication
+wcag_em = "20260723"       # WCAG-EM 2.0, the method an auditor works by
+en_301_549 = "4.1.1"       # the latest published edition of the European standard
+
+# Which edition the law points at is read by a person: the Official Journal has no feed for it.
+[law]
+checked = 2026-12-28
+en_301_549 = "3.2.1"
+note = "The Dutch rules for the public sector ask for WCAG 2.1 A and AA (50 criteria) until V4.1.1 is cited in the Official Journal; then WCAG 2.2 (55). No edition is cited under the European Accessibility Act yet. We hold ourselves to WCAG 2.2 and V4.1.1 already."
+
+# The parts of the product a person tests one by one.
+[surfaces]
+booking = "Booking pages and the page of an appointment"
+widget = "Embedded widget"
+call = "Call page, test call and waiting room"
+admin = "Admin portal"
+messages = "Emails, calendar files and documents"
+website = "Public website"
+
+# What the automated checks are, by the short name used below.
+[evidence]
+axe = "e2e/tests/a11y.spec.ts"
+shell = "e2e/tests/admin-shell.spec.ts"
+pages = "e2e/tests/pages.spec.ts"
+booking = "e2e/tests/booking-flow.spec.ts"
+islands = "e2e/tests/islands.spec.ts"
+widget = "e2e/tests/widget.spec.ts"
+live = "e2e/tests/live-region.spec.ts"
+chat = "e2e/tests/call-page-chat.spec.ts"
+captions = "e2e/tests/call-page-sharing-captions.spec.ts"
+theme = "tests/domain/test_theme.py"
+instruction = "tests/domain/test_instruction.py"
+
+# A pass a person did (docs/a11y-audit.md has the checklists and the findings in full):
+# [[pass]]
+# surface = "booking"
+# date = 2027-01-15
+# setup = "NVDA with Firefox"          # one of the setups above
+# versions = "NVDA 2026.4, Firefox 147, Windows 11"
+# commit = "abc1234"
+# failed = ["2.4.6"]        # each one also gets a [[gap]] until it is solved
+# not_applicable = ["2.5.4"]
+
+# An examination by an outside auditor:
+# [[examination]]
+# date = 2027-03-01
+# method = "WCAG-EM 2.0"
+# report = "kept by the product owner"  # public file: never an internal address or a name
+
+# What we know is not in order, or cannot show. Remove one only when it is solved and checked.
+[[gap]]
+criteria = ["6.2.1.1", "6.2.1.2"]
+surface = "call"
+what = "The call page has voice but no real-time text. The chat sends whole messages, exists only where a service chose it, and is not real-time text in the sense of the standard."
+next = "Ask the supplier of the video platform whether its web SDK carries real-time text, and ask the auditor how they judge this clause for a call in a web page. Decide after that: build, supplier, or state it in the accessibility statement with the alternative."
+
+[[gap]]
+criteria = ["1.2.4"]
+surface = "call"
+what = "Live captions show only when the meeting offers them. The group check warns when the video site has the option off, but nobody has seen Dutch live captions in a real call yet (open decision O8)."
+next = "Settle O8 with the organisation that runs the service, and prove Dutch captions in a real call. The Dutch public-sector rules leave live captions out; WCAG 2.2 AA does not."
+
+[[gap]]
+criteria = ["6.1.1", "6.1.2", "6.5.2", "6.5.3", "6.5.4"]
+surface = "call"
+what = "Sound and picture quality come from the video platform; there is no conformance report of the supplier on file."
+next = "Ask the supplier for its accessibility conformance report (VPAT, EN 301 549 edition) for the web SDK and keep it with the assurance documents."
+
+[[gap]]
+criteria = ["12.3"]
+surface = "booking"
+what = "No page tells a participant which accessibility features exist, how to use them and where to report a problem; the pages have no link to an accessibility statement."
+next = "ADR 0161 step 3: the organisation's statement address as a setting with its link on every participant page, and a topic in the manual."
+
+[[gap]]
+criteria = ["1.2.5"]
+surface = "call"
+what = "The manual says that audio description of an instruction video is the organisation's own responsibility; the upload form does not ask for it, so a video without it can go live."
+next = "ADR 0161 step 3: ask it on the upload form, next to the captions and the transcript."
+
+[[criterion]]
+id = "1.1.1"
+title = "Non-text content"
+level = "A"
+checks = ["axe", "shell"]
+person = "Does the text alternative say what the image or icon means here, and is a decorative one empty?"
+
+[[criterion]]
+id = "1.2.1"
+title = "Audio-only and video-only (prerecorded)"
+level = "A"
+checks = []
+person = "Is there a recording with only sound or only picture, and does a text say the same?"
+
+[[criterion]]
+id = "1.2.2"
+title = "Captions (prerecorded)"
+level = "A"
+checks = ["instruction"]
+person = "Do the captions of the instruction video match what is said, sounds included?"
+
+[[criterion]]
+id = "1.2.3"
+title = "Audio description or media alternative (prerecorded)"
+level = "A"
+checks = ["instruction"]
+person = "Does the transcript of the instruction video also tell what is only shown?"
+
+[[criterion]]
+id = "1.2.4"
+title = "Captions (live)"
+level = "AA"
+checks = ["captions"]
+person = "Do captions appear in a real call, in the language spoken, and can they be followed?"
+
+[[criterion]]
+id = "1.2.5"
+title = "Audio description (prerecorded)"
+level = "AA"
+checks = []
+person = "Is anything in the instruction video only shown, and is it described in the sound? A transcript is not enough here."
+
+[[criterion]]
+id = "1.3.1"
+title = "Info and relationships"
+level = "A"
+checks = ["axe", "shell"]
+person = "Are headings, lists, tables, groups and labels announced as what they look like?"
+
+[[criterion]]
+id = "1.3.2"
+title = "Meaningful sequence"
+level = "A"
+checks = []
+person = "Does the page read in a sensible order with a screen reader and with the browser's read-aloud function?"
+
+[[criterion]]
+id = "1.3.3"
+title = "Sensory characteristics"
+level = "A"
+checks = []
+person = "Does no instruction depend on shape, colour, place or sound alone?"
+
+[[criterion]]
+id = "1.3.4"
+title = "Orientation"
+level = "AA"
+checks = []
+person = "Does every page work in portrait and in landscape on a phone?"
+
+[[criterion]]
+id = "1.3.5"
+title = "Identify input purpose"
+level = "AA"
+checks = ["axe"]
+person = "Does the browser offer to fill in name, email address and phone number?"
+
+[[criterion]]
+id = "1.4.1"
+title = "Use of colour"
+level = "A"
+checks = ["axe", "pages"]
+person = "With the page in greyscale: is every state, link, error and chart series still clear?"
+
+[[criterion]]
+id = "1.4.2"
+title = "Audio control"
+level = "A"
+checks = ["axe"]
+person = "Does no sound start by itself for more than three seconds, or can it be stopped at once?"
+
+[[criterion]]
+id = "1.4.3"
+title = "Contrast (minimum)"
+level = "AA"
+checks = ["axe", "shell", "pages", "theme"]
+person = "Text on images, gradients and disabled-looking controls, which axe reports as undecided."
+
+[[criterion]]
+id = "1.4.4"
+title = "Resize text"
+level = "AA"
+checks = ["axe"]
+person = "At 200 % text size: is everything there and usable?"
+
+[[criterion]]
+id = "1.4.5"
+title = "Images of text"
+level = "AA"
+checks = []
+person = "Is there no picture of text, apart from a logo?"
+
+[[criterion]]
+id = "1.4.10"
+title = "Reflow"
+level = "AA"
+checks = ["pages", "islands"]
+person = "At 320 px: no sideways scroll except inside a data table, and nothing lost."
+
+[[criterion]]
+id = "1.4.11"
+title = "Non-text contrast"
+level = "AA"
+checks = ["theme"]
+person = "Do field borders, icons, focus rings, charts and switches stand out at 3:1 in every appearance?"
+
+[[criterion]]
+id = "1.4.12"
+title = "Text spacing"
+level = "AA"
+checks = ["pages"]
+person = "With the text spacing bookmarklet: does no text overlap?"
+
+[[criterion]]
+id = "1.4.13"
+title = "Content on hover or focus"
+level = "AA"
+checks = []
+person = "Can a tooltip be dismissed with Escape, pointed at, and does it stay until dismissed?"
+
+[[criterion]]
+id = "2.1.1"
+title = "Keyboard"
+level = "A"
+checks = ["pages", "booking", "widget"]
+person = "Can every task be finished with the keyboard, the calendar and the call controls included?"
+
+[[criterion]]
+id = "2.1.2"
+title = "No keyboard trap"
+level = "A"
+checks = ["pages"]
+person = "Does focus leave every part again, the video, the chat and the pop-ups included?"
+
+[[criterion]]
+id = "2.1.4"
+title = "Character key shortcuts"
+level = "A"
+checks = []
+person = "Is there no shortcut of a single letter, digit or sign, outside the part that has focus?"
+
+[[criterion]]
+id = "2.2.1"
+title = "Timing adjustable"
+level = "A"
+checks = []
+person = "Does nothing a person fills in expire without a warning and a way to go on (the session, the held time, the call)?"
+
+[[criterion]]
+id = "2.2.2"
+title = "Pause, stop, hide"
+level = "A"
+checks = ["live"]
+person = "Can everything that updates or moves by itself be paused?"
+
+[[criterion]]
+id = "2.3.1"
+title = "Three flashes or below threshold"
+level = "A"
+checks = []
+person = "Does nothing flash more than three times a second?"
+
+[[criterion]]
+id = "2.4.1"
+title = "Bypass blocks"
+level = "A"
+checks = ["axe", "shell"]
+person = "Does the skip link work and move the focus?"
+
+[[criterion]]
+id = "2.4.2"
+title = "Page titled"
+level = "A"
+checks = ["axe", "shell"]
+person = "Does each title say which page and which step this is, an error included?"
+
+[[criterion]]
+id = "2.4.3"
+title = "Focus order"
+level = "A"
+checks = ["pages", "booking"]
+person = "Does focus go to a sensible place after a step, an error and a closed pop-up?"
+
+[[criterion]]
+id = "2.4.4"
+title = "Link purpose (in context)"
+level = "A"
+checks = ["axe", "shell"]
+person = "Is each link clear from its text or its sentence?"
+
+[[criterion]]
+id = "2.4.5"
+title = "Multiple ways"
+level = "AA"
+checks = []
+person = "Is each page found in two ways, unless it is a step in a process?"
+
+[[criterion]]
+id = "2.4.6"
+title = "Headings and labels"
+level = "AA"
+checks = []
+person = "Do headings and labels say what follows?"
+
+[[criterion]]
+id = "2.4.7"
+title = "Focus visible"
+level = "AA"
+checks = ["pages"]
+person = "Is the focus easy to find on every control, in light, dark and forced colours?"
+
+[[criterion]]
+id = "2.4.11"
+title = "Focus not obscured (minimum)"
+level = "AA"
+checks = ["pages"]
+person = "Does the focused control stay in sight under fixed bars, also on a phone and when zoomed in?"
+
+[[criterion]]
+id = "2.5.1"
+title = "Pointer gestures"
+level = "A"
+checks = []
+person = "Does everything work with one finger and one tap?"
+
+[[criterion]]
+id = "2.5.2"
+title = "Pointer cancellation"
+level = "A"
+checks = []
+person = "Does nothing happen on press, and can a press be undone by moving away?"
+
+[[criterion]]
+id = "2.5.3"
+title = "Label in name"
+level = "A"
+checks = ["axe"]
+person = "Can voice control press each button by the words on it?"
+
+[[criterion]]
+id = "2.5.4"
+title = "Motion actuation"
+level = "A"
+checks = []
+person = "Does nothing react to shaking or tilting?"
+
+[[criterion]]
+id = "2.5.7"
+title = "Dragging movements"
+level = "AA"
+checks = []
+person = "Is there a way without dragging for everything that can be dragged?"
+
+[[criterion]]
+id = "2.5.8"
+title = "Target size (minimum)"
+level = "AA"
+checks = ["axe", "shell"]
+person = "Are targets 24 by 24 px or spaced as such, also in dense tables?"
+
+[[criterion]]
+id = "3.1.1"
+title = "Language of page"
+level = "A"
+checks = ["axe", "shell"]
+person = "Is the language of the page the language that is read out?"
+
+[[criterion]]
+id = "3.1.2"
+title = "Language of parts"
+level = "AA"
+checks = ["axe"]
+person = "Is text in another language marked, an organisation's own texts included?"
+
+[[criterion]]
+id = "3.2.1"
+title = "On focus"
+level = "A"
+checks = []
+person = "Does nothing change only because it gets focus?"
+
+[[criterion]]
+id = "3.2.2"
+title = "On input"
+level = "A"
+checks = []
+person = "Does choosing or typing never open another page without a warning?"
+
+[[criterion]]
+id = "3.2.3"
+title = "Consistent navigation"
+level = "AA"
+checks = []
+person = "Is the menu in the same order on every page?"
+
+[[criterion]]
+id = "3.2.4"
+title = "Consistent identification"
+level = "AA"
+checks = []
+person = "Does the same function have the same name and icon everywhere?"
+
+[[criterion]]
+id = "3.2.6"
+title = "Consistent help"
+level = "A"
+checks = []
+person = "Are contact details and help in the same place on every page that has them?"
+
+[[criterion]]
+id = "3.3.1"
+title = "Error identification"
+level = "A"
+checks = []
+person = "Is each error said in text, with the field it is about?"
+
+[[criterion]]
+id = "3.3.2"
+title = "Labels or instructions"
+level = "A"
+checks = ["axe", "shell"]
+person = "Is it clear what to fill in, and what is required, before an error?"
+
+[[criterion]]
+id = "3.3.3"
+title = "Error suggestion"
+level = "AA"
+checks = []
+person = "Does each error say how to put it right?"
+
+[[criterion]]
+id = "3.3.4"
+title = "Error prevention (legal, financial, data)"
+level = "AA"
+checks = []
+person = "Can a booking be checked, corrected or cancelled, and a deletion be confirmed?"
+
+[[criterion]]
+id = "3.3.7"
+title = "Redundant entry"
+level = "A"
+checks = []
+person = "Is nothing asked twice in one process, moving an appointment included?"
+
+[[criterion]]
+id = "3.3.8"
+title = "Accessible authentication (minimum)"
+level = "AA"
+checks = []
+person = "Can a person log in with a password manager and paste a code, on the identity provider's pages too?"
+
+[[criterion]]
+id = "4.1.2"
+title = "Name, role, value"
+level = "A"
+checks = ["axe", "shell", "islands"]
+person = "Does a screen reader say the name, the role and the state of every own control, the calendar and the switches included?"
+
+[[criterion]]
+id = "4.1.3"
+title = "Status messages"
+level = "AA"
+checks = ["live", "chat"]
+person = "Is a result, an error or a new message read once, without moving the focus?"
+
+# EN 301 549 V4.1.1 beyond the web criteria of its clause 9, for a web service with a video call.
+
+[[clause]]
+id = "5.2"
+title = "Activation of accessibility features"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Can each accessibility feature we describe (captions, dark, more contrast) be switched on by the person who needs it, without help?"
+
+[[clause]]
+id = "5.4"
+title = "Preservation of accessibility information during conversion"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Does a page that is printed or exported (a report, a calendar file) keep headings, labels and language?"
+
+[[clause]]
+id = "6.1.1"
+title = "Voice communication interoperability"
+surfaces = ["call"]
+checks = []
+person = "Does our documentation name the specifications the call uses for its sound?"
+
+[[clause]]
+id = "6.1.2"
+title = "Audio bandwidth for voice communication"
+surfaces = ["call"]
+checks = []
+person = "Does the video platform carry the sound band the clause asks for? Ask the supplier for its conformance report."
+
+[[clause]]
+id = "6.2.1.1"
+title = "Real-time text: functionality"
+surfaces = ["call"]
+checks = []
+person = "Can the participant and the staff member type to each other in real time during the call, letter by letter?"
+
+[[clause]]
+id = "6.2.1.2"
+title = "Real-time text: together with voice"
+surfaces = ["call"]
+checks = []
+person = "Can both be used at the same time?"
+
+[[clause]]
+id = "6.3"
+title = "Caller ID"
+surfaces = ["call"]
+checks = []
+person = "Does a screen reader read who is calling or speaking, in text?"
+
+[[clause]]
+id = "6.5.2"
+title = "Video: resolution"
+surfaces = ["call"]
+checks = []
+person = "Is the picture sharp enough for sign language? Ask the supplier for its conformance report."
+
+[[clause]]
+id = "6.5.3"
+title = "Video: frame rate"
+surfaces = ["call"]
+checks = []
+person = "Does the picture move smoothly enough for sign language? Ask the supplier for its conformance report."
+
+[[clause]]
+id = "6.5.4"
+title = "Video: synchronisation of sound and picture"
+surfaces = ["call"]
+checks = []
+person = "Do sound and lips match to within 100 ms? Ask the supplier for its conformance report."
+
+[[clause]]
+id = "6.5.5"
+title = "Video: indicator of audio"
+surfaces = ["call"]
+checks = []
+person = "Can a person who does not hear see that somebody is speaking?"
+
+[[clause]]
+id = "6.5.6"
+title = "Video: all active participants shown"
+surfaces = ["call"]
+checks = []
+person = "Where a speaker is pointed out: is a person who signs pointed out too?"
+
+[[clause]]
+id = "7.1.1"
+title = "Subtitle playback"
+surfaces = ["call"]
+checks = ["instruction", "captions"]
+person = "Can the subtitles of the instruction video and the captions of the call be switched on?"
+
+[[clause]]
+id = "7.1.2"
+title = "Subtitle synchronization"
+surfaces = ["call"]
+checks = []
+person = "Do the subtitles of the instruction video appear together with the words?"
+
+[[clause]]
+id = "7.1.3"
+title = "Preservation of subtitles"
+surfaces = ["call"]
+checks = []
+person = "Does the instruction video show the subtitles as they were uploaded, marks and line breaks included?"
+
+[[clause]]
+id = "7.1.4"
+title = "Subtitle characteristics"
+surfaces = ["call"]
+checks = []
+person = "Can the participant change how the captions look (size, colour, background)?"
+
+[[clause]]
+id = "7.1.5"
+title = "Spoken subtitles"
+surfaces = ["call"]
+checks = []
+person = "When an instruction video has spoken subtitles, can they be switched on?"
+
+[[clause]]
+id = "7.2.1"
+title = "Audio description playback"
+surfaces = ["call"]
+checks = []
+person = "Can a participant choose a version of the instruction video with audio description, when the organisation has one?"
+
+[[clause]]
+id = "7.2.2"
+title = "Audio description synchronization"
+surfaces = ["call"]
+checks = []
+person = "When there is audio description, does it keep step with the picture?"
+
+[[clause]]
+id = "7.2.3"
+title = "Preservation of audio description"
+surfaces = ["call"]
+checks = []
+person = "Is audio description that was uploaded with the video still there when it plays?"
+
+[[clause]]
+id = "7.3"
+title = "User control of accessibility features of video"
+surfaces = ["call"]
+checks = ["captions"]
+person = "Are the captions switched on with one action, at the same level as the volume?"
+
+[[clause]]
+id = "9.6"
+title = "WCAG conformance requirements"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Does each process conform from its first page to its last, the login and the pages of others included?"
+
+[[clause]]
+id = "9.7"
+title = "User preferences for web pages"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = ["pages", "islands"]
+person = "Do the browser's and the system's settings for colour, contrast, text size and motion win from ours?"
+
+[[clause]]
+id = "12.1"
+title = "Accessible information about products"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Do the manuals (web, Word, PDF) meet the same requirements?"
+
+[[clause]]
+id = "12.2"
+title = "Accessible information about services"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Do the emails, the calendar file and the help texts meet the same requirements?"
+
+[[clause]]
+id = "12.3"
+title = "Accessibility and compatibility features"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Is there a page that says which accessibility features exist, how to use them and where to get help with them?"

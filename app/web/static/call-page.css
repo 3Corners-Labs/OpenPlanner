@@ -142,7 +142,7 @@ html:has([data-call-controls]:not([hidden])) body {
   min-height: var(--booking-target);
   padding: var(--booking-space-s) var(--booking-space-m);
   border: 2px solid var(--booking-color-accent);
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-accent-subtle);
   color: var(--booking-color-text);
   font: inherit;
@@ -195,26 +195,26 @@ html:has([data-call-controls]:not([hidden])) body {
   width: 100%;
   max-width: 30rem;
   height: 0.875rem;
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-border);
 }
 
 .call-level meter::-webkit-meter-bar {
   height: 0.875rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-border);
 }
 
 .call-level meter::-webkit-meter-optimum-value,
 .call-level meter::-webkit-meter-suboptimum-value,
 .call-level meter::-webkit-meter-even-less-good-value {
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-accent);
 }
 
 .call-level meter::-moz-meter-bar {
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-accent);
 }
 
@@ -243,7 +243,7 @@ html:has([data-call-controls]:not([hidden])) body {
   margin: 0 0 var(--booking-space-m);
   padding: var(--booking-space-xs) var(--booking-space-m) var(--booking-space-xs) var(--booking-space-xs);
   border: 1px solid var(--booking-color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--booking-color-background);
 }
 
@@ -416,7 +416,13 @@ body:has(.call-state--centred:not([hidden])) .product-footer {
   border: 4px solid var(--booking-color-border);
   border-top-color: var(--booking-color-accent);
   border-radius: 50%;
-  animation: call-spin 1s linear infinite;
+}
+
+/* A ring that stands still still says that something is going on: the words say it too. */
+@media (prefers-reduced-motion: no-preference) {
+  .call-spinner {
+    animation: call-spin 1s linear infinite;
+  }
 }
 
 @keyframes call-spin {
@@ -671,7 +677,7 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
   max-width: calc(100% - 2 * var(--booking-space-s));
   margin: 0;
   padding: var(--booking-space-xs) var(--booking-space-m);
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   background: var(--call-stage);
   color: var(--call-on-stage);
   font-size: 1rem;
@@ -927,13 +933,13 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
    (still above 24 by 24 pixels), closer rows, a leaner frame. The picture gives way. */
 @media (max-height: 32rem) {
   .call-controls {
-    padding: 2px var(--booking-space-m);
+    padding: calc(var(--booking-space-xs) / 2) var(--booking-space-m);
   }
 
   .call-bar,
   .call-bar .call-toggles,
   .call-bar .call-extras {
-    gap: 4px;
+    gap: var(--booking-space-xs);
   }
 
   .call-media {
@@ -948,12 +954,12 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
   .call-bar .call-more,
   .call-bar .call-leave {
     min-height: 2rem;
-    padding: 2px var(--booking-space-s);
+    padding: calc(var(--booking-space-xs) / 2) var(--booking-space-s);
   }
 
   .call-notice {
-    margin-bottom: 4px;
-    padding: 2px var(--booking-space-s);
+    margin-bottom: var(--booking-space-xs);
+    padding: calc(var(--booking-space-xs) / 2) var(--booking-space-s);
   }
 }
 
@@ -975,13 +981,6 @@ body:has([data-call-state="call"]:not([hidden])) .call-stage {
 }
 
 /* --- Preferences ------------------------------------------------------------------------ */
-@media (prefers-reduced-motion: reduce) {
-  /* A ring that stands still still says that something is going on: the words say it too. */
-  .call-spinner {
-    animation: none;
-  }
-}
-
 @media (forced-colors: active) {
   .call-card,
   .call-stage,

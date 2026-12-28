@@ -32,6 +32,7 @@
   --_target: var(--booking-target, 44px);
 
   display: block;
+  overflow-wrap: break-word;
   color: var(--_text);
   font-family: inherit;
   font-size: var(--booking-font-size, 1em);
@@ -198,6 +199,7 @@ a {
 
 .picker {
   display: grid;
+  margin-block: var(--_space-m);
   gap: var(--_space-m);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   align-items: start;
@@ -349,7 +351,7 @@ a {
   width: 1em;
   height: 1em;
   border: 2px solid var(--_accent);
-  border-radius: 3px;
+  border-radius: var(--_radius-small);
 }
 
 .swatch--selected {

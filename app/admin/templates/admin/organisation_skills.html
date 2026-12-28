@@ -5,7 +5,7 @@
 {% block title %}{{ _("admin.tab.skills_capacity") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
-<h2 class="section-title">{{ _("admin.tab.skills_capacity") }}</h2>
+<h2>{{ _("admin.tab.skills_capacity") }}</h2>
 <p>{{ _("admin.skills_capacity.lead") }}</p>
 <p><a href="/admin/organisations/{{ organisation.slug }}/skills/chain">{{ _("admin.skills_capacity.see_chain") }}</a></p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}

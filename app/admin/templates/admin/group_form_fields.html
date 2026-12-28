@@ -11,7 +11,7 @@
   </div>
   <p>{{ _("admin.form_fields.system") }}</p>
   {% if rows %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.form_fields.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.form_fields.title") }}</caption>
     <thead>

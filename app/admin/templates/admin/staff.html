@@ -18,7 +18,7 @@
 <section class="card" aria-labelledby="pending-heading">
   <h2 id="pending-heading">{{ _("admin.staff.pending.title") }}</h2>
   <p class="muted">{{ _("admin.staff.pending.intro") }}</p>
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.staff.pending.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.staff.pending.title") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.staff.invite.email") }}</th><th scope="col">{{ _("admin.staff.manage.user_name") }}</th><th scope="col">{{ _("admin.staff.manage.role") }}</th><th scope="col"><span class="visually-hidden">{{ _("admin.staff.manage.actions") }}</span></th></tr></thead>

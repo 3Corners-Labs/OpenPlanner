@@ -112,6 +112,7 @@ export function chainGate(): ChainGate {
 /** One page in one locale. `path` and `cookie` are read when a test opens the page. */
 export interface Variant {
   readonly title: string;
+  readonly locale: string;
   readonly path: string;
   readonly cookie?: { name: string; value: string };
   readonly user?: TestUser;
@@ -145,6 +146,12 @@ export function adminPageVariants(): Variant[] {
   return listed().admin.flatMap((page) => variants([page], { user: page.user }));
 }
 
+/** Every page of the list, public and admin, in every locale. */
+export function allVariants(): Variant[] {
+  const { pages, admin } = listed();
+  return [...variants(pages), ...admin.flatMap((p) => variants([p], { user: p.user, prefix: 'admin ' }))];
+}
+
 /** The island pages (public and admin) with the user who logs in for an admin one; ADR 0118 point 10. */
 export function islandVariants(): Variant[] {
   const { pages, admin } = listed();
@@ -168,6 +175,7 @@ function variants(pages: PageUnderTest[], extra: { user?: TestUser; prefix?: str
     const cookie = page.cookie;
     return page.locales.map((locale): Variant => ({
       title: `${extra.prefix ?? ''}${page.name} [${locale}]`,
+      locale,
       user: extra.user,
       get path() {
         const base = later && name !== undefined ? setUp(name) : path;

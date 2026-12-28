@@ -101,7 +101,7 @@
   {% endif %}
   <h3>{{ _("admin.integrations.health_states") }}</h3>
   {% if health.rows %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.integrations.health_states") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.integrations.health_states") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.integrations.col.organisation") }}</th><th scope="col">{{ _("admin.integrations.col.platform") }}</th><th scope="col">{{ _("admin.integrations.col.state") }}</th><th scope="col">{{ _("admin.integrations.col.since") }}</th><th scope="col">{{ _("admin.integrations.col.failures") }}</th></tr></thead>
@@ -174,7 +174,7 @@
 </section>
 <section class="card" id="groups" aria-labelledby="groups-heading">
   <h2 id="groups-heading">{{ _("admin.integrations.groups") }}</h2>
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.integrations.groups") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.integrations.groups") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.field.name") }}</th><th scope="col">{{ _("admin.group.video") }}</th><th scope="col">{{ _("admin.group.wxcc") }}</th></tr></thead>

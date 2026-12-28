@@ -12,7 +12,7 @@
   {% for name, value in scope.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <input type="hidden" name="ids" value="{{ ids }}">
   {% for row in rows %}
-  <fieldset class="fieldset">
+  <fieldset>
     <legend>{{ row.reference }} · {{ row.first_name }} · {{ row.when }}</legend>
     <div class="choice__option">
       <input type="checkbox" id="include_{{ row.id }}" name="include_{{ row.id }}" value="yes"{% if row.included %} checked{% endif %}>

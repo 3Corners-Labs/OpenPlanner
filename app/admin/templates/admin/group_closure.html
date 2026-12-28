@@ -59,7 +59,7 @@
     <p class="card__lead">{{ _("admin.closure.suspended_lead") }}</p>
   </div>
   {% if suspended %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.closure.suspended") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.closure.suspended") }}</caption>
     <thead>
