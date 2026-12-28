@@ -103,8 +103,13 @@ export async function layoutProblems(page) {
     };
     // What a person sees at the edge of a block: its drawn boxes and its lines of text, not its empty room.
     const written = (el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+    // A bar that floats over the page is not part of the block that holds it.
+    const floats = (part, el) => {
+      for (let box = part; box && box !== el; box = around(box)) if (['fixed', 'sticky'].includes(getComputedStyle(box).position)) return true;
+      return false;
+    };
     const edge = (el, side) => {
-      const parts = [el, ...el.querySelectorAll('*')].filter((part) => seen(part) && (drawn(part) || written(part) || part.matches('img, svg, video, canvas')));
+      const parts = [el, ...el.querySelectorAll('*')].filter((part) => seen(part) && !floats(part, el) && (drawn(part) || written(part) || part.matches('img, svg, video, canvas')));
       const at = (part) => part.getBoundingClientRect()[side] * (side === 'top' ? -1 : 1);
       const furthest = Math.max(...parts.map(at));
       return { at: furthest * (side === 'top' ? -1 : 1), drawn: parts.some((part) => furthest - at(part) < 1 && drawn(part)) };

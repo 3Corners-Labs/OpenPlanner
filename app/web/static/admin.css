@@ -123,6 +123,14 @@ body.admin[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* With colours forced by the person's system, their palette also decides light or dark: a drawing
+   that takes a token directly would keep the chosen theme's colour on their canvas. */
+@media (forced-colors: active) {
+  body.admin[data-theme] {
+    color-scheme: light dark;
+  }
+}
+
 /* The preview shows the participant page, which is always light. */
 .admin .brand-preview {
   color-scheme: light;
@@ -1269,9 +1277,15 @@ td .chip {
 
 .checklist__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--adm-space-s);
   min-height: var(--adm-target);
+}
+
+/* The text stays beside its label while a word of ordinary length fits there. */
+.checklist__item > :last-child {
+  flex: 1 1 8rem;
 }
 
 /* The editor of a flow (ADR 0121 step 2d): the checklist stays in view beside the form where the
