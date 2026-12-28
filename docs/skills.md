@@ -28,7 +28,7 @@ kind of work outside the code.
 | `pre-pr-review` | Runs the review skills below in parallel subagents and `/code-review` (level `high`) in the main thread, checks every finding against the code, deduplicates, and writes the PR sections |
 | `security-review` | The review questions of the PR template, the PII, authorisation, safeguard and configurability rules, the change's impact on setup and feature gates, and the abuse cases |
 | `code-quality-review` | Structure and maintainability against the architecture rules: missed simplification, one home per concern, logic in its layer, ad-hoc branching, files past 1,000 lines, types and boundaries |
-| `accessibility-review` | The way of working of ADR 0161: solved at the source, checked on every page, the register's questions for what changed, and looking at the rendered pages |
+| `page-review` | The way of working of ADR 0161: solved at the source and checked on every page; it answers the register's questions, looks at the rendered pages and judges their layout, form, text and content |
 | `role-manuals` | Manuals per role (beheerder, planner, medewerker, the people who book) and the adoption approach around them: grounded in what is built, walkthroughs on real screenshots from `verify-openplanner`, one Markdown source built to Word, PDF and HTML, white-label; an organisation's own material lives in a workspace outside the repository |
 
 ## Manuals, training and adoption

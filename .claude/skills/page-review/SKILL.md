@@ -1,9 +1,9 @@
 ---
-name: accessibility-review
-description: Accessibility review of a change in this repo against WCAG 2.2 AA and EN 301 549. Checks that a fault is solved at its source and looked for on every page, that new pages and controls are covered, and answers the register's questions that no test can answer. `pre-pr-review` runs it for a change of a template, style sheet, script, the widget or a text; use it on its own for an "accessibility check", "a11y review", "WCAG check" or after a UX change.
+name: page-review
+description: Review of the pages a change touches in this repo - accessibility (WCAG 2.2 AA and EN 301 549), layout, form, text and content. Checks that a fault is solved at its source and looked for on every page, that new pages are covered, looks at the rendered pages, reads them, and answers what no test can answer. `pre-pr-review` runs it for a change of a template, style sheet, script, the widget or a text; use it on its own for a "page check", "UX review", "layout check", "accessibility check", "WCAG check" or after a UX change.
 ---
 
-# Accessibility review (repo skill)
+# Page review (repo skill)
 
 Review the scope you are handed; on your own, take the scope of `pre-pr-review` §1. Its read-only
 rule holds either way. Read `docs/accessibility/README.md` first. Report findings; do not fix them.
@@ -20,8 +20,8 @@ This is the first question, and a finding of medium or higher when the answer is
   before you accept a rule for one page or one component.
 - Does the change add a second rule for something the shared base already settles (focus, target
   size, wrapping, contrast, motion, error messages, live regions)? Name the existing one.
-- Is every new page in `e2e/pages.json`? Is a new kind of fault a check in `e2e/wcag.ts`, with its
-  proof in `e2e/tests/wcag-checks.spec.ts`, instead of a test of one page?
+- Is every new page in `e2e/pages.json`? Is a new kind of fault a check in `e2e/page-checks.ts` or
+  `e2e/layout.mjs`, with its proof in `e2e/tests/page-checks.spec.ts`, instead of a test of one page?
 - Does the change add an overlay, a contrast or read-aloud button, or `forced-color-adjust: none`,
   or does it override a setting of the person's browser or system? High.
 
@@ -45,21 +45,31 @@ requirements the change touches and answer them from the code, and in the runnin
 "Looks fine" is no answer: name the file and line, or what you saw. A question that needs a screen
 reader or a real call is answered "a person", and says what to listen for.
 
-## 3. Look at the result
+## 3. Look at the result and read it
 
 A test sees a rule; only looking shows whether the page is right. For every change that can be
 seen, and never skipped because the tests are green:
 
 1. Start the stack (`verify-openplanner`) and run, in `e2e/`,
-   `LOOK=<folder> BASE_URL=<stack> npx playwright test tests/wcag.spec.ts --project=chromium`, with
+   `LOOK=<folder> BASE_URL=<stack> npx playwright test tests/pages.spec.ts --project=chromium`, with
    `-g "<page>"` for the pages concerned. A change of a shared style, token or template concerns
-   every page. It saves each page in light, more contrast, dark and at 320 px.
-2. Open the pictures and look at them, one page of each kind at least: alignment with what is
-   around it, text that is squeezed, cut off or overlapping, spacing and sizes that differ from the
-   same part elsewhere, states told by colour alone. Compare with a run on `origin/main` when in
-   doubt whether the change caused it.
+   every page. It checks each page and saves it in light, more contrast, dark and at 320 px, in
+   every language.
+2. Open the pictures, one page of each kind at least. Is the page there at all, with its content
+   loaded? Then judge:
+   - **Layout:** alignment with what is around it, one rhythm of spacing, nothing squeezed, cut off
+     or overlapping, and the most important thing seen first.
+   - **Form:** a button, field, card, label and message looks like the same part elsewhere; a state
+     is not told by colour alone.
+   - **Text:** plain words and short sentences, one tone, the same word for the same thing on every
+     page and in the menu, no spelling fault, in Dutch and in English.
+   - **Content:** it is right (compare with the code, a number with its source), complete, and says
+     what the reader can do next, also when the page is empty, waiting or in error. A participant
+     never reads a word of our own (slot, flow, dispatch).
+   Compare with a run on `origin/main` when in doubt whether the change caused a fault.
 3. A fault you see goes to section 1: solve it at its source, and make a check of it when a machine
-   can find it (`e2e/wcag.ts` for a page, `tests/web/test_stylesheets.py` for a style sheet).
+   can find it (`e2e/page-checks.ts` or `e2e/layout.mjs` for a page, `tests/web/test_stylesheets.py`
+   for a style sheet, `tests/i18n/` for a text).
 
 Name in the output which pages and appearances you looked at. When the stack cannot run, write "Not
 looked at", with the reason; that is a finding, not a pass.
@@ -74,13 +84,13 @@ looked at", with the reason; that is a finding, not a pass.
 ## Output
 
 ```
-## Accessibility review
+## Page review
 **Verdict:** ready / fix first, and the number of findings
 **Requirements touched:** ids, each with its answer in a few words and file:line
-**Findings:** numbered, severity, requirement, file:line, the source to fix it at
+**Findings:** numbered, severity, subject (a requirement, layout, form, text or content), file:line, the source to fix it at
 **Looked at:** pages and appearances, and what you saw
 **For a person:** what to test, on which surface, with what; or "nothing"
 ```
 
 Severity: *high* when a person cannot finish a task or an auditor would fail the requirement;
-*medium* when it hinders, or is a point solution; *low* for the rest.
+*medium* when it hinders or misleads, or is a point solution; *low* for the rest.

@@ -16,7 +16,7 @@
     </nav>
   </div>
   {% if holidays %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.holidays.days_of_year", year=year) }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.holidays.days_of_year", year=year) }}</caption>
     <thead>

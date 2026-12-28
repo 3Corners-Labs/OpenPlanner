@@ -4,7 +4,8 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-import { tabTo } from './helpers';
+import { holdCookie, tabTo } from './helpers';
+import type { Variant } from './pages';
 
 export const KEYCLOAK_URL = process.env.KEYCLOAK_URL ?? 'http://127.0.0.1:8080';
 // Test users exist only in the development realm (dev/keycloak/openplanner-realm.json).
@@ -64,6 +65,21 @@ export async function loginAs(page: Page, user: TestUser, path = '/admin/'): Pro
   await page.locator('#password').fill(PASSWORD);
   await page.locator('#password').press('Enter');
   await page.waitForURL((url) => url.pathname.startsWith('/admin'));
+}
+
+/** Open a page of pages.json as its reader sees it: signed in, or with the cookie it needs. */
+export async function openVariant(page: Page, variant: Variant): Promise<void> {
+  await holdCookie(page, variant, test.info().project.use.baseURL);
+  if (variant.user) {
+    await loginAs(page, variant.user, variant.path);
+    // The sign-in keeps the path and the view query only; open the page as listed.
+    if (!page.url().endsWith(variant.path)) await page.goto(variant.path);
+    return;
+  }
+  // networkidle: the widget pages render after their API calls (ADR 0035).
+  const response = await page.goto(variant.path, { waitUntil: 'networkidle' });
+  // A page behind a cookie (pages.json `cookie`) must be the page itself, not the refusal.
+  if (variant.cookie) expect(response?.status()).toBe(200);
 }
 
 /**

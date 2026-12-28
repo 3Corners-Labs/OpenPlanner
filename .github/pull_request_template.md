@@ -18,8 +18,8 @@
 ## Security review
 <!-- Paste the findings of the security-review skill. -->
 
-## Accessibility review
-<!-- Paste the output of the accessibility-review skill (ADR 0161), or "No interface change". -->
+## Page review
+<!-- Paste the output of the page-review skill (ADR 0161), or "No interface change". -->
 
 ## How tested
 

@@ -42,87 +42,147 @@ LABEL = "accessibility-watch"
 LABEL_DESCRIPTION = "Accessibility: a new edition, or a check by a person that is due (ADR 0161)"
 CLOSED = "No new edition and no check by a person is due"
 
-Register = dict[str, Any]
-"""The parsed register."""
-
 
 @dataclass(frozen=True)
 class Requirement:
-    """One WCAG criterion or EN 301 549 clause of the register."""
+    """One WCAG criterion (with its level) or one EN 301 549 clause (without) of the register."""
 
     id: str
     title: str
-    level: str
     surfaces: tuple[str, ...]
     checks: tuple[str, ...]
     person: str
+    level: str = ""
+
+
+@dataclass(frozen=True)
+class Pass:
+    """One pass of a surface by a person, with one set-up (a screen reader and a browser)."""
+
+    surface: str
+    date: date
+    setup: str
+    failed: tuple[str, ...]
+    not_applicable: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Gap:
+    """What we know is not in order, or cannot show, on one surface."""
+
+    surface: str
+    criteria: tuple[str, ...]
+    what: str
+    next: str
+
+
+@dataclass(frozen=True)
+class Law:
+    """What the law points at, as a person last read it."""
+
+    checked: date
+    en_301_549: str
+    note: str
+
+
+@dataclass(frozen=True)
+class Register:
+    """The register, ``docs/accessibility/criteria.toml``."""
+
+    norms: Mapping[str, str]
+    law: Law
+    surfaces: Mapping[str, str]
+    evidence: Mapping[str, str]
+    criteria: tuple[Requirement, ...]
+    clauses: tuple[Requirement, ...]
+    gaps: tuple[Gap, ...] = ()
+    passes: tuple[Pass, ...] = ()
+    examinations: tuple[date, ...] = ()
+
+    @property
+    def requirements(self) -> tuple[Requirement, ...]:
+        """Every requirement: the WCAG criteria, then the clauses."""
+        return self.criteria + self.clauses
+
+    def last_passes(self, surface: str) -> tuple[Pass, ...]:
+        """Return the latest pass of ``surface`` per set-up, the newest first.
+
+        A pass with one screen reader says nothing about another, so it never hides what the
+        other found.
+        """
+        latest: dict[str, Pass] = {}
+        for row in sorted(self.passes, key=lambda p: p.date):
+            if row.surface == surface:
+                latest[row.setup] = row
+        return tuple(sorted(latest.values(), key=lambda p: p.date, reverse=True))
 
 
 def load(path: Path = REGISTER) -> Register:
     """Return the parsed register."""
-    return tomllib.loads(path.read_text(encoding="utf-8"))
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    everywhere = tuple(raw["surfaces"])
 
+    def required(row: Mapping[str, Any]) -> Requirement:
+        lists = {"surfaces": tuple(row.get("surfaces", everywhere)), "checks": tuple(row["checks"])}
+        return Requirement(**{**row, **lists})
 
-def requirements(register: Register) -> list[Requirement]:
-    """Return every requirement: the WCAG criteria (for every surface), then the clauses."""
-    everywhere = tuple(register["surfaces"])
-    return [
-        Requirement(
-            row["id"],
-            row["title"],
-            row.get("level", "EN"),
-            tuple(row.get("surfaces", everywhere)),
-            tuple(row["checks"]),
-            row["person"],
-        )
-        for row in (*register["criterion"], *register["clause"])
-    ]
+    def seen(row: Mapping[str, Any]) -> Pass:
+        absent = tuple(row.get("not_applicable", ()))
+        return Pass(row["surface"], row["date"], row["setup"], tuple(row["failed"]), absent)
+
+    return Register(
+        norms=raw["norms"],
+        law=Law(**raw["law"]),
+        surfaces=raw["surfaces"],
+        evidence=raw["evidence"],
+        criteria=tuple(required(row) for row in raw["criterion"]),
+        clauses=tuple(required(row) for row in raw["clause"]),
+        gaps=tuple(
+            Gap(**{**row, "criteria": tuple(row["criteria"])}) for row in raw.get("gap", ())
+        ),
+        passes=tuple(seen(row) for row in raw.get("pass", ())),
+        examinations=tuple(row["date"] for row in raw.get("examination", ())),
+    )
 
 
 def problems(register: Register, root: Path = ROOT) -> list[str]:
     """Return what is wrong inside the register: a name that means nothing, or a failure unfollowed.
 
     Args:
-        register: The parsed register.
+        register: The register.
         root: Where the paths of the evidence start.
 
     Returns:
         One sentence per problem; empty when the register is sound.
     """
-    known = {r.id for r in requirements(register)}
-    surfaces = set(register["surfaces"])
-    evidence = register["evidence"]
+    known = {r.id for r in register.requirements}
     found = [
         f"evidence {name}: {path} does not exist"
-        for name, path in evidence.items()
+        for name, path in register.evidence.items()
         if not (root / path).is_file()
     ]
-    for r in requirements(register):
-        found += [f"{r.id}: no evidence is called {c}" for c in r.checks if c not in evidence]
-        found += [f"{r.id}: no surface is called {s}" for s in r.surfaces if s not in surfaces]
-    gaps = register.get("gap", [])
-    for kind, rows in (("gap", gaps), ("pass", register.get("pass", []))):
-        for row in rows:
-            ids = {*row.get("criteria", ()), *row.get("failed", ()), *row.get("not_applicable", ())}
-            found += [f"a {kind} names {i}, which is not listed" for i in sorted(ids - known)]
-            if row["surface"] not in surfaces:
-                found.append(f"a {kind} names the surface {row['surface']}, which is not listed")
-    open_gaps = {(i, gap["surface"]) for gap in gaps for i in gap["criteria"]}
-    for surface, last in last_passes(register).items():
+    for r in register.requirements:
+        found += [
+            f"{r.id}: no evidence is called {c}" for c in r.checks if c not in register.evidence
+        ]
+        found += [
+            f"{r.id}: no surface is called {s}" for s in r.surfaces if s not in register.surfaces
+        ]
+    named = [("gap", g.surface, g.criteria) for g in register.gaps]
+    named += [("pass", p.surface, p.failed + p.not_applicable) for p in register.passes]
+    for kind, surface, ids in named:
+        found += [f"a {kind} names {i}, which is not listed" for i in sorted(set(ids) - known)]
+        if surface not in register.surfaces:
+            found.append(f"a {kind} names the surface {surface}, which is not listed")
+    open_gaps = {(i, gap.surface) for gap in register.gaps for i in gap.criteria}
+    for surface in register.surfaces:
+        failed = {i for last in register.last_passes(surface) for i in last.failed}
         found += [
             f"{i} failed in the last pass of {surface} and has no gap"
-            for i in last["failed"]
+            for i in sorted(failed)
             if (i, surface) not in open_gaps
         ]
     return found
-
-
-def last_passes(register: Register) -> dict[str, Register]:
-    """Return the latest pass per surface; a surface nobody tested is absent."""
-    latest: dict[str, Register] = {}
-    for row in sorted(register.get("pass", []), key=lambda p: p["date"]):
-        latest[row["surface"]] = row
-    return latest
 
 
 def doc(register: Register) -> str:
@@ -131,9 +191,7 @@ def doc(register: Register) -> str:
     It says "not judged" where no person looked: an automated check covers a part of a criterion
     and never shows that the criterion is met.
     """
-    norms, law, passes = register["norms"], register["law"], last_passes(register)
-    every = requirements(register)
-    gaps = register.get("gap", [])
+    norms, law = register.norms, register.law
     lines = [
         "# Accessibility: where we stand",
         "",
@@ -143,28 +201,27 @@ def doc(register: Register) -> str:
         "",
         f"Held against: {norms['wcag']} of {norms['wcag_edition']}, EN 301 549 "
         f"V{norms['en_301_549']}, WCAG-EM of {norms['wcag_em']}. The law points at EN 301 549 "
-        f"V{law['en_301_549']} (read on {law['checked']}). {law['note']}",
+        f"V{law.en_301_549} (read on {law.checked}). {law.note}",
         "",
         "## Tested by a person",
         "",
         "| Surface | Last pass | With | Did not pass |",
         "|---|---|---|---|",
     ]
-    for key, name in register["surfaces"].items():
-        row = passes.get(key)
-        if row is None:
+    for key, name in register.surfaces.items():
+        rows = register.last_passes(key)
+        if not rows:
             lines.append(f"| {name} | never | | not judged |")
-        else:
-            failed = ", ".join(row["failed"]) or "–"
-            lines.append(f"| {name} | {row['date']} | {row['setup']} | {failed} |")
-    examinations = sorted(e["date"] for e in register.get("examination", []))
-    last = examinations[-1] if examinations else "none yet"
+        lines += [
+            f"| {name} | {row.date} | {row.setup} | {', '.join(row.failed) or '–'} |"
+            for row in rows
+        ]
+    last = max(register.examinations, default="none yet")
     lines += ["", f"Last examination by an outside auditor: {last}.", ""]
     lines += ["## Known gaps", "", "| Requirement | Surface | What | Next |", "|---|---|---|---|"]
     lines += [
-        f"| {', '.join(g['criteria'])} | {register['surfaces'][g['surface']]} | {g['what']} "
-        f"| {g['next']} |"
-        for g in gaps
+        f"| {', '.join(g.criteria)} | {register.surfaces[g.surface]} | {g.what} | {g.next} |"
+        for g in register.gaps
     ]
     lines += [
         "",
@@ -173,38 +230,38 @@ def doc(register: Register) -> str:
         "*Checked in CI* covers a part of a requirement; *A person judges* is the rest. The state",
         "is that of the last passes by a person.",
     ]
-    for heading, wanted in (
-        ("WCAG 2.2, level A and AA", True),
-        ("EN 301 549, beyond the web criteria", False),
+    for heading, requirements in (
+        ("WCAG 2.2, level A and AA", register.criteria),
+        ("EN 301 549, beyond the web criteria", register.clauses),
     ):
-        rows = [r for r in every if (r.level != "EN") is wanted]
-        lines += ["", f"### {heading} ({len(rows)})", ""]
         lines += [
+            "",
+            f"### {heading} ({len(requirements)})",
+            "",
             "| | Requirement | Level | Checked in CI | A person judges | State |",
             "|---|---|---|---|---|---|",
         ]
         lines += [
-            f"| {r.id} | {r.title} | {r.level} | {', '.join(r.checks) or '–'} | {r.person} "
-            f"| {_state(r, passes, gaps)} |"
-            for r in rows
+            f"| {r.id} | {r.title} | {r.level or 'EN'} | {', '.join(r.checks) or '–'} "
+            f"| {r.person} | {_state(r, register)} |"
+            for r in requirements
         ]
     lines += ["", "The names under *Checked in CI*:", ""]
-    lines += [f"- {name}: `{path}`" for name, path in register["evidence"].items()]
+    lines += [f"- {name}: `{path}`" for name, path in register.evidence.items()]
     return "\n".join(lines) + "\n"
 
 
-def _state(
-    requirement: Requirement, passes: Mapping[str, Register], gaps: Sequence[Register]
-) -> str:
+def _state(requirement: Requirement, register: Register) -> str:
     """Return the state of one requirement over its surfaces, the worst first."""
-    if any(requirement.id in g["criteria"] for g in gaps):
+    if any(requirement.id in g.criteria for g in register.gaps):
         return "gap"
-    if any(requirement.id in p["failed"] for p in passes.values()):
+    judged = [rows for s in requirement.surfaces if (rows := register.last_passes(s))]
+    passes = [row for rows in judged for row in rows]
+    if any(requirement.id in p.failed for p in passes):
         return "failed"
-    judged = [passes[s] for s in requirement.surfaces if s in passes]
     if len(judged) < len(requirement.surfaces):
         return f"judged on {len(judged)} of {len(requirement.surfaces)}" if judged else "not judged"
-    if all(requirement.id in p.get("not_applicable", ()) for p in judged):
+    if all(requirement.id in p.not_applicable for p in passes):
         return "does not apply"
     return "passed"
 
@@ -249,7 +306,7 @@ def due(register: Register, now: Mapping[str, str], today: date) -> list[str]:
     """Return what a person has to do, most important first; empty when nothing is due.
 
     Args:
-        register: The parsed register.
+        register: The register.
         now: The published editions (``published``).
         today: The day of the check.
     """
@@ -262,36 +319,42 @@ def due(register: Register, now: Mapping[str, str], today: date) -> list[str]:
     found = [
         f"**New edition.** {names[key]}: {now[key]} is published, the register is held against "
         f"{held}. Work through what changed (README, *A new edition*)."
-        for key, held in register["norms"].items()
+        for key, held in register.norms.items()
         if now[key] != held
     ]
-    if today - register["law"]["checked"] > LAW_VALID:
+    if _expired(register.law.checked, LAW_VALID, today):
         found.append(
-            f"**The law.** Last read on {register['law']['checked']}: look whether the Official "
+            f"**The law.** Last read on {register.law.checked}: look whether the Official "
             "Journal cites a newer EN 301 549 and what the national rules ask."
         )
-    passes = last_passes(register)
-    for key, name in register["surfaces"].items():
-        row = passes.get(key)
-        if row is None:
+    for key, name in register.surfaces.items():
+        passes = register.last_passes(key)
+        if not passes:
             found.append(f"**Never tested by a person.** {name}.")
-        elif today - row["date"] > PASS_VALID:
-            found.append(f"**Test again.** {name}: the last pass is of {row['date']}.")
-    examinations = [e["date"] for e in register.get("examination", [])]
-    if not examinations:
+        found += [
+            f"**Test again.** {name}, with {row.setup}: the last pass is of {row.date}."
+            for row in passes
+            if _expired(row.date, PASS_VALID, today)
+        ]
+    if not register.examinations:
         found.append("**No examination** by an outside auditor yet.")
-    elif today - max(examinations) > EXAMINATION_VALID:
-        found.append(f"**Examination too old.** The last one is of {max(examinations)}.")
+    elif _expired(last := max(register.examinations), EXAMINATION_VALID, today):
+        found.append(f"**Examination too old.** The last one is of {last}.")
     return found
+
+
+def _expired(day: date, valid: timedelta, today: date) -> bool:
+    """Whether ``day`` no longer counts; a day to come is a typing error and never counts."""
+    return day > today or today - day > valid
 
 
 def report(register: Register, findings: Sequence[str], today: date) -> str:
     """Return the text of the issue: what is due, and the gaps that are open."""
     lines = [f"Checked on {today} (ADR 0161, `docs/accessibility/README.md`).", ""]
     lines += [f"- [ ] {finding}" for finding in findings]
-    if gaps := register.get("gap", []):
+    if register.gaps:
         lines += ["", "Known gaps:", ""]
-        lines += [f"- {', '.join(g['criteria'])}: {g['what']}" for g in gaps]
+        lines += [f"- {', '.join(g.criteria)}: {g.what}" for g in register.gaps]
     return "\n".join(lines) + "\n"
 
 

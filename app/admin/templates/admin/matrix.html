@@ -35,7 +35,7 @@
   </tbody>
 </table>
 </div>
-<h2 class="section-title" id="history-heading">{{ _("admin.matrix.history") }}</h2>
+<h2 id="history-heading">{{ _("admin.matrix.history") }}</h2>
 <p>{{ _("admin.matrix.history_intro") }}</p>
 {% if history %}
 <div class="table-scroll" role="region" aria-labelledby="history-heading" tabindex="0">
@@ -60,8 +60,8 @@
 {% else %}
 <p class="empty-state">{{ _("admin.matrix.history_none") }}</p>
 {% endif %}
-<h2 class="section-title">{{ _("admin.matrix.participant") }}</h2>
-<div class="table-scroll">
+<h2>{{ _("admin.matrix.participant") }}</h2>
+<div class="table-scroll" role="region" aria-label="{{ _("admin.matrix.participant") }}" tabindex="0">
 <table class="data-table">
   <caption class="visually-hidden">{{ _("admin.matrix.participant") }}</caption>
   <thead>
@@ -74,9 +74,9 @@
   </tbody>
 </table>
 </div>
-<h2 class="section-title">{{ _("admin.matrix.machines") }}</h2>
+<h2>{{ _("admin.matrix.machines") }}</h2>
 <p>{{ _("admin.matrix.machines_intro") }}</p>
-<div class="table-scroll">
+<div class="table-scroll" role="region" aria-label="{{ _("admin.matrix.machines") }}" tabindex="0">
 <table class="data-table">
   <caption class="visually-hidden">{{ _("admin.matrix.machines") }}</caption>
   <thead>

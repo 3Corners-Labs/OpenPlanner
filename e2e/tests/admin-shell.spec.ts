@@ -17,8 +17,8 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations, tabTo } from '../helpers';
-import { adminMenu, loginAs, requireKeycloak } from '../keycloak';
-import { layoutProblems } from '../layout.mjs';
+import { adminMenu, loginAs, openVariant, requireKeycloak } from '../keycloak';
+import { cutTables, layoutProblems } from '../layout.mjs';
 import { adminPageVariants } from '../pages';
 
 requireKeycloak();
@@ -41,11 +41,9 @@ for (const [name, width] of Object.entries(WIDTHS)) {
 
     for (const variant of adminPageVariants()) {
       test(`axe${name === 'desktop' ? ' and layout' : ''}: ${variant.title}`, async ({ page }) => {
-        await loginAs(page, variant.user, variant.path);
-        // The sign-in keeps the path and the view query only; open the page as listed.
-        if (!page.url().endsWith(variant.path)) await page.goto(variant.path);
+        await openVariant(page, variant);
         await expectNoAxeViolations(page);
-        if (name === 'desktop') expect(await page.evaluate(layoutProblems)).toEqual([]);
+        if (name === 'desktop') expect([...(await layoutProblems(page)), ...(await cutTables(page))]).toEqual([]);
       });
     }
 

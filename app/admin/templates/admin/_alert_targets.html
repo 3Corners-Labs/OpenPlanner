@@ -6,7 +6,7 @@
     <p class="card__lead">{{ _("admin.alerts.targets.lead") }}</p>
   </div>
   {% if alerts.targets %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.alerts.targets.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.alerts.targets.title") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.alerts.target.kind") }}</th><th scope="col">{{ _("admin.alerts.target.address") }}</th><th scope="col">{{ _("admin.alerts.target.level") }}</th><th scope="col"><span class="visually-hidden">{{ _("admin.actions") }}</span></th></tr></thead>

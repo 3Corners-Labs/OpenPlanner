@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sources"
           get() {
-            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 \
               -H 'Accept: application/json' -o "$RUNNER_TEMP/sources/$1" "$2"
           }
           get series.json https://api.w3.org/specification-series/wcag

@@ -1661,7 +1661,7 @@ msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item-kanaal"
 
 msgid "admin.field.wxcc_flow"
-msgstr "Eigen WxCC-flow (optioneel)"
+msgstr "Eigen WxCC-flow"
 
 msgid "admin.field.wxcc_flow_hint"
 msgstr "Laat leeg voor de flow van OpenPlanner, die Toepassen bij de contactcenterinrichting van de organisatie importeert en publiceert. Vul hier alleen een flow in als de organisatie een eigen flow houdt: OpenPlanner controleert die dan en verandert hem nooit."
@@ -10392,7 +10392,7 @@ msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "Achtervoegsel van de inlognaam (ingebouwde identiteitsprovider)"
 
 msgid "admin.staff.invite.user_name"
-msgstr "Inlognaam (optioneel)"
+msgstr "Inlognaam"
 
 msgid "admin.staff.invite.user_name.hint"
 msgstr "Alleen het deel vóór de @. Leeg laten: voornaam.achternaam. De medewerker logt in als naam@organisatie.{suffix}; een superuser als naam@{suffix}. De inlognaam is daarna niet meer te wijzigen."
@@ -11325,7 +11325,7 @@ msgid "admin.updates.support.until"
 msgstr "tot {until}"
 
 msgid "admin.updates.apply_after.label"
-msgstr "Uitvoeren na (optioneel)"
+msgstr "Uitvoeren na"
 
 msgid "admin.updates.apply_after.hint"
 msgstr "Datum en tijd in de tijdzone van het portaal. Leeg: de updater begint zodra hij het verzoek ziet."
@@ -13457,7 +13457,7 @@ msgid "admin.skills.error.code_taken"
 msgstr "Deze code is al in gebruik in uw organisatie. Kies een andere."
 
 msgid "admin.skills.contact_center_code"
-msgstr "Code in het contactcenter (optioneel)"
+msgstr "Code in het contactcenter"
 
 msgid "admin.skills.contact_center_code_hint"
 msgstr "Wat de flow van uw contactcenter voor deze vaardigheid controleert: letters, cijfers en _ . : - (ten hoogste 64 tekens). Leeg: niet gekoppeld. Een flow die naar het contactcenter verdeelt en deze vaardigheid vraagt, is pas klaar als de vaardigheid een code heeft."
@@ -16056,7 +16056,7 @@ msgid "admin.webex.refresh_token_hint"
 msgstr "Het refresh token dat de beheerder van de Webex-organisatie kreeg toen die de Service App goedkeurde."
 
 msgid "admin.webex.api_base_url"
-msgstr "Webex API-host (optioneel)"
+msgstr "Webex API-host"
 
 msgid "admin.webex.api_base_url_hint"
 msgstr "Alleen een https-adres met een hostnaam, bijvoorbeeld https://webexapis.com. Leeg: de host van de installatie."

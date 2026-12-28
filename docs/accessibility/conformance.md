@@ -47,31 +47,31 @@ is that of the last passes by a person.
 | 1.3.1 | Info and relationships | A | axe, shell | Are headings, lists, tables, groups and labels announced as what they look like? | not judged |
 | 1.3.2 | Meaningful sequence | A | – | Does the page read in a sensible order with a screen reader and with the browser's read-aloud function? | not judged |
 | 1.3.3 | Sensory characteristics | A | – | Does no instruction depend on shape, colour, place or sound alone? | not judged |
-| 1.3.4 | Orientation | AA | axe | Does every page work in portrait and in landscape on a phone? | not judged |
+| 1.3.4 | Orientation | AA | – | Does every page work in portrait and in landscape on a phone? | not judged |
 | 1.3.5 | Identify input purpose | AA | axe | Does the browser offer to fill in name, email address and phone number? | not judged |
-| 1.4.1 | Use of colour | A | axe, wcag | With the page in greyscale: is every state, link, error and chart series still clear? | not judged |
+| 1.4.1 | Use of colour | A | axe, pages | With the page in greyscale: is every state, link, error and chart series still clear? | not judged |
 | 1.4.2 | Audio control | A | axe | Does no sound start by itself for more than three seconds, or can it be stopped at once? | not judged |
-| 1.4.3 | Contrast (minimum) | AA | axe, shell, wcag, theme | Text on images, gradients and disabled-looking controls, which axe reports as undecided. | not judged |
+| 1.4.3 | Contrast (minimum) | AA | axe, shell, pages, theme | Text on images, gradients and disabled-looking controls, which axe reports as undecided. | not judged |
 | 1.4.4 | Resize text | AA | axe | At 200 % text size: is everything there and usable? | not judged |
 | 1.4.5 | Images of text | AA | – | Is there no picture of text, apart from a logo? | not judged |
-| 1.4.10 | Reflow | AA | wcag, islands | At 320 px: no sideways scroll except inside a data table, and nothing lost. | not judged |
+| 1.4.10 | Reflow | AA | pages, islands | At 320 px: no sideways scroll except inside a data table, and nothing lost. | not judged |
 | 1.4.11 | Non-text contrast | AA | theme | Do field borders, icons, focus rings, charts and switches stand out at 3:1 in every appearance? | not judged |
-| 1.4.12 | Text spacing | AA | wcag | With the text spacing bookmarklet: does no text overlap? | not judged |
+| 1.4.12 | Text spacing | AA | pages | With the text spacing bookmarklet: does no text overlap? | not judged |
 | 1.4.13 | Content on hover or focus | AA | – | Can a tooltip be dismissed with Escape, pointed at, and does it stay until dismissed? | not judged |
-| 2.1.1 | Keyboard | A | wcag, booking, islands, widget | Can every task be finished with the keyboard, the calendar and the call controls included? | not judged |
-| 2.1.2 | No keyboard trap | A | wcag | Does focus leave every part again, the video, the chat and the pop-ups included? | not judged |
+| 2.1.1 | Keyboard | A | pages, booking, widget | Can every task be finished with the keyboard, the calendar and the call controls included? | not judged |
+| 2.1.2 | No keyboard trap | A | pages | Does focus leave every part again, the video, the chat and the pop-ups included? | not judged |
 | 2.1.4 | Character key shortcuts | A | – | Is there no shortcut of a single letter, digit or sign, outside the part that has focus? | not judged |
 | 2.2.1 | Timing adjustable | A | – | Does nothing a person fills in expire without a warning and a way to go on (the session, the held time, the call)? | not judged |
 | 2.2.2 | Pause, stop, hide | A | live | Can everything that updates or moves by itself be paused? | not judged |
 | 2.3.1 | Three flashes or below threshold | A | – | Does nothing flash more than three times a second? | not judged |
 | 2.4.1 | Bypass blocks | A | axe, shell | Does the skip link work and move the focus? | not judged |
 | 2.4.2 | Page titled | A | axe, shell | Does each title say which page and which step this is, an error included? | not judged |
-| 2.4.3 | Focus order | A | wcag, booking | Does focus go to a sensible place after a step, an error and a closed pop-up? | not judged |
+| 2.4.3 | Focus order | A | pages, booking | Does focus go to a sensible place after a step, an error and a closed pop-up? | not judged |
 | 2.4.4 | Link purpose (in context) | A | axe, shell | Is each link clear from its text or its sentence? | not judged |
 | 2.4.5 | Multiple ways | AA | – | Is each page found in two ways, unless it is a step in a process? | not judged |
 | 2.4.6 | Headings and labels | AA | – | Do headings and labels say what follows? | not judged |
-| 2.4.7 | Focus visible | AA | wcag | Is the focus easy to find on every control, in light, dark and forced colours? | not judged |
-| 2.4.11 | Focus not obscured (minimum) | AA | wcag | Does the focused control stay in sight under fixed bars, also on a phone and when zoomed in? | not judged |
+| 2.4.7 | Focus visible | AA | pages | Is the focus easy to find on every control, in light, dark and forced colours? | not judged |
+| 2.4.11 | Focus not obscured (minimum) | AA | pages | Does the focused control stay in sight under fixed bars, also on a phone and when zoomed in? | not judged |
 | 2.5.1 | Pointer gestures | A | – | Does everything work with one finger and one tap? | not judged |
 | 2.5.2 | Pointer cancellation | A | – | Does nothing happen on press, and can a press be undone by moving away? | not judged |
 | 2.5.3 | Label in name | A | axe | Can voice control press each button by the words on it? | not judged |
@@ -94,24 +94,33 @@ is that of the last passes by a person.
 | 4.1.2 | Name, role, value | A | axe, shell, islands | Does a screen reader say the name, the role and the state of every own control, the calendar and the switches included? | not judged |
 | 4.1.3 | Status messages | AA | live, chat | Is a result, an error or a new message read once, without moving the focus? | not judged |
 
-### EN 301 549, beyond the web criteria (17)
+### EN 301 549, beyond the web criteria (26)
 
 | | Requirement | Level | Checked in CI | A person judges | State |
 |---|---|---|---|---|---|
+| 5.2 | Activation of accessibility features | EN | – | Can each accessibility feature we describe (captions, dark, more contrast) be switched on by the person who needs it, without help? | not judged |
 | 5.4 | Preservation of accessibility information during conversion | EN | – | Does a page that is printed or exported (a report, a calendar file) keep headings, labels and language? | not judged |
 | 6.1.1 | Voice communication interoperability | EN | – | Does our documentation name the specifications the call uses for its sound? | gap |
 | 6.1.2 | Audio bandwidth for voice communication | EN | – | Does the video platform carry the sound band the clause asks for? Ask the supplier for its conformance report. | gap |
 | 6.2.1.1 | Real-time text: functionality | EN | – | Can the participant and the staff member type to each other in real time during the call, letter by letter? | gap |
 | 6.2.1.2 | Real-time text: together with voice | EN | – | Can both be used at the same time? | gap |
+| 6.3 | Caller ID | EN | – | Does a screen reader read who is calling or speaking, in text? | not judged |
 | 6.5.2 | Video: resolution | EN | – | Is the picture sharp enough for sign language? Ask the supplier for its conformance report. | gap |
 | 6.5.3 | Video: frame rate | EN | – | Does the picture move smoothly enough for sign language? Ask the supplier for its conformance report. | gap |
 | 6.5.4 | Video: synchronisation of sound and picture | EN | – | Do sound and lips match to within 100 ms? Ask the supplier for its conformance report. | gap |
 | 6.5.5 | Video: indicator of audio | EN | – | Can a person who does not hear see that somebody is speaking? | not judged |
 | 6.5.6 | Video: all active participants shown | EN | – | Where a speaker is pointed out: is a person who signs pointed out too? | not judged |
+| 7.1.1 | Subtitle playback | EN | instruction, captions | Can the subtitles of the instruction video and the captions of the call be switched on? | not judged |
+| 7.1.2 | Subtitle synchronization | EN | – | Do the subtitles of the instruction video appear together with the words? | not judged |
+| 7.1.3 | Preservation of subtitles | EN | – | Does the instruction video show the subtitles as they were uploaded, marks and line breaks included? | not judged |
 | 7.1.4 | Subtitle characteristics | EN | – | Can the participant change how the captions look (size, colour, background)? | not judged |
+| 7.1.5 | Spoken subtitles | EN | – | When an instruction video has spoken subtitles, can they be switched on? | not judged |
+| 7.2.1 | Audio description playback | EN | – | Can a participant choose a version of the instruction video with audio description, when the organisation has one? | not judged |
+| 7.2.2 | Audio description synchronization | EN | – | When there is audio description, does it keep step with the picture? | not judged |
+| 7.2.3 | Preservation of audio description | EN | – | Is audio description that was uploaded with the video still there when it plays? | not judged |
 | 7.3 | User control of accessibility features of video | EN | captions | Are the captions switched on with one action, at the same level as the volume? | not judged |
 | 9.6 | WCAG conformance requirements | EN | – | Does each process conform from its first page to its last, the login and the pages of others included? | not judged |
-| 9.7 | User preferences for web pages | EN | wcag, islands | Do the browser's and the system's settings for colour, contrast, text size and motion win from ours? | not judged |
+| 9.7 | User preferences for web pages | EN | pages, islands | Do the browser's and the system's settings for colour, contrast, text size and motion win from ours? | not judged |
 | 12.1 | Accessible information about products | EN | – | Do the manuals (web, Word, PDF) meet the same requirements? | not judged |
 | 12.2 | Accessible information about services | EN | – | Do the emails, the calendar file and the help texts meet the same requirements? | not judged |
 | 12.3 | Accessibility and compatibility features | EN | – | Is there a page that says which accessibility features exist, how to use them and where to get help with them? | gap |
@@ -120,7 +129,7 @@ The names under *Checked in CI*:
 
 - axe: `e2e/tests/a11y.spec.ts`
 - shell: `e2e/tests/admin-shell.spec.ts`
-- wcag: `e2e/tests/wcag.spec.ts`
+- pages: `e2e/tests/pages.spec.ts`
 - booking: `e2e/tests/booking-flow.spec.ts`
 - islands: `e2e/tests/islands.spec.ts`
 - widget: `e2e/tests/widget.spec.ts`

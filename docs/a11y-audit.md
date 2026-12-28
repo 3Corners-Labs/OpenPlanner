@@ -5,7 +5,8 @@ The automated gates (axe with zero violations, Lighthouse accessibility, the key
 (`CLAUDE.md`, accessibility rules). Before go-live a person runs the passes below with NVDA and
 Firefox on Windows and with VoiceOver and Safari on macOS and iOS, and records the result here.
 This file starts with what each pass must check; results are added under *Results* with the date,
-the tester, the versions and what was found.
+the role of the tester, the versions and what was found. This repository is public: never a name, a
+disability or an internal address.
 
 The same pass holds for every surface (*The pass* below). The tables after it add what only the call
 page and the live parts of the portal have. ADR 0161 and `docs/accessibility/README.md` say when a

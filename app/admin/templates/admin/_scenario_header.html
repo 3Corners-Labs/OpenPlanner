@@ -5,6 +5,6 @@
 {% else %}
 {% include "admin/_organisation_header.html" %}
 {% endif %}
-<h2 class="section-title">{{ page_title }}</h2>
+<h2>{{ page_title }}</h2>
 <p>{{ page_lead }}</p>
 {% if summary is not defined and done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}

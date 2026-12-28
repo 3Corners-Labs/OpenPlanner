@@ -1,6 +1,6 @@
 ---
 name: pre-pr-review
-description: Run before opening any PR in this repo. Runs the repo skills `security-review`, `code-quality-review` and, for a change of the interface, `accessibility-review` in parallel subagents and a correctness pass with the built-in `/code-review`, checks and deduplicates their findings, and writes the review sections of the PR description. Use before any `gh pr create`, or when asked to "review this branch" or "review before the PR".
+description: Run before opening any PR in this repo. Runs the repo skills `security-review`, `code-quality-review` and, for a change of the interface, `page-review` in parallel subagents and a correctness pass with the built-in `/code-review`, checks and deduplicates their findings, and writes the review sections of the PR description. Use before any `gh pr create`, or when asked to "review this branch" or "review before the PR".
 ---
 
 # Pre-PR review (repo skill)
@@ -11,7 +11,7 @@ this one fixes the scope, runs them, and merges what they find.
 ## 1. Scope and the read-only rule
 
 This is the one definition of both. `security-review`, `code-quality-review` and
-`accessibility-review` use it when they run on their own.
+`page-review` use it when they run on their own.
 
 - **Read-only.** The review changes no file, no commit or branch, and no staged content.
   `git fetch` is allowed; check the tree with `git --no-optional-locks status`, which leaves the
@@ -38,9 +38,9 @@ In one message, start the background subagents (`Agent` with
   Reply with its Output section only."
 - **Code quality:** "Read `.claude/skills/code-quality-review/SKILL.md` and follow it for this
   scope. Reply with its Output section only."
-- **Accessibility**, only when the scope touches a template, a style sheet, a script the browser
+- **Page**, only when the scope touches a template, a style sheet, a script the browser
   runs, the widget, an email layout, catalogue text or the website: "Read
-  `.claude/skills/accessibility-review/SKILL.md` and follow it for this scope. Reply with its
+  `.claude/skills/page-review/SKILL.md` and follow it for this scope. Reply with its
   Output section only."
 
 Tell them that the Graphify MCP is available: `graphify_impact` (`include_risk=true`),
@@ -89,8 +89,8 @@ When all are back:
 ## Output
 
 `security-review`'s two blocks, after section 3, fill the template's `## Review questions` and
-`## Security review` (`.github/pull_request_template.md`). `accessibility-review`'s
-output fills the template's `## Accessibility review` ("No interface change" when it did not run).
+`## Security review` (`.github/pull_request_template.md`). `page-review`'s
+output fills the template's `## Page review` ("No interface change" when it did not run).
 The other sections go right after it:
 
 ```

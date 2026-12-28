@@ -9,7 +9,7 @@
 {% set base = "/admin/groups/" ~ summary.group.slug ~ "/flows" %}
 {% include "admin/_group_header.html" %}
 <p><a href="{{ base }}">{{ _("admin.flows.back") }}</a></p>
-<h2 class="section-title">{{ heading }}</h2>
+<h2>{{ heading }}</h2>
 {% include "_error_summary.html" %}
 {% if notice %}<div class="alert alert--warning" role="status"><p>{{ notice }}</p></div>{% endif %}
 {% if not new %}

@@ -31,7 +31,7 @@ website = "Public website"
 [evidence]
 axe = "e2e/tests/a11y.spec.ts"
 shell = "e2e/tests/admin-shell.spec.ts"
-wcag = "e2e/tests/wcag.spec.ts"
+pages = "e2e/tests/pages.spec.ts"
 booking = "e2e/tests/booking-flow.spec.ts"
 islands = "e2e/tests/islands.spec.ts"
 widget = "e2e/tests/widget.spec.ts"
@@ -54,7 +54,7 @@ instruction = "tests/domain/test_instruction.py"
 # [[examination]]
 # date = 2027-03-01
 # method = "WCAG-EM 2.0"
-# report = "where the report is kept"
+# report = "kept by the product owner"  # public file: never an internal address or a name
 
 # What we know is not in order, or cannot show. Remove one only when it is solved and checked.
 [[gap]]
@@ -154,7 +154,7 @@ person = "Does no instruction depend on shape, colour, place or sound alone?"
 id = "1.3.4"
 title = "Orientation"
 level = "AA"
-checks = ["axe"]
+checks = []
 person = "Does every page work in portrait and in landscape on a phone?"
 
 [[criterion]]
@@ -168,7 +168,7 @@ person = "Does the browser offer to fill in name, email address and phone number
 id = "1.4.1"
 title = "Use of colour"
 level = "A"
-checks = ["axe", "wcag"]
+checks = ["axe", "pages"]
 person = "With the page in greyscale: is every state, link, error and chart series still clear?"
 
 [[criterion]]
@@ -182,7 +182,7 @@ person = "Does no sound start by itself for more than three seconds, or can it b
 id = "1.4.3"
 title = "Contrast (minimum)"
 level = "AA"
-checks = ["axe", "shell", "wcag", "theme"]
+checks = ["axe", "shell", "pages", "theme"]
 person = "Text on images, gradients and disabled-looking controls, which axe reports as undecided."
 
 [[criterion]]
@@ -203,7 +203,7 @@ person = "Is there no picture of text, apart from a logo?"
 id = "1.4.10"
 title = "Reflow"
 level = "AA"
-checks = ["wcag", "islands"]
+checks = ["pages", "islands"]
 person = "At 320 px: no sideways scroll except inside a data table, and nothing lost."
 
 [[criterion]]
@@ -217,7 +217,7 @@ person = "Do field borders, icons, focus rings, charts and switches stand out at
 id = "1.4.12"
 title = "Text spacing"
 level = "AA"
-checks = ["wcag"]
+checks = ["pages"]
 person = "With the text spacing bookmarklet: does no text overlap?"
 
 [[criterion]]
@@ -231,14 +231,14 @@ person = "Can a tooltip be dismissed with Escape, pointed at, and does it stay u
 id = "2.1.1"
 title = "Keyboard"
 level = "A"
-checks = ["wcag", "booking", "islands", "widget"]
+checks = ["pages", "booking", "widget"]
 person = "Can every task be finished with the keyboard, the calendar and the call controls included?"
 
 [[criterion]]
 id = "2.1.2"
 title = "No keyboard trap"
 level = "A"
-checks = ["wcag"]
+checks = ["pages"]
 person = "Does focus leave every part again, the video, the chat and the pop-ups included?"
 
 [[criterion]]
@@ -287,7 +287,7 @@ person = "Does each title say which page and which step this is, an error includ
 id = "2.4.3"
 title = "Focus order"
 level = "A"
-checks = ["wcag", "booking"]
+checks = ["pages", "booking"]
 person = "Does focus go to a sensible place after a step, an error and a closed pop-up?"
 
 [[criterion]]
@@ -315,14 +315,14 @@ person = "Do headings and labels say what follows?"
 id = "2.4.7"
 title = "Focus visible"
 level = "AA"
-checks = ["wcag"]
+checks = ["pages"]
 person = "Is the focus easy to find on every control, in light, dark and forced colours?"
 
 [[criterion]]
 id = "2.4.11"
 title = "Focus not obscured (minimum)"
 level = "AA"
-checks = ["wcag"]
+checks = ["pages"]
 person = "Does the focused control stay in sight under fixed bars, also on a phone and when zoomed in?"
 
 [[criterion]]
@@ -475,6 +475,13 @@ person = "Is a result, an error or a new message read once, without moving the f
 # EN 301 549 V4.1.1 beyond the web criteria of its clause 9, for a web service with a video call.
 
 [[clause]]
+id = "5.2"
+title = "Activation of accessibility features"
+surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
+checks = []
+person = "Can each accessibility feature we describe (captions, dark, more contrast) be switched on by the person who needs it, without help?"
+
+[[clause]]
 id = "5.4"
 title = "Preservation of accessibility information during conversion"
 surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
@@ -508,6 +515,13 @@ title = "Real-time text: together with voice"
 surfaces = ["call"]
 checks = []
 person = "Can both be used at the same time?"
+
+[[clause]]
+id = "6.3"
+title = "Caller ID"
+surfaces = ["call"]
+checks = []
+person = "Does a screen reader read who is calling or speaking, in text?"
 
 [[clause]]
 id = "6.5.2"
@@ -545,11 +559,60 @@ checks = []
 person = "Where a speaker is pointed out: is a person who signs pointed out too?"
 
 [[clause]]
+id = "7.1.1"
+title = "Subtitle playback"
+surfaces = ["call"]
+checks = ["instruction", "captions"]
+person = "Can the subtitles of the instruction video and the captions of the call be switched on?"
+
+[[clause]]
+id = "7.1.2"
+title = "Subtitle synchronization"
+surfaces = ["call"]
+checks = []
+person = "Do the subtitles of the instruction video appear together with the words?"
+
+[[clause]]
+id = "7.1.3"
+title = "Preservation of subtitles"
+surfaces = ["call"]
+checks = []
+person = "Does the instruction video show the subtitles as they were uploaded, marks and line breaks included?"
+
+[[clause]]
 id = "7.1.4"
 title = "Subtitle characteristics"
 surfaces = ["call"]
 checks = []
 person = "Can the participant change how the captions look (size, colour, background)?"
+
+[[clause]]
+id = "7.1.5"
+title = "Spoken subtitles"
+surfaces = ["call"]
+checks = []
+person = "When an instruction video has spoken subtitles, can they be switched on?"
+
+[[clause]]
+id = "7.2.1"
+title = "Audio description playback"
+surfaces = ["call"]
+checks = []
+person = "Can a participant choose a version of the instruction video with audio description, when the organisation has one?"
+
+[[clause]]
+id = "7.2.2"
+title = "Audio description synchronization"
+surfaces = ["call"]
+checks = []
+person = "When there is audio description, does it keep step with the picture?"
+
+[[clause]]
+id = "7.2.3"
+title = "Preservation of audio description"
+surfaces = ["call"]
+checks = []
+person = "Is audio description that was uploaded with the video still there when it plays?"
 
 [[clause]]
 id = "7.3"
@@ -569,7 +632,7 @@ person = "Does each process conform from its first page to its last, the login a
 id = "9.7"
 title = "User preferences for web pages"
 surfaces = ["booking", "widget", "call", "admin", "messages", "website"]
-checks = ["wcag", "islands"]
+checks = ["pages", "islands"]
 person = "Do the browser's and the system's settings for colour, contrast, text size and motion win from ours?"
 
 [[clause]]

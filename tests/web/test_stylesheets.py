@@ -29,6 +29,10 @@ FONT_SIZES = {
 sizes in px are those of the charts, whose drawing scales as a whole."""
 
 
+BAR_ROOM = re.compile(r"4\.5rem|min\(50vh, [\d.]+rem\)|.* calc\(4\.5rem \+ env\(.*\)\)")
+"""The room under a page for the bar at the bottom of its window, as high as that bar."""
+
+
 def _read(sheet: Path) -> str:
     """Return the style sheet without its comments."""
     return re.sub(r"/\*.*?\*/", "", sheet.read_text(), flags=re.S)
@@ -131,16 +135,28 @@ WITHOUT_RULE = {
 }
 
 
+def _used(text: str) -> set[str]:
+    """Return the classes a template names; one with a value in it (`chip--{{ tone }}`) is not."""
+    text = re.sub(r"\{#.*?#\}", "", text, flags=re.DOTALL)
+    text = re.sub(r"\{%.*?%\}", " ", text, flags=re.DOTALL)
+    text = re.sub(r"\{\{.*?\}\}", "{}", text, flags=re.DOTALL)
+    names = " ".join(re.findall(r'class="([^"]*)"', text)).split()
+    return {name for name in names if "{}" not in name}
+
+
+def test_the_classes_of_a_template_are_found() -> None:
+    template = (
+        '<ul class="brand {{ x }}"><li class="row{% if y %} row--on{% endif %} kind--{{ z }}">'
+    )
+
+    assert _used(template) == {"brand", "row", "row--on"}
+
+
 def test_a_class_in_a_template_has_a_rule() -> None:
     known = {name for sheet in SHEETS for name in re.findall(r"\.([a-zA-Z][\w-]*)", _read(sheet))}
     used = set()
     for template in STATIC.parents[1].rglob("*.html"):
-        text = re.sub(r"\{#.*?#\}", "", template.read_text(encoding="utf-8"), flags=re.DOTALL)
-        text = re.sub(r"\{%.*?%\}", " ", text, flags=re.DOTALL)
-        text = re.sub(r"\{\{.*?\}\}", "{}", text, flags=re.DOTALL)
-        for value in re.findall(r'class="([^"]*)"', text):
-            # A name with a value in it (`chip--{{ tone }}`) is decided at run time.
-            used |= {name for name in value.split() if "{}" not in name}
+        used |= _used(template.read_text(encoding="utf-8"))
 
     assert used - known - WITHOUT_RULE == set(), "take a class that has a rule, or write one"
     assert WITHOUT_RULE - (used - known) == set(), "no longer needed: remove it from the list"
@@ -172,3 +188,47 @@ def test_the_widget_starts_from_the_same_values_as_the_booking_page() -> None:
 
     assert defaults
     assert different == {}
+
+
+def test_a_table_that_scrolls_can_be_reached_and_has_a_name() -> None:
+    """A region that scrolls sideways is one a keyboard must reach, and a screen reader name."""
+    regions = {
+        f"{template.name}: {tag}"
+        for template in STATIC.parents[1].rglob("*.html")
+        for tag in re.findall(r'<div class="table-scroll[^>]*>', template.read_text("utf-8"))
+        if not all(part in tag for part in ('role="region"', 'tabindex="0"', "aria-label"))
+    }
+
+    assert regions == set()
+
+
+@pytest.mark.parametrize("sheet", SHEETS, ids=lambda p: p.name)
+def test_distances_and_corners_are_steps_of_the_scale(sheet: Path) -> None:
+    """The same distance everywhere: a size of its own is what makes two pages differ."""
+    own = [
+        f"{name}: {value}"
+        for name, value in _declarations(_read(sheet))
+        if re.fullmatch(r"(margin|padding|gap|row-gap|column-gap)(-[a-z]+)*|border-radius", name)
+        and re.search(r"(?<![\w.])[\d.]*[1-9]\d*(rem|em|px)", value)
+        and not BAR_ROOM.fullmatch(value)
+    ]
+
+    assert own == [], "take the nearest step of the scale (docs/styling.md)"
+
+
+def test_the_style_guide_names_what_exists() -> None:
+    guide = (STATIC.parents[2] / "docs" / "styling.md").read_text(encoding="utf-8")
+    sheets = "".join(_read(sheet) for sheet in SHEETS)
+    templates = STATIC.parents[1].rglob("*.html")
+    macros = {
+        name for t in templates for name in re.findall(r"macro (\w+)\(", t.read_text("utf-8"))
+    }
+
+    tokens = set(re.findall(r"`(--(?:adm|booking)-[\w-]*\w)`", guide))
+    classes = set(re.findall(r"`\.([\w-]+)`", guide))
+    named = set(re.findall(r"`(\w+)` in `_\w+\.html`", guide))
+
+    assert {token for token in tokens if f"{token}:" not in sheets} == set()
+    assert {name for name in classes if not re.search(rf"\.{name}(?![\w-])", sheets)} == set()
+    assert named
+    assert named <= macros

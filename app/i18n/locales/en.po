@@ -1661,7 +1661,7 @@ msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item channel"
 
 msgid "admin.field.wxcc_flow"
-msgstr "WxCC flow of its own (optional)"
+msgstr "WxCC flow of its own"
 
 msgid "admin.field.wxcc_flow_hint"
 msgstr "Leave empty to use OpenPlanner's flow, which Apply on the organisation's contact-center setup imports and publishes. Name a flow here only when the organisation keeps its own flow: OpenPlanner then checks it and never changes it."
@@ -10379,7 +10379,7 @@ msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "User name suffix (bundled identity provider)"
 
 msgid "admin.staff.invite.user_name"
-msgstr "User name (optional)"
+msgstr "User name"
 
 msgid "admin.staff.invite.user_name.hint"
 msgstr "Only the part before the @. Leave empty for firstname.lastname. The staff member logs in as name@organisation.{suffix}; a superuser as name@{suffix}. The user name cannot be changed afterwards."
@@ -11312,7 +11312,7 @@ msgid "admin.updates.support.until"
 msgstr "until {until}"
 
 msgid "admin.updates.apply_after.label"
-msgstr "Apply after (optional)"
+msgstr "Apply after"
 
 msgid "admin.updates.apply_after.hint"
 msgstr "Date and time in the portal's time zone. Empty: the updater starts as soon as it sees the request."
@@ -13444,7 +13444,7 @@ msgid "admin.skills.error.code_taken"
 msgstr "This code is already used in your organisation. Choose another."
 
 msgid "admin.skills.contact_center_code"
-msgstr "Code in the contact center (optional)"
+msgstr "Code in the contact center"
 
 msgid "admin.skills.contact_center_code_hint"
 msgstr "What your contact center's flow checks for this skill: letters, digits and _ . : - (at most 64 characters). Blank: not mapped. A flow that sends work to the contact center and requires this skill is ready only once the skill has a code."
@@ -16043,7 +16043,7 @@ msgid "admin.webex.refresh_token_hint"
 msgstr "The refresh token the Webex organisation's administrator received on authorising the Service App."
 
 msgid "admin.webex.api_base_url"
-msgstr "Webex API host (optional)"
+msgstr "Webex API host"
 
 msgid "admin.webex.api_base_url_hint"
 msgstr "An https address with a host name only, such as https://webexapis.com. Empty: the installation's host."

@@ -30,17 +30,31 @@ The statement belongs to the organisation that offers the service. We deliver th
    shared script, so that it is gone on every page. A rule for one page or one component is only
    right when the cause is there alone, and the pull request says why.
 2. **Check everywhere.** A fault that a person or an auditor found, and that a machine can find,
-   becomes a check in `e2e/wcag.ts`. It then runs on every page of `e2e/pages.json`. A check proves
-   in `e2e/tests/wcag-checks.spec.ts` that it finds its fault. Never add a test of the one page
-   where the fault was found.
+   becomes a check in `e2e/page-checks.ts` or `e2e/layout.mjs`. It then runs on every page of
+   `e2e/pages.json`. A check proves in `e2e/tests/page-checks.spec.ts` that it finds its fault.
+   Never add a test of the one page where the fault was found.
    The style sheets are held by `tests/web/test_stylesheets.py`: colours are tokens, motion is only
    for who did not ask for less, nothing wins from a person's own settings, text sizes come from a
-   closed list, a class in a template has a rule, and the widget starts from the values of the booking page.
+   closed list, distances and corners are steps of one scale (`../styling.md`), a class in a template has a rule, and the widget starts from the values of the
+   booking page.
 3. **List the page.** A new page is in `e2e/pages.json`; that alone gives it every check.
-4. **Review.** `pre-pr-review` runs the skill `accessibility-review` on every change of a template,
-   a style sheet, a script, the widget or a text. Whoever does it opens the pages and looks at them,
-   in light, dark, more contrast and at 320 px (`LOOK=<folder>` with `e2e/tests/wcag.spec.ts`).
-   Its result goes into the pull request.
+4. **Review.** `pre-pr-review` runs the skill `page-review` on every change of a template, a style
+   sheet, a script, the widget or a text. Whoever does it opens the pages and looks at them, in
+   light, dark, more contrast and at 320 px, and reads them (`LOOK=<folder>` with
+   `e2e/tests/pages.spec.ts`). Its result goes into the pull request.
+
+## The standard check of a page
+
+An auditor looks at accessibility; a person who uses the page sees all of it. Every page of
+`e2e/pages.json` gets the same check (`e2e/tests/pages.spec.ts`), and the review judges the rest:
+
+| Subject | The check finds | The review judges |
+|---|---|---|
+| Accessibility | what axe finds, the Tab key, focus, contrast in every appearance, text spacing | the questions of the register |
+| Layout | sideways scroll, something past its box, blocks that touch, broken words, cut tables | alignment, rhythm, what draws the eye |
+| Form | a control without a style, controls on one row that differ in height; in the style sheets: colours, sizes and classes from the shared set | whether the same part looks the same everywhere |
+| Text | a text key, an unfilled placeholder, a word twice, a wrong space, a text that was not translated | plain language, one tone, the same word for the same thing |
+| Content | no title, not exactly one level 1 heading, something empty, a part that did not load, a link that leads nowhere | whether it is right, complete, and says what to do next |
 
 What we do not add: an accessibility overlay, or a contrast or read-aloud button of our own. A
 person has set up their browser, system and reading software for every website. We follow those
@@ -53,8 +67,10 @@ an extension. An overlay does not solve a fault in the page and can get in the w
 - **When:** once a year per surface, before an examination, and after a change that makes a surface
   work differently (a new flow, another menu, another calendar).
 - **How:** `../a11y-audit.md`. The questions are those of the register, the same for every surface.
-- **Afterwards:** add a `[[pass]]` to `criteria.toml`. Each requirement that did not pass gets a
-  `[[gap]]` until it is solved; a test holds the two together. Then run
+- **Afterwards:** add a `[[pass]]` to `criteria.toml`, one per set-up (a screen reader and a
+  browser): a pass with one never hides what another found. Write the role of the tester, never a
+  name, a disability or an internal address: this repository is public. Each requirement that
+  did not pass gets a `[[gap]]` until it is solved; a test holds the two together. Then run
   `uv run python -m scripts.accessibility doc > docs/accessibility/conformance.md`.
 
 ## The weekly watch
@@ -68,7 +84,7 @@ closes by itself when nothing is due. A red run means that a source could not be
 
 1. Read what changed: W3C's "What's new", or the history in the annexes of EN 301 549.
 2. Add, change or remove the requirements in `criteria.toml`. Give a new one its question, and a
-   check in `e2e/wcag.ts` when a machine can find the fault. Update the count in
+   check in `e2e/page-checks.ts` when a machine can find the fault. Update the count in
    `tests/scripts/test_accessibility.py` and the rule tags in `e2e/helpers.ts`.
 3. Test the changed requirements by hand on every surface; make a `[[gap]]` of what fails.
 4. Set the edition in `[norms]`, and in `[law]` when the Official Journal cites it. Generate the

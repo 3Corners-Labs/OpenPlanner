@@ -40,6 +40,7 @@
   --booking-space-xl: 2.5rem;
   --booking-radius: 10px;
   --booking-radius-small: 6px;
+  --booking-radius-round: 999px;
   --booking-target: 44px;
   --booking-max-width: 60rem;
   --booking-text-width: 42rem;
@@ -150,11 +151,11 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--booking-space-s) var(--booking-space-m);
 }
 
 .live-controls__pause {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--booking-space-m);
 }
 
 .live-controls__pause[hidden],
@@ -174,8 +175,8 @@ h2 {
 [data-paused] .live-controls__notice--paused,
 [data-stale] .live-controls__notice--stale {
   display: block;
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem;
+  margin: 0 0 var(--booking-space-s);
+  padding: var(--booking-space-s) var(--booking-space-s);
   border: 2px solid var(--booking-color-border-strong);
   border-radius: var(--booking-radius-small);
   font-weight: 600;
@@ -452,7 +453,7 @@ main > .notice {
 
 .button--large {
   min-height: 52px;
-  padding: 0.75rem 1.75rem;
+  padding: var(--booking-space-s) var(--booking-space-l);
   font-size: 1.1rem;
 }
 
@@ -590,7 +591,7 @@ main > .notice {
   min-height: var(--booking-target);
   padding: var(--booking-space-xs) var(--booking-space-m);
   border: 2px solid var(--booking-color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--booking-radius-round);
   cursor: pointer;
 }
 
@@ -807,7 +808,7 @@ a.calendar__day:focus-visible {
   width: 1.1rem;
   height: 1.1rem;
   border: 2px solid var(--booking-color-accent);
-  border-radius: 4px;
+  border-radius: var(--booking-radius-small);
 }
 
 .legend__swatch--selected {
@@ -1105,7 +1106,7 @@ a.calendar__day:focus-visible {
 .contact-block__link {
   display: inline-block;
   min-height: 24px;
-  padding-block: 2px;
+  padding-block: var(--booking-space-xs);
   overflow-wrap: anywhere;
 }
 

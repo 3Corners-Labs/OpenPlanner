@@ -34,6 +34,7 @@ import {
   type Spied,
 } from '../call-page';
 import { expectNoAxeViolations, tabTo } from '../helpers';
+import { layoutProblems } from '../layout.mjs';
 
 test.use({ locale: 'en-US' });
 
@@ -220,15 +221,14 @@ test('no camera and no microphone found says so and offers another look', async 
   await expectNoAxeViolations(page);
 });
 
-test('at 320 px nothing scrolls sideways in the check or the refused state', async ({ page }) => {
+test('at 320 px the layout holds in the check or the refused state', async ({ page }) => {
   await spy(page, { devices: 'made-up', refuse: 'both' });
   await page.setViewportSize({ width: 320, height: 800 });
   await openCallPage(page);
-  const overflow = (): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
   await begin(page).click();
   await expect(page.getByRole('group', { name: /does not allow/ })).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
   await expectNoAxeViolations(page);
 });
 

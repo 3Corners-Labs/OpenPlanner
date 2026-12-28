@@ -4,7 +4,7 @@
 {% block content %}
 {% include "admin/_settings_header.html" %}
 <p><a href="/admin/settings/texts">{{ _("admin.global_texts.back") }}</a></p>
-<h2 class="section-title" id="page-title" lang="{{ text_locale }}">{{ language }}</h2>
+<h2 id="page-title" lang="{{ text_locale }}">{{ language }}</h2>
 <p>{{ _("admin.global_texts.complete", percent=percent, translated=summary.translated, total=summary.total) }}</p>
 {% include "_error_summary.html" %}
 <section class="card" aria-labelledby="po-heading">

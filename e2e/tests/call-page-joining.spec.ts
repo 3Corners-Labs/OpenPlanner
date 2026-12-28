@@ -51,6 +51,7 @@ import {
   leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
+import { layoutProblems } from '../layout.mjs';
 
 test.use({ locale: 'en-US' });
 
@@ -767,19 +768,18 @@ test('without a whole SDK file the join button leads to the state that says the 
   await expectNoAxeViolations(page);
 });
 
-test('at 320 px nothing scrolls sideways in connecting, the lobby, the call and the failure', async ({ page }) => {
+test('at 320 px the layout holds in connecting, the lobby, the call and the failure', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await stubToken(page, granted());
   await open(page, { lobby: true, delay: 1500 });
-  const overflow = (): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await join(page);
   await expect(heading(page, CONNECTING)).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
   await expect(heading(page, WAITING)).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
   await control(page, 'admit');
   await expect(heading(page, IN_CALL)).toBeVisible();
-  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(page)).toEqual([]);
   await expectNoAxeViolations(page);
 
   const failing = await page.context().newPage();
@@ -788,7 +788,7 @@ test('at 320 px nothing scrolls sideways in connecting, the lobby, the call and 
   await open(failing, { always: true });
   await join(failing);
   await expect(heading(failing, FAILED)).toBeVisible({ timeout: 30_000 });
-  expect(await failing.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(await layoutProblems(failing)).toEqual([]);
 });
 
 test('reduced motion stops the ring while connecting; forced colours keep it visible', async ({ browser, browserName }) => {

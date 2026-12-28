@@ -9,7 +9,7 @@
   </dl>
   <p class="hint">{{ _("admin.staff.manage.user_name.hint") }}</p>
   {% if not manage.enabled %}<p><span class="chip chip--warning">{{ _("admin.staff.manage.disabled") }}</span></p>{% endif %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.staff.manage.grants") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.staff.manage.grants") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.staff.manage.role") }}</th><th scope="col">{{ _("admin.staff.manage.place") }}</th><th scope="col"><span class="visually-hidden">{{ _("admin.staff.manage.actions") }}</span></th></tr></thead>

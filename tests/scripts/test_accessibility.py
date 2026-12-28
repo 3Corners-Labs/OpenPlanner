@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -21,26 +22,24 @@ ETSI = (
 
 
 def _register(**changes: Any) -> a11y.Register:
-    row = {"id": "1.4.3", "title": "Contrast", "level": "AA", "checks": ["axe"], "person": "Look?"}
-    register: a11y.Register = {
-        "norms": dict(NORMS),
-        "law": {"checked": TODAY, "en_301_549": "3.2.1", "note": "Note."},
-        "surfaces": {"booking": "Booking pages"},
-        "evidence": {"axe": "pyproject.toml"},
-        "criterion": [row],
-        "clause": [],
-        "examination": [{"date": TODAY}],
-        "pass": [_pass(TODAY)],
-    }
-    return register | changes
+    register = a11y.Register(
+        norms=NORMS,
+        law=a11y.Law(TODAY, "3.2.1", "Note."),
+        surfaces={"booking": "Booking pages"},
+        evidence={"axe": "pyproject.toml"},
+        criteria=(a11y.Requirement("1.4.3", "Contrast", ("booking",), ("axe",), "Look?", "AA"),),
+        clauses=(),
+        examinations=(TODAY,),
+        passes=(_pass(TODAY),),
+    )
+    return replace(register, **changes)
 
 
-def _pass(day: date, *failed: str) -> dict[str, Any]:
-    return {"surface": "booking", "date": day, "setup": "NVDA", "failed": list(failed)}
+def _pass(day: date, *failed: str, setup: str = "NVDA") -> a11y.Pass:
+    return a11y.Pass("booking", day, setup, failed)
 
 
-def _gap() -> dict[str, Any]:
-    return {"criteria": ["1.4.3"], "surface": "booking", "what": "Faint.", "next": "Fix."}
+GAP = a11y.Gap("booking", ("1.4.3",), "Faint.", "Fix.")
 
 
 def _sources(folder: Path, etsi: str = ETSI, series: str = "WCAG22") -> Path:
@@ -60,11 +59,11 @@ def test_the_register_is_sound() -> None:
 
 
 def test_the_register_lists_every_a_and_aa_criterion_of_wcag_2_2_once() -> None:
-    criteria = a11y.load()["criterion"]
+    criteria = a11y.load().criteria
 
-    assert len({c["id"] for c in criteria}) == len(criteria)
-    assert Counter(c["level"] for c in criteria) == {"A": 31, "AA": 24}
-    assert "4.1.1" not in {c["id"] for c in criteria}, "removed in WCAG 2.2"
+    assert len({c.id for c in criteria}) == len(criteria)
+    assert Counter(c.level for c in criteria) == {"A": 31, "AA": 24}
+    assert "4.1.1" not in {c.id for c in criteria}, "removed in WCAG 2.2"
 
 
 def test_the_report_is_generated_from_the_register() -> None:
@@ -80,13 +79,10 @@ def test_the_report_is_generated_from_the_register() -> None:
     [
         ({"evidence": {"axe": "gone.ts"}}, "evidence axe: gone.ts does not exist"),
         ({"evidence": {}}, "1.4.3: no evidence is called axe"),
-        ({"gap": [_gap() | {"criteria": ["9.9.9"]}]}, "a gap names 9.9.9, which is not listed"),
+        ({"gaps": (replace(GAP, criteria=("9.9.9",)),)}, "a gap names 9.9.9, which is not listed"),
+        ({"gaps": (replace(GAP, surface="x"),)}, "a gap names the surface x, which is not listed"),
         (
-            {"gap": [_gap() | {"surface": "x"}]},
-            "a gap names the surface x, which is not listed",
-        ),
-        (
-            {"pass": [_pass(TODAY, "1.4.3")]},
+            {"passes": (_pass(TODAY, "1.4.3"),)},
             "1.4.3 failed in the last pass of booking and has no gap",
         ),
     ],
@@ -98,19 +94,18 @@ def test_what_is_wrong_in_the_register_is_named(changes: dict[str, Any], expecte
 def test_a_failure_with_a_gap_or_a_later_pass_is_followed() -> None:
     failed = _pass(date(2027, 1, 1), "1.4.3")
 
-    assert a11y.problems(_register(**{"pass": [failed], "gap": [_gap()]})) == []
-    assert a11y.problems(_register(**{"pass": [_pass(TODAY), failed]})) == []
+    assert a11y.problems(_register(passes=(failed,), gaps=(GAP,))) == []
+    assert a11y.problems(_register(passes=(_pass(TODAY), failed))) == []
 
 
 @pytest.mark.parametrize(
     ("changes", "state"),
     [
         ({}, "passed"),
-        ({"pass": []}, "not judged"),
-        ({"surfaces": {"booking": "B", "admin": "A"}}, "judged on 1 of 2"),
-        ({"gap": [_gap()]}, "gap"),
-        ({"pass": [_pass(TODAY, "1.4.3")]}, "failed"),
-        ({"pass": [_pass(TODAY) | {"not_applicable": ["1.4.3"]}]}, "does not apply"),
+        ({"passes": ()}, "not judged"),
+        ({"gaps": (GAP,)}, "gap"),
+        ({"passes": (_pass(TODAY, "1.4.3"),)}, "failed"),
+        ({"passes": (replace(_pass(TODAY), not_applicable=("1.4.3",)),)}, "does not apply"),
     ],
 )
 def test_the_report_never_says_passed_without_a_person(changes: dict[str, Any], state: str) -> None:
@@ -119,6 +114,22 @@ def test_the_report_never_says_passed_without_a_person(changes: dict[str, Any], 
     )
 
     assert row.endswith(f"| {state} |")
+
+
+def test_a_surface_that_nobody_tested_is_counted() -> None:
+    both = a11y.Requirement("1.4.3", "Contrast", ("booking", "admin"), (), "Look?", "AA")
+    report = a11y.doc(_register(surfaces={"booking": "B", "admin": "A"}, criteria=(both,)))
+
+    assert "| judged on 1 of 2 |" in report
+
+
+def test_a_pass_with_one_screen_reader_does_not_hide_what_another_found() -> None:
+    older = _pass(date(2027, 5, 1), "1.4.3", setup="NVDA")
+    register = _register(passes=(older, _pass(TODAY, setup="VoiceOver")))
+
+    assert a11y.problems(register) == ["1.4.3 failed in the last pass of booking and has no gap"]
+    assert "| Booking pages | 2027-05-01 | NVDA | 1.4.3 |" in a11y.doc(register)
+    assert "| 1.4.3 | Contrast | AA | axe | Look? | failed |" in a11y.doc(register)
 
 
 def test_the_latest_published_editions_are_read(tmp_path: Path) -> None:
@@ -139,11 +150,12 @@ def test_nothing_is_due_when_everything_is_recent() -> None:
     [
         ({}, {"wcag": "wcag-3.0"}, "**New edition.** WCAG, the current recommendation"),
         ({}, {"en_301_549": "4.2.1"}, "**New edition.** EN 301 549: 4.2.1"),
-        ({"law": {"checked": date(2027, 1, 1)}}, {}, "**The law.**"),
-        ({"pass": []}, {}, "**Never tested by a person.** Booking pages"),
-        ({"pass": [_pass(date(2026, 5, 1))]}, {}, "**Test again.** Booking pages"),
-        ({"examination": []}, {}, "**No examination**"),
-        ({"examination": [{"date": date(2024, 5, 1)}]}, {}, "**Examination too old.**"),
+        ({"law": a11y.Law(date(2027, 1, 1), "", "")}, {}, "**The law.**"),
+        ({"law": a11y.Law(date(2072, 5, 1), "", "")}, {}, "**The law.**"),
+        ({"passes": ()}, {}, "**Never tested by a person.** Booking pages"),
+        ({"passes": (_pass(date(2026, 5, 1)),)}, {}, "**Test again.** Booking pages"),
+        ({"examinations": ()}, {}, "**No examination**"),
+        ({"examinations": (date(2024, 5, 1),)}, {}, "**Examination too old.**"),
     ],
 )
 def test_what_a_person_has_to_do_is_listed(
