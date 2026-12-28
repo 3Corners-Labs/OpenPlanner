@@ -83,9 +83,9 @@ outside this project, and the thresholds of WCAG.
 
 | Step | What | PR | State |
 |---|---|---|---|
-| 0 | ADR proposed | #PRNUM | merged |
-| 1 | The register with its report, the weekly watch, the review skill, the pass for every surface | #PRNUM | merged |
-| 2 | The standard check of every page (`e2e/tests/pages.spec.ts`) and the tests of the style sheets; the faults they found solved | #PRNUM | merged |
+| 0 | ADR proposed | #1294 | merged |
+| 1 | The register with its report, the weekly watch, the review skill, the pass for every surface | #1294 | merged |
+| 2 | The standard check of every page (`e2e/tests/pages.spec.ts`) and the tests of the style sheets; the faults they found solved | #1294 | merged |
 | 3 | The organisation's accessibility statement: its address as a setting, a link on every participant page, a manual topic on the accessibility features (EN 301 549, 12.3), and a question about audio description where the instruction video is uploaded | | planned |
 | 4 | The first pass by a person on every surface, and use by people with a disability | | planned |
 | 5 | Real-time text and live captions in the call: the supplier's conformance report, the auditor's reading, then a decision | | planned |
