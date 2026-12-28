@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.adapters.db import agenda_queries
+from app.domain.authorization import Scope
 from app.domain.booking import BookingStatus
 from app.domain.scheduling import ScheduleRule
 from app.domain.services import BookingService
@@ -141,3 +142,51 @@ async def test_counts_the_new_bookings_per_period_by_the_moment_they_were_made(
         counted = await tx.count_new_bookings(edges)
 
     assert counted == {two.desk: [0, 1, 2]}
+
+
+EVERYTHING = Scope(everything=True)
+
+
+async def test_lists_the_new_bookings_newest_first_from_when_the_first_was_made(
+    world: World,
+) -> None:
+    """ADR 0160 step 2: a move keeps its first moment; refused, past and other groups are out."""
+    two = await _open_on_monday(world)
+    first = (await book_pending(two.service, SLOT_0900, "desk", participant(1))).booking
+    await book_pending(two.service, SLOT_0900, "kassa", participant(2))
+    earlier = NOW - timedelta(hours=5)
+    changes: tuple[dict[str, object], ...] = (
+        {"created_at": earlier},
+        {"created_at": NOW - timedelta(days=2)},
+        {"status": BookingStatus.REFUSED},
+        {"status": BookingStatus.CANCELLED},
+    )
+    ids = []
+    async with world.uow.locked() as tx:
+        for number, change in enumerate(changes):
+            copy = {"token_hash": f"copy{number}", "public_ref": f"copy{number}", **change}
+            ids.append((await tx.add_booking(replace(first, id=None, **copy))).id)
+        moved = replace(
+            first,
+            id=None,
+            token_hash="moved",  # noqa: S106 - no secret
+            public_ref="moved",
+            created_at=NOW,
+            calendar_origin_id=ids[0],
+        )
+        ids.append((await tx.add_booking(moved)).id)
+
+    async def found(since: datetime, now: datetime, scope: Scope = EVERYTHING) -> list[object]:
+        async with world.uow.read() as tx:
+            made = await tx.list_new_bookings(scope, two.desk, since, now)
+        return [(new.id, new.made_at) for new in made]
+
+    later = NOW + timedelta(minutes=1)
+    assert await found(NOW - timedelta(days=1), later) == [
+        (first.id, NOW),
+        (ids[4], earlier),
+        (ids[0], earlier),
+    ]
+    assert await found(NOW - timedelta(days=1), NOW) == [(ids[4], earlier), (ids[0], earlier)]
+    assert await found(NOW - timedelta(days=9), SLOT_0900) == []  # started: not coming any more
+    assert await found(NOW - timedelta(days=1), later, Scope()) == []

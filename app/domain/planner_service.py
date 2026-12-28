@@ -9,6 +9,8 @@ agreed to it (ADR 0022).
     move    another free slot of the same group; a move that would cause a shortfall
             needs the planner's explicit confirmation
     cancel  with one of the fixed reasons (``ChangeReason``)
+    review new bookings  the ones made lately, to cancel the chosen ones together after a wave
+            of bookings (ADR 0160 step 2, ``app.domain.new_bookings``)
     rebook  ask the participant to choose a new time, with a fixed reason: the place is freed,
             one reminder follows, an unanswered request lapses (``booking_changes``)
     rebook a slot  the same for the last-made bookings of a short slot, as many as the
@@ -25,7 +27,7 @@ warns the group's admins (abuse case: a compromised planner account; ``AdminServ
 ``app.domain.activity_alert``). It never blocks.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -39,6 +41,7 @@ from app.domain.booking import Booking, BookingStatus, ChangeReason, stored_id
 from app.domain.booking_changes import PlannerRule, ProposalTiming
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.lookups import group_booking, group_by_slug
+from app.domain.new_bookings import NewBooking
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.rebooking import DEFAULT_REACH, Reach, last_made, may_take, search_window
 from app.domain.reschedule_proposal import (
@@ -55,6 +58,11 @@ from app.domain.usage import ActorClass
 
 CONFIRMED_BY_STAFF = "booking.confirmed_by_staff"
 """The audit detail of a planner confirming for the participant (ADR 0056 point 11)."""
+
+CHANGED_SINCE = frozenset(
+    {ErrorCode.BOOKING_NOT_FOUND, ErrorCode.BOOKING_NOT_ACTIVE, ErrorCode.PLANNER_TOO_LATE}
+)
+"""Refusals that mean a booking changed after the planner chose it."""
 
 
 MAX_OPTIONS = 12
@@ -126,6 +134,14 @@ class ProposalRow:
     booking: Booking
     proposed: datetime | None
     options: tuple[datetime, ...]
+
+
+@dataclass(frozen=True)
+class CancelledTogether:
+    """The result of cancelling several bookings: how many, and how many could not be."""
+
+    done: int
+    skipped: int
 
 
 @dataclass(frozen=True)
@@ -288,6 +304,44 @@ class PlannerService:
             detail = f"planner.cancel,reason:{reason.value}"
             await self._audit(tx, principal, authorization, detail, booking_id)
         return cancelled
+
+    async def new_bookings(
+        self, principal: Principal, slug: str, within: timedelta
+    ) -> list[NewBooking]:
+        """Return the bookings made ``within`` that a planner may still change, newest first.
+
+        Raises:
+            DomainError: ``not_permitted`` or ``group_not_found``.
+        """
+        await self._authorize(principal, slug)
+        now = self._clock.now()
+        async with self._uow.read() as tx:
+            group = await group_by_slug(tx, slug)
+            scope = scope_for(principal, Permission.BOOKINGS_MANAGE)
+            made = await tx.list_new_bookings(scope, group.id, now - within, now)
+        return [n for n in made if booking_changes.planner_may_change(n.booking, group, now)]
+
+    async def cancel_many(
+        self, principal: Principal, slug: str, booking_ids: Collection[int], reason: ChangeReason
+    ) -> CancelledTogether:
+        """Cancel the chosen bookings, each as ``cancel`` does; the participants are told.
+
+        One transaction per booking, so participants can keep booking in between and one that
+        changed since the planner saw it stops no other: it is skipped and counted.
+
+        Raises:
+            DomainError: ``not_permitted``.
+        """
+        done = 0
+        for booking_id in sorted(booking_ids):
+            try:
+                await self.cancel(principal, slug, booking_id, reason)
+            except DomainError as error:
+                if error.code not in CHANGED_SINCE:
+                    raise
+            else:
+                done += 1
+        return CancelledTogether(done, len(booking_ids) - done)
 
     async def request_rebook(
         self, principal: Principal, slug: str, booking_id: int, reason: ChangeReason

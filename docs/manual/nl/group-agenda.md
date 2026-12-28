@@ -197,6 +197,31 @@ Kies een van de vaste redenen: **Te weinig medewerkers**, **Technische storing**
 zelf geen tekst typen; de organisatie past de woorden aan bij **Berichtteksten**, onder
 **Redenen bij wijzigingen door een planner**.
 
+### Veel nieuwe afspraken nakijken
+
+Een bot kan een groep vol boeken met afspraken van mensen die niet bestaan. U krijgt dan de
+melding *Veel meer boekingen dan gebruikelijk*. De titel van die melding opent **Nieuwe afspraken
+nakijken**; u vindt het scherm ook als link in het dagoverzicht, met hetzelfde recht als
+verplaatsen en annuleren.
+
+1. Kies de periode waarin de afspraken zijn gemaakt: 24 uur, 3, 7 of 28 dagen.
+2. Kijk bij **Wat deze afspraken gemeen hebben**. U ziet wat drie of meer afspraken delen: nooit
+   bevestigd via de e-mail, gemaakt in dezelfde tien minuten of hetzelfde maildomein (het deel na
+   de @). Met **Alleen deze tonen** ziet u alleen die afspraken; met **Tonen en aanvinken** staan
+   ze ook meteen aangevinkt.
+3. Vink aan wat weg moet en haal het vinkje weg bij wat echt lijkt. U ziet de 100 nieuwste
+   tegelijk.
+4. Kies **Aangevinkte afspraken nakijken**. U ziet de gekozen afspraken nog één keer. Kies een
+   reden en klik op **Annuleer deze afspraken**. Terugdraaien kan niet.
+
+Elke deelnemer krijgt het gewone annuleringsbericht met de gekozen reden. Is een afspraak
+intussen gewijzigd of begint hij te snel, dan slaat OpenPlanner die over en meldt dat.
+
+Wat afspraken delen, is een aanwijzing en geen bewijs. Veel echte deelnemers gebruiken dezelfde
+grote maildienst, en na een nieuwsbrief boeken er veel in dezelfde minuten. Twijfelt u, kijk dan
+bij **Details** of bel de deelnemer. De melding verdwijnt niet door het annuleren: hij telt
+gemaakte afspraken en eindigt vanzelf als er minder bijkomen.
+
 ### Om een nieuwe tijd vragen
 
 Met **Om nieuwe tijd vragen** bij een afspraak kiest de deelnemer zelf een nieuwe tijd. De plek in

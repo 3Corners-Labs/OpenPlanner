@@ -226,7 +226,7 @@ async def test_a_planner_sees_a_wave_of_bookings_with_a_link_to_the_agenda(site:
     assert "Boekingen bij demo" in text
     assert "90 in 24 uur" in text
     assert "gewoonlijk 12 per dag" in text
-    assert 'href="/admin/groups/demo/agenda"' in text
+    assert 'href="/admin/groups/demo/agenda/new-bookings"' in text
     for principal in (AGENT, OUTSIDER):  # no bookings.manage on the group: not in reach
         await site.login_as(principal)
         text = (await site.client.get("/admin/overview/w/alerts")).text

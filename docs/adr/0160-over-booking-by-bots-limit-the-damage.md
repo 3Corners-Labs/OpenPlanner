@@ -1,7 +1,7 @@
 # 0160. Over-booking by bots: notice it and limit the damage
 
 Status: accepted (2026-12-27), requested by the product owner in the conversation of 2026-12-27.
-Partly built: steps 0 and 1; steps 2 to 6 planned. Extends ADR 0056 (confirmation by email), ADR
+Partly built: steps 0 to 2; steps 3 to 6 planned. Extends ADR 0056 (confirmation by email), ADR
 0061 and 0082 (alerts) and ADR 0066 (bookings per email address).
 
 ## Context
@@ -87,7 +87,7 @@ cadence of the worker, like its other rounds).
 |---|---|---|---|
 | 0 | ADR proposed | #1278 | merged |
 | 1 | Alert on a wave of bookings per service; the text about Turnstile corrected | #1278 | merged |
-| 2 | A screen to review the bookings of a wave and cancel them together | | planned |
+| 2 | A screen to review the bookings of a wave and cancel them together | #1292 | merged |
 | 3 | A part of each day online, the rest later or for people who call | | planned |
 | 4 | A staff member books for a participant who calls | | planned |
 | 5 | Guarded mode: a code by SMS during a wave | | planned |

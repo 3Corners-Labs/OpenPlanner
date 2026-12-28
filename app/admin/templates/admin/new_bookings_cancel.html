@@ -1,0 +1,28 @@
+{% extends "admin/layout.html" %}
+{% from "admin/_fields.html" import field as render_field with context %}
+{% block title %}{{ _("admin.new_bookings.cancel_title", count=rows|length) }} · {{ summary.group.name }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_group_header.html" %}
+{% include "_error_summary.html" %}
+<form class="card" method="post" action="/admin/groups/{{ summary.group.slug }}/agenda/new-bookings/cancel" novalidate aria-labelledby="cancel-heading">
+  <div class="card__header">
+    <h2 id="cancel-heading">{{ _("admin.new_bookings.cancel_title", count=rows|length) }}</h2>
+    <p class="card__lead">{{ _("admin.new_bookings.cancel_lead") }}</p>
+    {% if confirmed %}<p>{{ _("admin.new_bookings.cancel_confirmed", count=confirmed) }}</p>{% endif %}
+  </div>
+  <input type="hidden" name="ids" value="{{ ids }}">
+  <input type="hidden" name="days" value="{{ selection.days }}">
+  {% if selection.share %}<input type="hidden" name="share" value="{{ selection.share.value }}">
+  <input type="hidden" name="like" value="{{ selection.like }}">{% endif %}
+  <h3 id="chosen-bookings">{{ _("admin.planner.slot_bookings") }}</h3>
+  <ul aria-labelledby="chosen-bookings">
+    {% for row in rows %}<li>{{ row.booking.reference }} · {{ row.booking.first_name }} · {{ row.booking.when }} · {{ row.state }}</li>{% endfor %}
+  </ul>
+  <div class="form-grid">{{ render_field(field) }}</div>
+  <p>{{ _("admin.planner.participant_told") }}</p>
+  <div class="form-actions">
+    <button type="submit" class="button button--danger">{{ _("admin.new_bookings.cancel_button", count=rows|length) }}</button>
+    <a href="{{ back }}">{{ _("admin.new_bookings.back") }}</a>
+  </div>
+</form>
+{% endblock %}

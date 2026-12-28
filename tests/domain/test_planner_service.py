@@ -14,7 +14,7 @@ from app.domain.channels import ChannelKind
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef
 from app.domain.errors import DomainError
 from app.domain.job_plan import JobType
-from app.domain.planner_service import PlannerService, ReviewScope
+from app.domain.planner_service import CancelledTogether, PlannerService, ReviewScope
 from app.domain.services import BookingService
 from app.domain.usage import ActorClass, FactKind, UsageFact
 from tests.fakes.clock import FixedClock
@@ -554,3 +554,60 @@ async def test_a_pending_booking_is_told_by_email_only_and_the_team_gets_no_with
     assert JobType.SEND_TEAM_CANCEL not in {
         j.type for j in uow.state.jobs[cancelling.booking.id or 0]
     }
+
+
+# --- cancel the bookings of a wave together (ADR 0160 step 2) ---------------------------------
+
+
+async def test_the_new_bookings_are_the_ones_a_planner_may_still_change(
+    planner: PlannerService, bookings: BookingService, clock: FixedClock
+) -> None:
+    kept, gone = await _book(bookings), await _book(bookings, SLOT_0930)
+    pending = (await book_pending(bookings, slug="demo", contact=another_participant())).booking.id
+    await _book(bookings, slug="demo-twee")
+    await planner.cancel(GROUP_ADMIN, "demo", gone, STAFFING)
+    clock.advance(timedelta(minutes=1))
+
+    found = await planner.new_bookings(GROUP_ADMIN, "demo", timedelta(days=1))
+    clock.advance(SLOT_0900 - timedelta(minutes=10) - clock.now())  # within the planner's lead
+    too_late = await planner.new_bookings(GROUP_ADMIN, "demo", timedelta(days=28))
+
+    assert [new.id for new in found] == [pending, kept]
+    assert too_late == []
+
+
+async def test_the_new_bookings_and_cancelling_them_need_the_right_to_change_bookings(
+    planner: PlannerService, bookings: BookingService, uow: InMemoryUnitOfWork
+) -> None:
+    booking_id = await _book(bookings)
+
+    for principal in (AUDITOR, OTHER_TEAM):
+        with pytest.raises(DomainError, match="not_permitted"):
+            await planner.new_bookings(principal, "demo", timedelta(days=1))
+        with pytest.raises(DomainError, match="not_permitted"):
+            await planner.cancel_many(principal, "demo", {booking_id}, STAFFING)
+
+    assert uow.state.bookings[booking_id].status is BookingStatus.CONFIRMED
+
+
+async def test_the_chosen_bookings_are_cancelled_and_a_changed_one_is_skipped(
+    planner: PlannerService, bookings: BookingService, uow: InMemoryUnitOfWork
+) -> None:
+    """Each participant is told and each change audited; another group's booking stays."""
+    first, second, left = [await _book(bookings, s) for s in (SLOT_0900, SLOT_0930, SLOT_0930)]
+    before = await _book(bookings, SLOT_0900)
+    other = await _book(bookings, slug="demo-twee")
+    await planner.cancel(GROUP_ADMIN, "demo", before, STAFFING)
+
+    result = await planner.cancel_many(
+        GROUP_ADMIN, "demo", {second, before, other, first, 999}, ChangeReason.UNFORESEEN
+    )
+
+    assert result == CancelledTogether(done=2, skipped=3)
+    state = uow.state.bookings
+    assert state[first].status is state[second].status is BookingStatus.CANCELLED
+    assert state[first].change_reason is ChangeReason.UNFORESEEN
+    assert state[left].status is state[other].status is BookingStatus.CONFIRMED
+    assert (JobType.SEND_CANCELLATION, ChannelKind.EMAIL) in _messages(uow, first)
+    events = [e for e in uow.state.audit if e.detail == "planner.cancel,reason:unforeseen"]
+    assert [e.booking_id for e in events] == [first, second]

@@ -87,6 +87,7 @@ from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
 from app.domain.maintenance import MaintenanceState
+from app.domain.new_bookings import NewBooking
 from app.domain.own_certificate import OwnCertificate
 from app.domain.participant_links import new_public_ref
 from app.domain.public_address import AddressCheck, AddressKind
@@ -1886,6 +1887,22 @@ class InMemoryTransaction(ServiceRequestStore):
             b for b in self.state.bookings.values() if b.group_id == group_id and b.status is status
         ]
         return sorted(found, key=lambda b: (b.start, b.id or 0))
+
+    async def list_new_bookings(
+        self, scope: Scope, group_id: int, since: datetime, now: datetime
+    ) -> list[NewBooking]:
+        if not self._in_scope(scope, group_id):
+            return []
+        found = [
+            NewBooking(b, self.state.bookings.get(b.calendar_key, b).created_at)
+            for b in self.state.bookings.values()
+            if b.group_id == group_id
+            and b.status in IN_AGENDA
+            and b.kind == "scheduled"
+            and b.start > now
+        ]
+        inside = [n for n in found if since <= n.made_at < now]
+        return sorted(inside, key=lambda n: (n.made_at, n.id), reverse=True)
 
     async def latest_suspended_end(self, closure_id: int) -> datetime | None:
         ends = [

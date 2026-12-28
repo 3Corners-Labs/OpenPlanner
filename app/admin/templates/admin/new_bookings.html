@@ -1,0 +1,92 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ _("admin.new_bookings.title") }} · {{ summary.group.name }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+{% include "admin/_group_header.html" %}
+{% include "_error_summary.html" %}
+<section class="card" aria-labelledby="new-heading">
+  <div class="card__header">
+    <h2 id="new-heading">{{ _("admin.new_bookings.title") }}</h2>
+    <p class="card__lead">{{ _("admin.new_bookings.lead") }}</p>
+    <nav class="day-nav" aria-label="{{ _("admin.new_bookings.period") }}">
+      {% for days, href, current in periods %}
+      {% set label = _("admin.new_bookings.period_day") if days == 1 else _("admin.new_bookings.period_days", days=days) %}
+      {% if current %}<strong aria-current="true">{{ label }}</strong>{% else %}<a href="{{ href }}">{{ label }}</a>{% endif %}
+      {% endfor %}
+      <a href="/admin/groups/{{ summary.group.slug }}/agenda">{{ _("admin.new_bookings.to_agenda") }}</a>
+    </nav>
+  </div>
+  <h3 id="shares-heading">{{ _("admin.new_bookings.shares") }}</h3>
+  {% if shares %}
+  <p>{{ _("admin.new_bookings.shares_lead") }}</p>
+  <div class="table-scroll" role="region" aria-labelledby="shares-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.new_bookings.shares") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.new_bookings.share") }}</th>
+        <th scope="col">{{ _("admin.new_bookings.count") }}</th>
+        <th scope="col"><span class="visually-hidden">{{ _("admin.actions") }}</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for share in shares %}
+      <tr>
+        <th scope="row">{{ share.label }}{% if share.current %} <span class="chip">{{ _("admin.new_bookings.shown_now") }}</span>{% endif %}</th>
+        <td>{{ share.count }}</td>
+        <td>
+          <ul class="row-actions">
+            <li><a href="{{ share.href }}">{{ _("admin.new_bookings.show") }}<span class="visually-hidden">: {{ share.label }}</span></a></li>
+            <li><a href="{{ share.tick_href }}">{{ _("admin.new_bookings.show_ticked") }}<span class="visually-hidden">: {{ share.label }}</span></a></li>
+          </ul>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty-state">{{ _("admin.new_bookings.shares_none") }}</p>
+  {% endif %}
+</section>
+<form class="card" method="post" action="/admin/groups/{{ summary.group.slug }}/agenda/new-bookings/review" novalidate aria-labelledby="bookings">
+  <div class="card__header">
+    <h2 id="bookings" tabindex="-1">{{ _("admin.new_bookings.list", count=total) }}</h2>
+    {% if total > limit %}<p class="card__lead">{{ _("admin.new_bookings.first", limit=limit) }}</p>{% endif %}
+    {% if narrowed %}<p><a href="{{ all_href }}">{{ _("admin.new_bookings.show_all") }}</a></p>{% endif %}
+  </div>
+  <input type="hidden" name="days" value="{{ selection.days }}">
+  {% if selection.share %}<input type="hidden" name="share" value="{{ selection.share.value }}">
+  <input type="hidden" name="like" value="{{ selection.like }}">{% endif %}
+  {% if rows %}
+  <div class="table-scroll" role="region" aria-labelledby="bookings" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.new_bookings.title") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ _("admin.new_bookings.booking") }}</th>
+        <th scope="col">{{ _("admin.new_bookings.made") }}</th>
+        <th scope="col">{{ _("admin.new_bookings.when") }}</th>
+        <th scope="col">{{ _("admin.new_bookings.state") }}</th>
+        <th scope="col">{{ _("admin.new_bookings.domain") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <th scope="row"><div class="choice__option"><input type="checkbox" id="booking-{{ row.booking.id }}" name="booking-{{ row.booking.id }}" value="yes"{% if row.ticked %} checked{% endif %}><label for="booking-{{ row.booking.id }}">{{ row.booking.reference }} · {{ row.booking.first_name }}</label></div></th>
+        <td>{{ row.made }}</td>
+        <td>{{ row.booking.when }}</td>
+        <td>{{ row.state }}</td>
+        <td>{{ row.domain }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p>{{ _("admin.new_bookings.not_listed") }}</p>
+  <div class="form-actions"><button type="submit" class="button">{{ _("admin.new_bookings.review") }}</button></div>
+  {% else %}
+  <p class="empty-state">{{ _("admin.new_bookings.none") }}</p>
+  {% endif %}
+</form>
+{% endblock %}

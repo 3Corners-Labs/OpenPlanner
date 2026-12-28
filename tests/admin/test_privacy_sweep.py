@@ -79,6 +79,7 @@ FIRST_NAME_PAGES = frozenset(
         "/admin/groups/demo/agenda/live",
         "/admin/groups/demo/agenda/week",
         "/admin/groups/demo/agenda/waiting",
+        "/admin/groups/demo/agenda/new-bookings?days=28",
         "/admin/groups/demo/agenda/slot-rebook?start=2026-01-09T08:00:00Z",
         "/admin/groups/demo/agenda/slot-propose?start=2026-01-09T08:00:00Z",
         "/admin/groups/demo/agenda/bookings/{id}/propose",
@@ -117,6 +118,7 @@ PATHS: dict[str, str] = {
     "/admin/groups/{slug}/agenda/live": "/admin/groups/demo/agenda/live",
     "/admin/groups/{slug}/agenda/week": "/admin/groups/demo/agenda/week",
     "/admin/groups/{slug}/agenda/waiting": "/admin/groups/demo/agenda/waiting",
+    "/admin/groups/{slug}/agenda/new-bookings": "/admin/groups/demo/agenda/new-bookings?days=28",
     "/admin/groups/{slug}/agenda/slot-rebook": (
         "/admin/groups/demo/agenda/slot-rebook?start=2026-01-09T08:00:00Z"
     ),
@@ -463,6 +465,15 @@ async def test_no_marker_leaves_the_allowed_pages_and_every_template_is_swept(
     banner = await site.client.get("/admin/")
     assert 'class="alert alert-banner"' in banner.text
     assert not marker_leaks(banner.text, set()), "alert banner"
+
+    # ADR 0160 step 2: the second page of *Review new bookings* is the answer to a POST.
+    review = await post_form(
+        site,
+        "/admin/groups/demo/agenda/new-bookings/review",
+        {"days": "28", found.fill("booking-{id}"): "yes"},
+    )
+    assert review.status_code == 200
+    assert marker_leaks(review.text, set()) == {MARKERS["first_name"]}
 
     # The pages outside the happy path: a refusal, and the sign-out pages without a session.
     for path, response in (
