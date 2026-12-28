@@ -78,7 +78,8 @@ ManageBookings = Annotated[
 
 
 MAX_BULK = 100
-"""Most bookings one bulk request names (a slot never has more; a sanity bound on the form)."""
+"""Most bookings one bulk request names (a sanity bound on the form; the list of new
+bookings shows them per page of this many)."""
 
 
 @dataclass(frozen=True)
@@ -494,7 +495,9 @@ async def slot_rebook(
 def confirmed_ids(raw: str) -> frozenset[int] | None:
     """Return the booking ids of the confirmation page, or ``None`` when malformed."""
     parts = [p for p in raw.split(",") if p]
-    if not parts or len(parts) > MAX_BULK or not all(p.isdigit() and len(p) <= 12 for p in parts):
+    if not parts or len(parts) > MAX_BULK:
+        return None
+    if not all(p.isascii() and p.isdigit() and len(p) <= 12 for p in parts):
         return None
     return frozenset(int(p) for p in parts)
 

@@ -531,6 +531,15 @@
       "island": true
     },
     {
+      "name": "group new bookings",
+      "path": "/admin/groups/demo/agenda/new-bookings?days=28",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "overview as auditor",
       "path": "/admin/",
       "user": "auditor",

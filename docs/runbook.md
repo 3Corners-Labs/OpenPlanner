@@ -4166,14 +4166,17 @@ more than `booking_wave_minimum`. The event names both numbers. What to do:
    and the alert ends by itself. The alert also ends when an attack lasts so long that it became
    the usual number (about two weeks, or four days for a new or quiet service), so an ended alert
    does not prove that it stopped.
-2. If not, open the service's agenda. Signs of a bot: many bookings still awaiting confirmation,
-   names that look alike, days that are full at once. The portal does not show yet when a
-   booking was made (ADR 0160 step 2).
+2. If not, open *Review new bookings* (*Nieuwe afspraken nakijken*): the alert leads there, and the
+   service's agenda links to it. It lists the bookings by the moment they were made, with what three
+   or more share: never confirmed, made in the same ten minutes, the same mail domain.
 3. Bookings that nobody confirms lapse by themselves. While it lasts, lower
    `booking_confirm_window_hours` for the organisation: new bookings then lapse sooner. It does
    not change the bookings already made.
-4. Cancel false bookings one by one in the agenda; a screen to do this together is planned (ADR
-   0160 step 2). Look before you cancel: a real participant can be among them.
+4. Tick the false ones there and cancel them together, at most 100 at a time. Look before you
+   cancel: a real participant can be among them, and a cancellation cannot be undone. Each
+   participant gets the usual message, so many go out at once. More than
+   `planner_changes_alert_per_hour` in an hour also records *Many planner changes* in the log;
+   here that is expected. The alert itself stays until fewer new bookings come in.
 5. Look in the log for `too_many_requests` and `waf.burst` in the same hours, and block those
    callers at the proxy or firewall. An attack from many addresses shows neither.
 

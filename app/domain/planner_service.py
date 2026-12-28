@@ -9,6 +9,8 @@ agreed to it (ADR 0022).
     move    another free slot of the same group; a move that would cause a shortfall
             needs the planner's explicit confirmation
     cancel  with one of the fixed reasons (``ChangeReason``)
+    review new bookings  the ones made lately, to cancel the chosen ones together after a wave
+            of bookings (ADR 0160 step 2, ``app.domain.new_bookings``)
     rebook  ask the participant to choose a new time, with a fixed reason: the place is freed,
             one reminder follows, an unanswered request lapses (``booking_changes``)
     rebook a slot  the same for the last-made bookings of a short slot, as many as the
@@ -25,7 +27,7 @@ warns the group's admins (abuse case: a compromised planner account; ``AdminServ
 ``app.domain.activity_alert``). It never blocks.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -35,10 +37,11 @@ from app.domain.agenda import AgendaSlot, ShortfallAcceptance
 from app.domain.agenda_service import agenda_days
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope, scope_for
-from app.domain.booking import Booking, BookingStatus, ChangeReason, stored_id
-from app.domain.booking_changes import PlannerRule, ProposalTiming
+from app.domain.booking import IN_AGENDA, Booking, BookingStatus, ChangeReason, stored_id
+from app.domain.booking_changes import BulkOutcome, PlannerRule, ProposalTiming
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.lookups import group_booking, group_by_slug
+from app.domain.new_bookings import NewBooking
 from app.domain.ports import Clock, Transaction, UnitOfWork
 from app.domain.rebooking import DEFAULT_REACH, Reach, last_made, may_take, search_window
 from app.domain.reschedule_proposal import (
@@ -55,6 +58,11 @@ from app.domain.usage import ActorClass
 
 CONFIRMED_BY_STAFF = "booking.confirmed_by_staff"
 """The audit detail of a planner confirming for the participant (ADR 0056 point 11)."""
+
+CHANGED_SINCE = frozenset(
+    {ErrorCode.BOOKING_NOT_FOUND, ErrorCode.BOOKING_NOT_ACTIVE, ErrorCode.PLANNER_TOO_LATE}
+)
+"""Refusals that mean a booking changed after the planner chose it."""
 
 
 MAX_OPTIONS = 12
@@ -271,9 +279,22 @@ class PlannerService:
             DomainError: ``not_permitted``, ``booking_not_found``, ``booking_not_active`` or
                 ``planner_too_late``.
         """
+        return await self._cancel(
+            principal, slug, booking_id, reason, booking_changes.ensure_planner_may_change
+        )
+
+    async def _cancel(
+        self,
+        principal: Principal,
+        slug: str,
+        booking_id: int,
+        reason: ChangeReason,
+        rule: PlannerRule,
+    ) -> Booking:
+        """Cancel a booking that ``rule`` still lets the planner change, in one transaction."""
         authorization = await self._authorize(principal, slug)
         async with self._uow.locked() as tx:
-            booking, group = await self._changeable(tx, slug, booking_id)
+            booking, group = await self._changeable(tx, slug, booking_id, rule=rule)
             now = self._clock.now()
             cancelled = await booking_changes.cancel(
                 tx,
@@ -288,6 +309,69 @@ class PlannerService:
             detail = f"planner.cancel,reason:{reason.value}"
             await self._audit(tx, principal, authorization, detail, booking_id)
         return cancelled
+
+    async def new_bookings(
+        self, principal: Principal, slug: str, within: timedelta
+    ) -> list[NewBooking]:
+        """Return the bookings made ``within`` that a planner may still change, newest first.
+
+        Raises:
+            DomainError: ``not_permitted`` or ``group_not_found``.
+        """
+        await self._authorize(principal, slug)
+        now = self._clock.now()
+        async with self._uow.read() as tx:
+            group = await group_by_slug(tx, slug)
+            scope = scope_for(principal, Permission.BOOKINGS_MANAGE)
+            made = await tx.list_new_bookings(scope, group.id, now - within, now)
+        return [n for n in made if booking_changes.planner_may_change(n.booking, group, now)]
+
+    async def cancel_many(
+        self,
+        principal: Principal,
+        slug: str,
+        booking_ids: Collection[int],
+        reason: ChangeReason,
+        *,
+        unconfirmed: Collection[int],
+    ) -> BulkOutcome:
+        """Cancel the chosen bookings, each as ``cancel`` does; the participants are told.
+
+        One transaction per booking, so participants can keep booking in between and one that
+        changed since the planner saw it stops no other: it is skipped and counted. When the
+        database stays busy halfway, the rest is left and counted as skipped, so the planner
+        always hears how many are cancelled.
+
+        Args:
+            principal: The planner.
+            slug: The group.
+            booking_ids: The chosen bookings.
+            reason: The reason the participants get.
+            unconfirmed: Those of them that the planner saw as never confirmed by email. A
+                participant who confirmed since is real, so that booking is skipped.
+
+        Raises:
+            DomainError: ``not_permitted``, or ``database_busy`` when nothing was cancelled yet.
+        """
+
+        def as_seen(booking: Booking, group: Group, now: datetime) -> None:
+            booking_changes.ensure_planner_may_change(booking, group, now)
+            seen_unconfirmed = stored_id(booking) in unconfirmed
+            if booking.status not in IN_AGENDA or booking.unverified != seen_unconfirmed:
+                raise DomainError(ErrorCode.BOOKING_NOT_ACTIVE)
+
+        done = 0
+        for booking_id in sorted(booking_ids):
+            try:
+                await self._cancel(principal, slug, booking_id, reason, as_seen)
+            except DomainError as error:
+                if error.code is ErrorCode.DATABASE_BUSY and done:
+                    break
+                if error.code not in CHANGED_SINCE:
+                    raise
+            else:
+                done += 1
+        return BulkOutcome(done, len(booking_ids) - done)
 
     async def request_rebook(
         self, principal: Principal, slug: str, booking_id: int, reason: ChangeReason

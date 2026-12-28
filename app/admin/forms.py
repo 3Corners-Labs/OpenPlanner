@@ -167,6 +167,7 @@ DONE_MESSAGES: dict[str, str] = {
     "closure_lifted": "admin.done.closure_lifted",
     "reinstated": "admin.done.reinstated",
     "cancelled": "admin.done.cancelled",
+    "cancelled_some": "admin.done.cancelled_some",
     "moved": "admin.done.moved",
     "shortfall_accepted": "admin.done.shortfall_accepted",
     "rebook_requested": "admin.done.rebook_requested",
