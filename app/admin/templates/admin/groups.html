@@ -37,7 +37,7 @@
     {% if filters.archived %}<p class="card__lead">{{ _("admin.groups.archived_lead") }}</p>{% elif filters.active %}<p class="card__lead">{{ _("admin.groups.of_total", total=total) }}</p>{% endif %}
   </div>
   {% if rows %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.groups.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.groups.title") }}</caption>
     <thead>

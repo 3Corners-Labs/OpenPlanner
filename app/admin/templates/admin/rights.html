@@ -25,7 +25,7 @@
 <section class="card" aria-labelledby="refused-heading">
   <h2 id="refused-heading">{{ _("admin.rights.refused") }}</h2>
   <p class="muted">{{ _("admin.rights.refused_intro") }}</p>
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.rights.refused") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.rights.refused") }}</caption>
     <thead>
@@ -41,8 +41,8 @@
 </section>
 {% endif %}
 {% if rights %}
-<h2 class="section-title">{{ _("admin.rights.title") }}</h2>
-<div class="table-scroll">
+<h2>{{ _("admin.rights.title") }}</h2>
+<div class="table-scroll" role="region" aria-label="{{ _("admin.rights.title") }}" tabindex="0">
 <table class="data-table">
   <caption class="visually-hidden">{{ _("admin.rights.title") }}</caption>
   <thead>

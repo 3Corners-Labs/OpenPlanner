@@ -12,6 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { expectNoAxeViolations, tabTo } from '../helpers';
 import { loginAs, requireKeycloak } from '../keycloak';
+import { layoutProblems } from '../layout.mjs';
 
 requireKeycloak();
 
@@ -65,12 +66,11 @@ test('a chart frame and its table can be reached and scrolled with the keyboard'
 });
 
 for (const view of ['queue', 'capacity', 'channels']) {
-  test(`${view}: 320 px wide (400 % zoom) the page needs no horizontal scroll of its own`, async ({ page }) => {
+  test(`${view}: at 320 px wide (400 % zoom) the layout holds`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await openAs(page, `${GROUP}?view=${view}`);
 
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-    expect(overflow).toBe(false);
+    expect(await layoutProblems(page)).toEqual([]);
     await expectNoAxeViolations(page);
     await expectTablesAfterCharts(page);
   });

@@ -35,6 +35,7 @@ import {
   leaveYes,
 } from '../call-sdk';
 import { expectNoAxeViolations, tabTo } from '../helpers';
+import { layoutProblems } from '../layout.mjs';
 
 test.use({ locale: 'en-US' });
 
@@ -708,7 +709,7 @@ test('at 320 px nothing scrolls sideways and every target is at least 24 by 24 p
 
   await side(page).scrollIntoViewIfNeeded();
 
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  expect(await layoutProblems(page)).toEqual([]);
   for (const target of [sendButton(page), field(page)]) {
     const box = await target.boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(24);

@@ -8,17 +8,11 @@ from tests.support.admin_site import SUPER, Site
 STATIC = Path(__file__).resolve().parents[2] / "app" / "web" / "static"
 
 
-def test_the_motion_never_plays_under_reduced_motion_and_stops_on_its_own() -> None:
-    """Every animation sits inside ``no-preference``; the loop stops after two rounds."""
+def test_the_motion_stops_on_its_own() -> None:
+    """The loop stops after two rounds; that no motion plays unasked is in ``test_stylesheets``."""
     css = (STATIC / "brand-mark.css").read_text(encoding="utf-8")
-    guarded = re.search(
-        r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.DOTALL
-    )
 
-    assert guarded is not None
-    outside = css.replace(guarded.group(0), "")
-    assert "animation:" not in outside
-    assert "brand-mark-cross 2.4s steps(1, end) 2;" in guarded.group(1)  # 4.8 s (WCAG 2.2.2)
+    assert "brand-mark-cross 2.4s steps(1, end) 2;" in css  # 4.8 s (WCAG 2.2.2)
     assert "infinite" not in css
     assert "forced-colors: active" in css
 

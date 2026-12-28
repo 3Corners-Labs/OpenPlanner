@@ -62,8 +62,8 @@ Command: `node .claude/skills/verify-openplanner/scripts/journey.mjs admin-layou
   journey uses a fresh context, so the menu is expanded.
 - The fonts decide by how much a table fits. The journey proves it in the browser of this
   machine (Google Chrome, or the `PLAYWRIGHT_CHROMIUM_CHANNEL` you set). The same check
-  (`e2e/layout.mjs`) runs in `e2e/tests/admin-shell.spec.ts` on every admin page of
-  `e2e/pages.json` at 1280 px, in the e2e suite's browsers and fonts; the journey adds the text
+  (`e2e/layout.mjs`, layout, form, text and content) runs in `e2e/tests/pages.spec.ts` on every
+  page of `e2e/pages.json`, and for the admin pages at 1280 px in every browser of the e2e suite; the journey adds the text
   checks and the long proxy state, which the e2e stack (no worker) never shows.
 - The proxy finding exists only because this stack's worker cannot reach 127.0.0.1 of the host
   (see *Stand-in versus a real installation* in `../SKILL.md`); it is the long status the

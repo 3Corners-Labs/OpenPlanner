@@ -29,7 +29,7 @@
 {% else %}
 <p class="empty-state">{{ _("admin.overview.no_widgets") }}</p>
 {% endif %}
-<h2 id="groups-heading" class="section-title">{{ _("admin.dashboard.groups") }}</h2>
+<h2 id="groups-heading">{{ _("admin.dashboard.groups") }}</h2>
 {#- ADR 0047 §4: active closures are a filter of this list, never a page of their own; each closed group links to its Closure tab. -#}
 <form class="card" method="get" action="/admin/" aria-labelledby="closures-filter-heading">
   <h3 id="closures-filter-heading" class="visually-hidden">{{ _("admin.dashboard.filter") }}</h3>

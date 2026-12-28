@@ -6,16 +6,19 @@ import logging
 import re
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 import structlog
 
 from app.admin.audit_routes import EXPORT_REFUSALS
+from app.domain import request_queue
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Category, Level, Outcome, Source
 from app.domain.csv_export import ExportRefusal
 from app.domain.diagnostics import DiagnosticLog
 from app.domain.event_context import TRACE_ID
 from app.domain.event_schema import rfc3339
+from app.i18n import Translator, load_catalogues
 from app.logging import configure_logging
 from tests.support.admin_site import (
     AUDITOR,
@@ -522,3 +525,28 @@ async def test_the_audit_list_says_how_many_events_it_shows(logged: Site) -> Non
     text = (await logged.client.get("/admin/audit?lang=en")).text
 
     assert re.search(r"Events: \d+", text)
+
+
+def test_no_code_a_service_writes_as_a_detail_reaches_the_reader() -> None:
+    """The audit list shows words: every ``subject.verb`` a service records has a label."""
+    from app.admin.audit_routes import DETAIL_LABELS, VALUE_LABELS
+
+    first = "calendar|fallback|field|holiday|language|queue|restore|subject|update|version"
+    code = re.compile(rf'"((?:{first}|request)\.[a-z_]+)(?=[",:])')
+    names = "fallback form_service holiday_service language_service queue_service request_queue"
+    names += " routing_service update_service updates"
+    domain = Path(request_queue.__file__).parent
+    written = {
+        c for name in names.split() for c in code.findall((domain / f"{name}.py").read_text())
+    }
+
+    assert request_queue.CLAIMED in written
+    assert sorted(written - {"request.withdrawn"} - set(DETAIL_LABELS) - set(VALUE_LABELS)) == []
+
+
+def test_work_without_an_appointment_reads_as_a_sentence() -> None:
+    from app.admin.audit_routes import _detail_label
+
+    _ = Translator(load_catalogues()).bind("nl")
+
+    assert _detail_label(f"{request_queue.CLAIMED}:12", _) == "verzoek 12 opgepakt"

@@ -13,7 +13,7 @@
     <p class="card__lead">{{ _("admin.reminders.lead") }}</p>
   </div>
   {% if rules %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.reminders.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.reminders.title") }}</caption>
     <thead>

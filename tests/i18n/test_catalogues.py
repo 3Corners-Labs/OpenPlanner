@@ -1,5 +1,6 @@
 """Consistency of the shipped catalogues against each other and against the code."""
 
+import json
 import re
 from pathlib import Path
 
@@ -102,3 +103,31 @@ def test_the_group_overview_names_a_setting_as_its_field_does(
     messages = catalogues[locale]
 
     assert UNIT.sub("", messages[field]) == messages[fact]
+
+
+def test_a_sentence_is_translated(catalogues: dict[str, dict[str, str]]) -> None:
+    """The same sentence in both languages is one that somebody forgot to translate."""
+    dutch, english = catalogues[DEFAULT_LOCALE], catalogues["en"]
+    same = {
+        key: text
+        for key, text in dutch.items()
+        if english[key] == text and re.search(r"\w \w.*[.?!]$", text)
+    }
+
+    assert same == {}
+
+
+@pytest.mark.parametrize("locale", REQUIRED)
+def test_no_text_says_optional_itself(catalogues: dict[str, dict[str, str]], locale: str) -> None:
+    """The form adds the word to every field that may stay empty, so a label never carries it."""
+    mark = catalogues[locale]["form.optional"]
+    twice = [key for key, text in catalogues[locale].items() if mark in text]
+
+    assert twice == ["form.optional"]
+
+
+def test_the_page_check_knows_every_kind_of_key(catalogues: dict[str, dict[str, str]]) -> None:
+    """The browser check finds a key on a page by its first part (``e2e/layout.mjs``)."""
+    listed = json.loads((APP.parent / "e2e" / "text-keys.json").read_text())
+
+    assert listed == sorted({key.split(".")[0] for key in catalogues[DEFAULT_LOCALE] if "." in key})

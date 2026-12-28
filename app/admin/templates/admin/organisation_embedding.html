@@ -17,7 +17,7 @@
 {% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
-<h2 class="section-title">{{ _("admin.embedding.title") }}</h2>
+<h2>{{ _("admin.embedding.title") }}</h2>
 <p>{{ _("admin.embedding.org_lead", name=organisation.name) }}</p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% include "_error_summary.html" %}
@@ -39,7 +39,7 @@
     <p class="card__lead">{{ _("admin.embedding.groups_lead") }}</p>
   </div>
   {% if groups %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.embedding.groups") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.embedding.groups") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.field.name") }}</th><th scope="col">{{ _("admin.embedding.col.embedded") }}</th></tr></thead>

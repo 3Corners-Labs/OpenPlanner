@@ -36,10 +36,11 @@ roles and live regions, the browser features used, what happens without the scri
 ## The gates of an island page
 
 A page that loads an island carries `"island": true` in `e2e/pages.json`. `e2e/tests/islands.spec.ts`
-then runs, in every locale of that page: scripts off (heading, content and axe), a keyboard run
-through every control, 320 px without sideways scroll (which is also 400 % zoom, WCAG 1.4.10), forced
-colours with reduced motion and axe, and no content-security-policy or script error in the console
-(ADR 0118 point 10). A new island sets the flag on the pages that show it before it merges.
+then runs, in every locale of that page: scripts off (heading, content and axe), the layout at
+320 px (which is also 400 % zoom, WCAG 1.4.10), forced colours with reduced motion and axe, and no
+content-security-policy or script error in the console (ADR 0118 point 10). The run with the keyboard
+through every control is a check of every page, island or not (`e2e/tests/pages.spec.ts`, ADR 0161).
+A new island sets the flag on the pages that show it before it merges.
 
 Those gates see the page as the server rendered it. The call page has states that only its scripts
 reach after the click that joins; `e2e/tests/call-page-states.spec.ts` walks each of them against the

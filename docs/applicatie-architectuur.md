@@ -1793,7 +1793,9 @@ een beperking vóór livegang is afgesproken en nog open (O10). De toegankelijkh
 videogesprek zelf (ondertiteling, gebarentolk) is open punt O8. In de embedded call kan de deelnemer
 ondertiteling aanzetten als de meeting die biedt (ADR 0123, stap 5b); voordat een dienst de app
 van de leverancier verbergt, is een handmatige toets van die pagina nodig (ADR 0123, punt 18).
-`docs/a11y-audit.md` bevat de passes voor de chat naast het gesprek; er zijn nog geen resultaten.
+`docs/a11y-audit.md` beschrijft de handmatige toets voor elk onderdeel; er zijn nog geen resultaten.
+`docs/accessibility/conformance.md` laat per eis van WCAG 2.2 en EN 301 549 zien wat getoetst is en
+wat nog open staat (ADR 0161).
 
 ## 9. Controls en assurance
 

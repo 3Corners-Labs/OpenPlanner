@@ -3,7 +3,7 @@
   <p>{{ _("admin.integrations.checked_at", date=checks.listed_at, base=checks.listed_base) }}</p>
   {% for line in checks.failed %}<div class="alert alert--error"><p>{{ line }}</p></div>{% endfor %}
   {% if checks.registrations %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.integrations.registrations") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.integrations.registrations") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.integrations.col.state") }}</th><th scope="col">{{ _("admin.integrations.col.platform") }}</th><th scope="col">{{ _("admin.integrations.col.event") }}</th><th scope="col">{{ _("admin.integrations.col.filter") }}</th><th scope="col">{{ _("admin.integrations.col.status") }}</th><th scope="col">{{ _("admin.integrations.col.secret") }}</th><th scope="col">{{ _("admin.integrations.col.target") }}</th></tr></thead>
@@ -34,7 +34,7 @@
 {% macro deliveries_table(checks) %}
   <p>{{ _("admin.integrations.checked_at", date=checks.tested_at, base=checks.tested_base) }}</p>
   {% if checks.deliveries %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.integrations.delivery") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.integrations.delivery") }}</caption>
     <thead><tr><th scope="col">{{ _("admin.integrations.col.endpoint") }}</th><th scope="col">{{ _("admin.integrations.col.test") }}</th><th scope="col">{{ _("admin.integrations.col.http") }}</th><th scope="col">{{ _("admin.integrations.col.result") }}</th></tr></thead>

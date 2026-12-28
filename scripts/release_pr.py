@@ -312,6 +312,7 @@ def pr_body(
         "Not applicable: four files change, each by a tested edit. An independent audit by a "
         "second model is optional and gates nothing (ADR 0128); when one was run, its findings "
         "are added here under `## Release audit`.\n\n"
+        "## Page review\n\nNo interface change: only the version and the release notes.\n\n"
         "## How tested\n\n"
         "CI on this PR (`make check` in the fast lane, the full lane in the merge queue); the "
         "release workflow's own tests in `tests/scripts/`.\n\n"

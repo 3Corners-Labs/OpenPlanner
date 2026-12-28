@@ -7,7 +7,7 @@
 {% include "admin/_scenario_header.html" %}
 {% include "_error_summary.html" %}
 {% macro scenario_table(id, caption, items) -%}
-<div class="table-scroll">
+<div class="table-scroll" role="region" aria-label="{{ caption }}" tabindex="0">
 <table class="data-table" id="{{ id }}">
   <caption class="visually-hidden">{{ caption }}</caption>
   <thead>

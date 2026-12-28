@@ -2995,6 +2995,13 @@ not published on scorecard.dev by this workflow, but the findings are in the run
 can read. OpenSSF also measures public repositories by
 itself, so a score may appear there without us.
 
+### The accessibility watch (ADR 0161)
+
+Every Wednesday `accessibility-watch.yml` compares `docs/accessibility/criteria.toml` with what W3C
+and ETSI publish and keeps the issue `Accessibility watch <date>` with what a person has to do. What
+each line asks is in `docs/accessibility/README.md`. A red run means that a source could not be read:
+open the address in the workflow file; when W3C or ETSI moved it, correct it there.
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`

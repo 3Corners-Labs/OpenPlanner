@@ -12,7 +12,7 @@
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 <section class="card" aria-labelledby="sessions-heading">
   <h2 id="sessions-heading">{{ _("admin.sessions.caption") }}</h2>
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.sessions.caption") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.sessions.caption") }}</caption>
     <thead>

@@ -59,7 +59,7 @@ async def test_the_team_view_is_off_by_default_and_refused(site: Site) -> None:
     volume = (await site.client.get(f"{ORG_USAGE}?{RANGE}")).text
 
     assert page.status_code == 404
-    nav = volume.split('class="report-views"', 1)[1].split("</nav>", 1)[0]
+    nav = volume.split('class="view-links"', 1)[1].split("</nav>", 1)[0]
     assert "view=team" not in nav
     assert "uit" in nav  # the tab says it is off, and where to switch it on
     assert "/admin/organisations/demo/settings" in nav
@@ -73,7 +73,7 @@ async def test_switched_on_the_organisation_admin_sees_the_team_by_name(site: Si
 
     page = (await site.client.get(f"{ORG_USAGE}?view=team&{RANGE}")).text
 
-    nav = page.split('class="report-views"', 1)[1].split("</nav>", 1)[0]
+    nav = page.split('class="view-links"', 1)[1].split("</nav>", 1)[0]
     assert nav.count("<a ") == 6
     assert nav.count('aria-current="page"') == 1
     assert ORG_ADMIN.display_name in page

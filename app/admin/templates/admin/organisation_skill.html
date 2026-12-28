@@ -5,7 +5,7 @@
 {% block content %}
 {% include "admin/_organisation_header.html" %}
 <p><a href="{{ back }}">{{ _("admin.skills_capacity.back") }}</a></p>
-<h2 class="section-title">{{ _("admin.skills.edit_title") }}</h2>
+<h2>{{ _("admin.skills.edit_title") }}</h2>
 {% include "_error_summary.html" %}
 <form class="card" method="post" action="/admin/organisations/{{ organisation.slug }}/skills/{{ row.id }}" novalidate aria-labelledby="edit-heading">
   <div class="card__header">

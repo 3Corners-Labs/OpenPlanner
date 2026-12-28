@@ -7,7 +7,7 @@
 {% block title %}{{ _("admin.org_integrations.title") }} · {{ organisation.name }} – {{ _("admin.title") }}{% endblock %}
 {% block content %}
 {% include "admin/_organisation_header.html" %}
-<h2 class="section-title">{{ _("admin.org_integrations.title") }}</h2>
+<h2>{{ _("admin.org_integrations.title") }}</h2>
 <p>{{ _("admin.org_integrations.lead") }}</p>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% include "_error_summary.html" %}

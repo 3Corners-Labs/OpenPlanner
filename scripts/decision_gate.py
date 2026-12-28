@@ -82,6 +82,7 @@ DECISION_FILES = frozenset(
         "scripts/check_sbom_denylist.py",
         "scripts/sbom_denylist.json",
         "scripts/vulnerability_watch.py",
+        "scripts/accessibility.py",
         "scripts/guardrail_audit.py",
         "scripts/guardrail-fetch.sh",
         "scripts/report_issue.py",

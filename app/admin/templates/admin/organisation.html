@@ -13,7 +13,7 @@
   </div>
   <p class="card__lead">{{ _("admin.organisation.groups_lead") }}</p>
   {% if groups %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.organisation.groups") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.organisation.groups") }}</caption>
     <thead>

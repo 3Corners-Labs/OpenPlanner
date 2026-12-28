@@ -52,7 +52,7 @@
   {% for section in pick_up_sections %}
   <h3 id="pick-up-{{ section.slug }}-heading">{{ section.name }}</h3>
   {% if section.rows %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-labelledby="pick-up-{{ section.slug }}-heading" tabindex="0">
   <table class="data-table" aria-labelledby="pick-up-{{ section.slug }}-heading">
     <thead>
       <tr><th scope="col">{{ _("admin.staff.pick_up.service") }}</th><th scope="col">{{ _("admin.staff.pick_up.flow") }}</th><th scope="col">{{ _("admin.staff.pick_up.needs") }}</th><th scope="col">{{ _("admin.staff.pick_up.verdict") }}</th></tr>
@@ -93,7 +93,7 @@
 <section class="card" aria-labelledby="refused-heading">
   <h2 id="refused-heading">{{ _("admin.staff.refused") }}</h2>
   <p class="muted">{{ _("admin.staff.refused_intro") }}</p>
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.staff.refused") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.staff.refused") }}</caption>
     <thead>
