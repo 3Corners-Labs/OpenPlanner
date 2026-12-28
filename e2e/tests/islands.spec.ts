@@ -10,12 +10,13 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from '../helpers';
-import { openVariant, requireKeycloak } from '../keycloak';
+import { endSessionAfterEach, openVariant, requireKeycloak } from '../keycloak';
 import { layoutProblems } from '../layout.mjs';
 import { islandVariants } from '../pages';
 
 const variants = islandVariants();
 if (variants.some((v) => v.user)) requireKeycloak();
+endSessionAfterEach();
 
 for (const variant of variants) {
   test.describe(variant.title, () => {
@@ -36,13 +37,11 @@ for (const variant of variants) {
       await expectNoAxeViolations(page);
     });
 
-    test('forced colours and reduced motion: no violations', async ({ browser }) => {
-      const context = await browser.newContext({ forcedColors: 'active', reducedMotion: 'reduce' });
-      const page = await context.newPage();
+    test('forced colours and reduced motion: no violations', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
       await openVariant(page, variant);
       expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
       await expectNoAxeViolations(page);
-      await context.close();
     });
 
     test('no script is refused by the content security policy', async ({ page, browserName }) => {

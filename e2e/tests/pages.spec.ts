@@ -16,7 +16,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { openVariant, requireKeycloak } from '../keycloak';
+import { endSessionAfterEach, openVariant, requireKeycloak } from '../keycloak';
 import { contentProblems, cutTables, layoutProblems, textProblems } from '../layout.mjs';
 import { keyboardProblems, textSpacingProblems } from '../page-checks';
 import { allVariants, type Variant } from '../pages';
@@ -27,10 +27,7 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'the same in every br
 // One page gets every check in turn, and its links are asked for: more than one ordinary test.
 test.describe.configure({ timeout: 120_000 });
 
-// End the admin session, as in admin-shell.spec.ts: a person keeps a few sessions at most.
-test.afterEach(async ({ page }) => {
-  await page.request.post('/admin/logout', { maxRedirects: 0 }).catch(() => undefined);
-});
+endSessionAfterEach();
 
 /** The elements whose text or icon has too little contrast in the appearance now shown. */
 async function contrastProblems(page: Page): Promise<string[]> {

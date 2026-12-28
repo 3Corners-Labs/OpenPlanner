@@ -294,10 +294,13 @@ html {
   list-style: none;
 }
 
+/* Two lines fit in the bar, also with the text spacing of WCAG 1.4.12; the panel has the full names. */
 .admin-scope summary > span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
 }
 
 .admin-scope summary:hover {
@@ -924,6 +927,11 @@ html {
   margin-bottom: var(--adm-space-2xl);
 }
 
+/* A title of one long word breaks instead of widening the page (WCAG 1.4.10). */
+.page-header > * {
+  min-width: 0;
+}
+
 .page-header__lead {
   margin: 0;
   color: var(--adm-text-muted);
@@ -1283,9 +1291,10 @@ td .chip {
   min-height: var(--adm-target);
 }
 
-/* The text stays beside its label while a word of ordinary length fits there. */
+/* The text stays beside its label while its longest word fits there, whatever the font. */
 .checklist__item > :last-child {
   flex: 1 1 8rem;
+  overflow-wrap: break-word;
 }
 
 /* The editor of a flow (ADR 0121 step 2d): the checklist stays in view beside the form where the
@@ -2062,7 +2071,7 @@ td .chip {
 
 .admin .data-table--grid th,
 .admin .data-table--grid td {
-  padding-inline: var(--adm-space-s);
+  padding-inline: var(--adm-space-xs);
 }
 
 .admin .data-table--grid :is(th, td):first-child {

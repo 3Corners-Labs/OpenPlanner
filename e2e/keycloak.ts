@@ -67,6 +67,19 @@ export async function loginAs(page: Page, user: TestUser, path = '/admin/'): Pro
   await page.waitForURL((url) => url.pathname.startsWith('/admin'));
 }
 
+/**
+ * End the admin session after every test of the spec that calls this. A person keeps at most
+ * admin_max_sessions_per_person sessions (5 by default) and a new sign-in ends the one idle
+ * longest, so a sweep of sign-ins would otherwise end the session of a test still running in
+ * another worker. The context's own request API carries the session cookie and, unlike a fetch in
+ * the page, is not held by the page's content security policy (no connect-src).
+ */
+export function endSessionAfterEach(): void {
+  test.afterEach(async ({ page }) => {
+    await page.request.post('/admin/logout', { maxRedirects: 0 }).catch(() => undefined);
+  });
+}
+
 /** Open a page of pages.json as its reader sees it: signed in, or with the cookie it needs. */
 export async function openVariant(page: Page, variant: Variant): Promise<void> {
   await holdCookie(page, variant, test.info().project.use.baseURL);

@@ -104,14 +104,20 @@ const FAULTS: Record<string, [Check, string, string, string]> = {
   'a link to a place that is not on the page': [content, '<h1>A</h1><a href="#gone">Go</a>', 'a "Go" leads to #gone, which is not on the page', '<h1 id="here">A</h1><a href="#here">Go</a>'],
 };
 
+// The walk with Tab is made for the browser that pages.spec.ts runs in. Firefox without its window
+// keeps the focus on the last control of a page, which looks the same as a trap.
+const WALKED = 'the walk with Tab runs in Chromium only, as in pages.spec.ts';
+
 for (const [name, [check, wrong, expected, right]] of Object.entries(FAULTS)) {
-  test(`found: ${name}`, async ({ page }) => {
+  test(`found: ${name}`, async ({ page, browserName }) => {
+    test.skip(check === keyboardProblems && browserName !== 'chromium', WALKED);
     expect(await problems(page, check, wrong)).toContainEqual(expected);
     expect(await problems(page, check, right)).toEqual([]);
   });
 }
 
-test('found: a control in a shadow root that Tab does not reach', async ({ page }) => {
+test('found: a control in a shadow root that Tab does not reach', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', WALKED);
   await page.setContent('<a href="#a">A</a><div id="host"></div><a href="#b">B</a>');
   await page.evaluate(() => {
     const root = document.querySelector('#host')!.attachShadow({ mode: 'open' });
