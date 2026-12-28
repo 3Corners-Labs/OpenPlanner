@@ -112,6 +112,13 @@ from app.domain.maintenance import OVERDUE_EVENT, MaintenanceReason
 from app.domain.organisations import IDP_KEY_CHANGED as ORGANISATION_IDP_KEY_CHANGED
 from app.domain.participant_contact import PROOF_EVENT
 from app.domain.ports import Clock
+from app.domain.protection_watch import (
+    ALERT_BOT,
+    ALERT_MAIL,
+    ALERT_TARGET,
+    LOG_DESTINATION,
+    PROTECTION_WEAKENED,
+)
 from app.domain.request_log import REQUEST_EVENT
 from app.domain.roles import ROLE_CREATED, ROLE_DELETED, ROLE_UPDATED
 from app.domain.scheduling import GroupSummary
@@ -186,6 +193,7 @@ EVENT_LABELS: dict[str, str] = {
     REVEALS_ALERT.action: "audit.event.contact_reveals_alert",
     PROOF_EVENT: "audit.event.contact_proof_required",
     MISUSE_EVENT: "audit.event.api_credential_misused",
+    PROTECTION_WEAKENED: "audit.event.protection_weakened",
     # ADR 0049: entitlements and IdP values.
     ENTITLEMENT_REFUSED_EVENT: "audit.event.entitlement_refused",
     ENTITLEMENT_MISMATCH_EVENT: "audit.event.entitlement_mismatch",
@@ -491,6 +499,10 @@ REASON_LABELS: dict[str, str] = {
     FREE_SPACE_CRITICAL: "admin.audit.reason.free_space_critical",
     QUEUE_WAIT_OVER: "admin.audit.reason.wait_over_warning",
     BOOKING_WAVE_REASON: "admin.audit.reason.far_above_usual",
+    LOG_DESTINATION: "admin.audit.reason.log_destination_weakened",
+    ALERT_MAIL: "admin.audit.reason.alert_mail_changed",
+    ALERT_TARGET: "admin.audit.reason.alert_target_weakened",
+    ALERT_BOT: "admin.audit.reason.alert_bot_changed",
     DATABASE_TOO_LARGE: "admin.audit.reason.database_too_large",
     INVALID_SIGNATURE: "admin.audit.reason.invalid_signature",
     "unauthorized": "admin.audit.reason.unauthorized",

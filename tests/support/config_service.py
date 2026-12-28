@@ -16,8 +16,12 @@ from app.adapters.configuration_seal import PassphraseSealing
 from app.adapters.crypto import SecretBox
 from app.adapters.db.uow import SqlUnitOfWork
 from app.domain.admin import AdminService
+from app.domain.alert_farewell import Farewell
 from app.domain.configuration_document import Scope
-from app.domain.configuration_document_service import Actor, ConfigurationDocumentService
+from app.domain.configuration_document_service import (
+    Actor,
+    ConfigurationDocumentService,
+)
 from tests.fakes.clock import FixedClock
 from tests.support.catalogue import installation_context
 
@@ -28,7 +32,9 @@ HOST = Actor.host()
 PASSPHRASE = "a long enough passphrase"
 
 
-def service(engine: AsyncEngine, key: bytes = b"a") -> ConfigurationDocumentService:
+def service(
+    engine: AsyncEngine, key: bytes = b"a", farewell: Farewell | None = None
+) -> ConfigurationDocumentService:
     """Return the document service on ``engine``, sealing under ``key * 32``."""
     clock = FixedClock(CLOCK)
     uow = SqlUnitOfWork(engine, SecretBox(key * 32))
@@ -45,6 +51,7 @@ def service(engine: AsyncEngine, key: bytes = b"a") -> ConfigurationDocumentServ
         max_bytes=lambda: 8 * 1024 * 1024,
         max_changes=lambda: 500,
         plaintext_export=lambda: True,
+        farewell=lambda: farewell,
     )
 
 

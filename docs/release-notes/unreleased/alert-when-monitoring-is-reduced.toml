@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Zet iemand een logbestemming uit, verwijdert iemand een meldingsadres of wijzigt iemand de bot of mailserver voor meldingen, dan krijgen de meldingsadressen daarover bericht. Wie daardoor mogelijk geen meldingen meer krijgt, hoort dat nog via de oude weg."
+en = "When someone switches off a log destination, removes an alert address or changes the bot or mail server for alerts, the alert addresses are told. Whoever may get no more alerts because of it hears so by the old route."

@@ -22,6 +22,7 @@ from datetime import datetime
 
 import httpx
 import structlog
+from cryptography.exceptions import InvalidTag
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.credentials import Secrets
@@ -31,6 +32,7 @@ from app.adapters.webex_auth import http_failure
 from app.config import Settings
 from app.domain.alert_model import AlertChannelKind, AlertTarget, RenderedAlert
 from app.domain.channels import ChannelKind
+from app.domain.errors import DomainError
 from app.domain.ports import (
     AlertSender,
     IntegrationError,
@@ -190,7 +192,18 @@ class ConfiguredAlertSenders:
         self._spaces = BotSpacePoster(bots, http, base_url, request_log)
 
     async def sender(self, target: AlertTarget) -> AlertSender | None:
-        """Return the sender of ``target``, or ``None`` when its channel is not set up."""
+        """Return the sender of ``target``, or ``None`` when its channel is not set up.
+
+        Raises:
+            IntegrationError: ``secret_unreadable`` when its password or token cannot be opened.
+        """
+        try:
+            return await self._sender(target)
+        except (InvalidTag, DomainError) as error:
+            raise IntegrationError("secret_unreadable", retryable=False) from error
+
+    async def _sender(self, target: AlertTarget) -> AlertSender | None:
+        """Look the sender up: the scope's mail server, or its bot."""
         if target.kind is AlertChannelKind.EMAIL:
             mail = (
                 self._fallback()

@@ -744,6 +744,7 @@ def create_app(
             combination=app.state.live_settings.combination_problem,
             environment_value=app.state.live_settings.environment_value,
             production=settings.environment == "prod",
+            farewell=lambda: app.state.alert_target_service.farewell,
         )
         # ADR 0099: the configuration as a JSON document, planned and applied in the portal;
         # the discovery document of a new or moved identity provider is fetched through the guard.
@@ -759,6 +760,7 @@ def create_app(
                 app.state.integrations.dispatcher_choice().available(organisation_id)
             ),
             guest_check=lambda organisation_id: app.state.guest_checks.of(organisation_id),
+            farewell=lambda: app.state.alert_target_service.farewell,
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -932,6 +934,7 @@ def create_app(
             lambda: config.sender if (config := fallback_mail(live())) else None,
             production=settings.environment == "prod",
             plaintext_relay_allowed=settings.smtp_plaintext_relay_allowed,
+            farewell=lambda: app.state.alert_target_service.farewell,
         )
         # ADR 0082 point 9: alerts to email addresses and Webex spaces, and the bot tokens.
         app.state.bot_tokens = alert_bots(app.state.engine, settings)

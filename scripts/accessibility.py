@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from scripts.report_issue import IssueTracker, Runner, keep_report, run_gh
+from scripts.report_issue import IssueTracker, Runner, expired, keep_report, run_gh
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "docs" / "accessibility" / "criteria.toml"
@@ -334,7 +334,7 @@ def due(register: Register, now: Mapping[str, str], today: date) -> list[str]:
         for key, held in register.norms.items()
         if now[key] != held
     ]
-    if _expired(register.law.checked, LAW_VALID, today):
+    if expired(register.law.checked, LAW_VALID, today):
         found.append(
             f"**The law.** Last read on {register.law.checked}: look whether the Official "
             "Journal cites a newer EN 301 549 and what the national rules ask."
@@ -346,18 +346,13 @@ def due(register: Register, now: Mapping[str, str], today: date) -> list[str]:
         found += [
             f"**Test again.** {name}, with {row.setup}: the last pass is of {row.date}."
             for row in passes
-            if _expired(row.date, PASS_VALID, today)
+            if expired(row.date, PASS_VALID, today)
         ]
     if not register.examinations:
         found.append("**No examination** by an outside auditor yet.")
-    elif _expired(last := max(register.examinations), EXAMINATION_VALID, today):
+    elif expired(last := max(register.examinations), EXAMINATION_VALID, today):
         found.append(f"**Examination too old.** The last one is of {last}.")
     return found
-
-
-def _expired(day: date, valid: timedelta, today: date) -> bool:
-    """Whether ``day`` no longer counts; a day to come is a typing error and never counts."""
-    return day > today or today - day > valid
 
 
 def report(register: Register, findings: Sequence[str], today: date) -> str:

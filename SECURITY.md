@@ -49,6 +49,9 @@ Weekly: Renovate dependency updates; security updates are opened immediately. Ev
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly
 `freshness` workflow fails when Renovate stops running (ADR 0051).
 
+Weekly as well: the register of attacks (`docs/attacks/`) is compared with the lists of MITRE and
+OWASP it is counted against, and names the attacks somebody has to try again (ADR 0163).
+
 Daily: the published images are scanned again, without the CI filters that pass a vulnerability
 with no fixed release, and every finding is ranked by CISA's Known Exploited Vulnerabilities
 catalogue, its EPSS score, its severity and whether a fix exists (ADR 0155). We aim to answer a

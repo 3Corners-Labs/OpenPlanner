@@ -11195,6 +11195,15 @@ msgstr "Bekijk in het portaal: {link}"
 msgid "alert.message.version"
 msgstr "OpenPlanner {version}"
 
+msgid "alert.message.last.subject"
+msgstr "OpenPlanner: dit adres krijgt mogelijk geen meldingen meer"
+
+msgid "alert.message.last.text"
+msgstr "Dit kan het laatste bericht aan dit adres zijn. Iemand heeft het adres weggehaald, of de bot of mailserver gewijzigd waarlangs meldingen hier aankomen. Klopt dat niet, neem dan contact op met de beheerder van uw organisatie."
+
+msgid "alert.message.last.when"
+msgstr "Gewijzigd op {time}."
+
 msgid "alert.message.test.subject"
 msgstr "OpenPlanner: testmelding"
 
@@ -17478,3 +17487,24 @@ msgstr "Terug, niets annuleren"
 
 msgid "admin.done.cancelled_some"
 msgstr "Geannuleerde afspraken: {count}. De andere gekozen afspraken zijn niet geannuleerd: ze waren intussen gewijzigd of bevestigd, beginnen te snel, of het systeem was te druk. Kijk de lijst nog eens na."
+
+msgid "admin.alerts.source.protection_weakened"
+msgstr "Een meldingsadres of logbestemming is weggehaald of gewijzigd"
+
+msgid "admin.alerts.text.protection_weakened"
+msgstr "Op {time} is een logbestemming, een meldingsadres, of de bot of mailserver voor meldingen gewijzigd, uitgezet of verwijderd. Kijk in het logboek wie dat deed en vraag of het klopt; zo niet, blokkeer dan het account en zet het terug."
+
+msgid "audit.event.protection_weakened"
+msgstr "Bewaking verminderd"
+
+msgid "admin.audit.reason.log_destination_weakened"
+msgstr "Een logbestemming die aan stond is uitgezet, verwijderd of anders ingesteld"
+
+msgid "admin.audit.reason.alert_target_weakened"
+msgstr "Een meldingsadres is verwijderd of krijgt minder meldingen"
+
+msgid "admin.audit.reason.alert_mail_changed"
+msgstr "De mailserver waarlangs meldingen gaan is gewijzigd"
+
+msgid "admin.audit.reason.alert_bot_changed"
+msgstr "De meldingsbot is vervangen of verwijderd"

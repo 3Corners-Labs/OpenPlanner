@@ -10,13 +10,16 @@ per change (``configuration_plan``); every applied change is an audit event with
 key and action, never a value.
 """
 
-from collections.abc import Awaitable, Callable, Mapping
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from hashlib import sha256
 from typing import Protocol
 
 from app.domain.admin import AdminService
+from app.domain.alert_farewell import Farewell, Held
+from app.domain.alert_model import AlertChannelKind, AlertTarget
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Target, decide
 from app.domain.configuration_changes import (
@@ -34,10 +37,12 @@ from app.domain.configuration_v1 import FORMATS, V1
 from app.domain.configuration_v1_names import FLOW_REVISION_KIND, GROUP_KIND
 from app.domain.configuration_values import Json, Sealed
 from app.domain.configuration_visibility import visible_to
+from app.domain.configuration_witness import Loss, Place, losses
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.guest_access import NO_GUEST_CHECK, GuestCheckOf
 from app.domain.ports import Clock, UnitOfWork
+from app.domain.protection_watch import weakened
 from app.domain.scheduling import DispatchKind, JoinClient, Organisation
 
 MIN_PASSPHRASE_LENGTH = 16
@@ -226,6 +231,7 @@ class ConfigurationDocumentService:
         guest_check: GuestCheckOf | None = None,
         plaintext_export: Callable[[], bool] = lambda: False,
         formats: Mapping[str, Format] = FORMATS,
+        farewell: Callable[[], Farewell | None] = lambda: None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
@@ -244,6 +250,7 @@ class ConfigurationDocumentService:
         self._guest_check = guest_check
         self._plaintext_export = plaintext_export
         self._formats = formats
+        self._farewell = farewell
 
     async def export(
         self,
@@ -396,9 +403,8 @@ class ConfigurationDocumentService:
             DomainError: ``configuration_plan_stale``, ``configuration_too_many_changes``.
         """
         async with self._uow.read() as tx:
-            first = self._plan(
-                actor, document, await tx.read_configuration(self._clock.now(), self._locked())
-            )
+            now_is = await tx.read_configuration(self._clock.now(), self._locked())
+            first = self._plan(actor, document, now_is)
         first = await self._outside(first)
         if not first.ok:
             return await self._refused(actor, document, first)
@@ -408,6 +414,9 @@ class ConfigurationDocumentService:
         issuers, refusals = await self._issuers(first)
         if refusals:
             return await self._refused(actor, document, replace(first, refusals=refusals))
+        # The plan inside the lock must be this one (its digest), so what it takes away is too.
+        lost = losses(now_is.root, first.changes)
+        held = await self._hold(lost)
         try:
             async with self._uow.locked() as tx:
                 snapshot = await tx.read_configuration(self._clock.now(), self._locked())
@@ -425,6 +434,8 @@ class ConfigurationDocumentService:
                     )
                     for change in plan.changes:
                         await tx.add_audit_event(self._event(actor, plan, change))
+                    for turn, loss in enumerate(lost):
+                        await tx.add_audit_event(self._weakened(actor, loss, turn))
                     result = ApplyResult(plan, version)
         except DomainError as error:
             await self._record_refusal(actor, document, error.code)
@@ -437,9 +448,37 @@ class ConfigurationDocumentService:
             await self._record_refusal(
                 actor, document, refusals[0].code if refusals else ErrorCode.INVALID_CONFIGURATION
             )
+        elif (farewell := self._farewell()) is not None:
+            await asyncio.gather(
+                *(farewell.tell(to, loss.organisation, loss.reason) for loss, to in held)
+            )
         return result
 
     # --- internals -----------------------------------------------------------------------
+
+    def _weakened(self, actor: Actor, loss: Loss, turn: int) -> AuditEvent:
+        """Return the signal of one protection the document weakens (ADR 0162)."""
+        return weakened(
+            self._clock.now(), actor.subject, loss.reason, loss.what, loss.organisation, turn
+        )
+
+    async def _hold(self, lost: Sequence[Loss]) -> list[tuple[Loss, list[Held]]]:
+        """Return who may stop getting the alerts, each once, with the route of now."""
+        farewell = self._farewell()
+        seen: set[Place] = set()
+        held = []
+        for loss in lost if farewell is not None else ():
+            targets = []
+            for slug, (kind, address) in (p for p in loss.told if p not in seen):
+                async with self._uow.read() as tx:
+                    owner = await tx.get_organisation(slug) if slug else None
+                targets.append(
+                    AlertTarget(None, owner.id if owner else None, AlertChannelKind(kind), address)
+                )
+            seen.update(loss.told)
+            if farewell is not None:
+                held.append((loss, await farewell.hold(targets)))
+        return held
 
     @staticmethod
     def _may_export(actor: Actor, scope: Scope, *, secrets: bool) -> None:

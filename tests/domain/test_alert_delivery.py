@@ -8,7 +8,6 @@ from app.domain import audit
 from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.admin import AdminService
 from app.domain.alert_delivery import (
-    DELIVERY_FAILED,
     MAX_TARGETS,
     RETRY_AFTER,
     Action,
@@ -18,12 +17,14 @@ from app.domain.alert_delivery import (
     recipients,
     step,
 )
+from app.domain.alert_farewell import DELIVERY_FAILED, LAST_ALERT
 from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState, RenderedAlert
 from app.domain.alerts import BOOKING_WAVE_EVENT, BOOKING_WAVE_REASON, Alert, AlertLevel
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.connection_health import HEALTH_EVENT
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import IntegrationError
+from app.domain.protection_watch import ALERT_TARGET, LOG_DESTINATION, weakened
 from app.domain.security_log import WAF_BURST
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeAlertSenders, FakeBotTokens
@@ -401,3 +402,114 @@ async def test_a_held_signal_reaches_the_platform_after_it_closed_when_the_own_t
         await notifier.run()
         clock.advance(timedelta(minutes=1))
     assert [address for address, _ in senders.sent] == [space.address, "ops@voorbeeld.nl"]
+
+
+@pytest.mark.parametrize("level", ["warning", "outage"])
+async def test_a_removed_target_is_told_and_so_are_the_others(
+    uow: InMemoryUnitOfWork, level: str
+) -> None:
+    senders = FakeAlertSenders()
+    service = make_service(uow, senders)
+    first = await service.add(SUPER, None, "email", "first@voorbeeld.nl", "warning")
+    await service.add(SUPER, None, "email", "second@voorbeeld.nl", level)
+
+    await service.remove(SUPER, None, first)
+    told = [(address, message.subject) for address, message in senders.sent]
+    assert told == [("first@voorbeeld.nl", LAST_ALERT)]  # before anyone else looks
+
+    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200)
+    assert await notifier.run() == 1
+    assert senders.sent[-1][0] == "second@voorbeeld.nl"
+
+
+async def test_removing_the_last_target_cannot_be_done_in_silence(uow: InMemoryUnitOfWork) -> None:
+    senders = FakeAlertSenders()
+    service = make_service(uow, senders)
+    for name in ("first", "second"):
+        await service.add(SUPER, None, "email", f"{name}@voorbeeld.nl", "outage")
+    for stored in await service.targets(SUPER, None):
+        await service.remove(SUPER, None, stored.id or 0)
+
+    assert [address for address, _ in senders.sent] == ["first@voorbeeld.nl", "second@voorbeeld.nl"]
+
+
+async def test_a_removal_goes_through_when_its_message_fails(uow: InMemoryUnitOfWork) -> None:
+    senders = FakeAlertSenders()
+    service = make_service(uow, senders)
+    target_id = await service.add(SUPER, "demo", *EMAIL)
+    senders.error = IntegrationError("smtp", retryable=True)
+
+    await service.remove(SUPER, "demo", target_id)
+
+    assert await service.targets(SUPER, "demo") == []
+    actions = [e.action for e in uow.state.audit]
+    assert actions.count("protection.weakened") == actions.count(DELIVERY_FAILED) == 1
+    assert "ops@" not in repr(uow.state.audit)
+
+
+async def test_the_last_message_of_a_replaced_bot_warns_its_spaces(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    bots = FakeBotTokens()
+    senders = FakeAlertSenders(bots)
+    service = make_service(uow, senders, bots)
+    space = target(kind=AlertChannelKind.WEBEX_SPACE).address
+    await service.add(SUPER, "demo", "webex_space", space, "warning")
+    await service.add(SUPER, "demo", *EMAIL)
+    await service.set_bot(SUPER, "demo", "a" * 40)
+    assert senders.sent == []  # the first bot takes nothing away
+
+    await service.set_bot(SUPER, "demo", None)
+
+    assert [address for address, _ in senders.sent] == [space]
+    assert senders.tokens == ["a" * 40]  # the old bot was still there to post it
+    signals = [
+        e.detail.partition(",at:")[0] for e in uow.state.audit if e.action == "protection.weakened"
+    ]
+    assert signals == ["what:alert_bot.removed"]
+
+
+async def test_a_harmless_change_never_holds_back_the_message_about_the_next(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    async with uow.locked() as tx:
+        await tx.add_alert_target(target(None))
+    senders, clock = FakeAlertSenders(), FixedClock(NOW)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
+    for _ in range(2):  # a new token first, and the real change to the same destination after it
+        clock.advance(timedelta(minutes=2))
+        what = "log_destination.3.changed"
+        uow.state.audit.append(weakened(clock.now(), "sub-super", LOG_DESTINATION, what))
+        assert await notifier.run() == 1
+
+    assert len(senders.sent) == 2
+
+
+async def test_many_changes_elsewhere_never_push_a_signal_out_of_sight(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    async with uow.locked() as tx:
+        await tx.add_alert_target(target(None))
+    first = weakened(NOW, "sub-super", LOG_DESTINATION, "log_destination.3.deleted")
+    uow.state.audit.append(first)
+    for turn in range(300):
+        uow.state.audit.append(weakened(NOW, "sub-org", ALERT_TARGET, "x", "demo", turn))
+    senders = FakeAlertSenders()
+    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200)
+    await notifier.run()
+
+    assert any("|log_destination_weakened|None|" in message.text for _, message in senders.sent)
+
+
+async def test_a_sender_that_cannot_be_made_is_recorded_and_stops_nothing(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    senders = FakeAlertSenders()
+    service = make_service(uow, senders)
+    target_id = await service.add(SUPER, "demo", *EMAIL)
+    senders.unreadable = True
+
+    await service.remove(SUPER, "demo", target_id)
+
+    failed = [e.reason for e in uow.state.audit if e.action == DELIVERY_FAILED]
+    assert failed == ["secret_unreadable"]

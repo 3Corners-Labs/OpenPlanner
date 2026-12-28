@@ -17,6 +17,7 @@ from app.adapters.contact_centers import DESCRIPTORS
 from app.adapters.settings_report import combination_problem, locked_keys
 from app.config import Settings
 from app.domain.admin import AdminService
+from app.domain.alert_farewell import Farewell
 from app.domain.configuration_changes import RuleContext
 from app.domain.configuration_document_service import ConfigurationDocumentService
 from app.domain.contact_center_dispatch import ContactCenterAvailable
@@ -81,6 +82,7 @@ def document_service(
     guest_check: GuestCheckOf,
     locales: Callable[[], Collection[str]] = lambda: LOCALES,
     contact_center_available: ContactCenterAvailable | None = None,
+    farewell: Callable[[], Farewell | None] = lambda: None,
 ) -> ConfigurationDocumentService:
     """Build the service that exports, plans and applies configuration documents (ADR 0099).
 
@@ -101,6 +103,8 @@ def document_service(
             integrations and leaves the check out.
         guest_check: The Service App check that counts for an organisation's guests (ADR 0123
             point 17; ``GuestChecks.of``), which the portal and the host command both read.
+        farewell: Tells who may stop getting the alerts because of a document (ADR 0162), read at
+            each apply; the host command has no senders and leaves it out.
     """
     return ConfigurationDocumentService(
         uow,
@@ -118,4 +122,5 @@ def document_service(
         contact_center_available=contact_center_available,
         guest_check=guest_check,
         plaintext_export=lambda: settings().configuration_plaintext_export_allowed,
+        farewell=farewell,
     )

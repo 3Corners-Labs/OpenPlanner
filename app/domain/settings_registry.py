@@ -3312,3 +3312,17 @@ def lookup(name: str) -> SettingSpec | None:
     """Return the setting for a key or variable name (any case, aliases included)."""
     wanted = name.strip().lower()
     return BY_KEY.get(wanted) or next((s for s in REGISTRY if wanted in s.aliases), None)
+
+
+_MAIL_CHECKS = frozenset({"mail_domain_recheck_hours"})
+"""Mail settings that move no message."""
+
+
+def is_mail_route(key: str) -> bool:
+    """Whether the setting is part of the platform's mail server, by which its alerts travel.
+
+    Every mail setting is, apart from the ones that only say when something is checked, so a new
+    one counts until somebody decides otherwise.
+    """
+    spec = BY_KEY.get(key)
+    return spec is not None and spec.topic is Topic.MAIL and key not in _MAIL_CHECKS

@@ -28,6 +28,7 @@ from app.domain.authorization import ApiScope, Permission, Principal, Scope, sco
 from app.domain.entitlements import is_idp_key
 from app.domain.errors import DomainError, ErrorCode, missing_object
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.protection_watch import ALERT_TARGET, ORGANISATION_DELETED, weakened
 from app.domain.scheduling import RESERVED_SLUGS, Organisation
 
 _PERMISSION = Permission.ORGANISATION_MANAGE
@@ -256,7 +257,8 @@ class OrganisationService:
 
         ``confirmation`` is the organisation's name typed back. Branding, channels and their
         secrets, embedding, contacts, texts, settings, scenarios and identity providers go
-        with the row by the schema's cascades; groups and API clients keep it.
+        with the row by the schema's cascades; groups and API clients keep it. The platform's
+        alert targets hear that its own are gone (ADR 0162).
 
         Raises:
             DomainError: ``not_permitted``, ``organisation_not_found``,
@@ -273,7 +275,12 @@ class OrganisationService:
                 raise DomainError(ErrorCode.ORGANISATION_HAS_GROUPS)
             if await tx.count_api_clients(current.id):
                 raise DomainError(ErrorCode.ORGANISATION_HAS_API_CLIENTS)
-            await record_change(tx, self._clock.now(), principal, permission, slug, None, DELETED)
+            now = self._clock.now()
+            await record_change(tx, now, principal, permission, slug, None, DELETED)
+            if await tx.alert_targets_of(current.id):
+                await tx.add_audit_event(
+                    weakened(now, principal.subject, ALERT_TARGET, ORGANISATION_DELETED)
+                )
             await tx.delete_organisation(current.id)
 
     async def holders_of(self, principal: Principal, slug: str) -> int:

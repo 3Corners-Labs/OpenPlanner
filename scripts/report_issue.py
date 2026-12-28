@@ -12,10 +12,15 @@ CLI, so the logic is pure and tested with a fake.
 import json
 import subprocess  # noqa: S404 - runs gh with fixed arguments only
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import date, timedelta
 
 Runner = Callable[[Sequence[str]], str]
 """Runs ``gh`` with the given arguments and returns its standard output."""
+
+
+def expired(day: date, valid: timedelta, today: date) -> bool:
+    """Whether ``day`` no longer counts; a day to come is a typing error and never counts."""
+    return day > today or today - day > valid
 
 
 def run_gh(args: Sequence[str]) -> str:

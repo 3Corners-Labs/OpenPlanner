@@ -11182,6 +11182,15 @@ msgstr "View in the portal: {link}"
 msgid "alert.message.version"
 msgstr "OpenPlanner {version}"
 
+msgid "alert.message.last.subject"
+msgstr "OpenPlanner: this address may get no more alerts"
+
+msgid "alert.message.last.text"
+msgstr "This may be the last message to this address. Someone removed the address, or changed the bot or mail server by which alerts arrive here. If that is not right, contact the administrator of your organisation."
+
+msgid "alert.message.last.when"
+msgstr "Changed on {time}."
+
 msgid "alert.message.test.subject"
 msgstr "OpenPlanner: test alert"
 
@@ -17465,3 +17474,24 @@ msgstr "Back, cancel nothing"
 
 msgid "admin.done.cancelled_some"
 msgstr "Cancelled bookings: {count}. The other chosen bookings were not cancelled: they had changed or been confirmed meanwhile, start too soon, or the system was too busy. Check the list again."
+
+msgid "admin.alerts.source.protection_weakened"
+msgstr "An alert address or log destination was removed or changed"
+
+msgid "admin.alerts.text.protection_weakened"
+msgstr "On {time}, a log destination, an alert address, or the bot or mail server for alerts was changed, switched off or removed. See in the log who did it and ask whether it is right; if not, suspend the account and put it back."
+
+msgid "audit.event.protection_weakened"
+msgstr "Monitoring reduced"
+
+msgid "admin.audit.reason.log_destination_weakened"
+msgstr "A log destination that was on was switched off, deleted or set up differently"
+
+msgid "admin.audit.reason.alert_target_weakened"
+msgstr "An alert address was removed or gets fewer alerts"
+
+msgid "admin.audit.reason.alert_mail_changed"
+msgstr "The mail server that alerts travel by was changed"
+
+msgid "admin.audit.reason.alert_bot_changed"
+msgstr "The alert bot was replaced or removed"

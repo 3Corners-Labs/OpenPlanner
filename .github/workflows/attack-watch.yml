@@ -1,0 +1,47 @@
+name: attack watch
+
+# ADR 0163: every week, compare the register of attacks (docs/attacks/register.toml) with the
+# editions MITRE and OWASP publish, and list which lists a person has to read again and which
+# attacks somebody has to try. `scripts/attacks.py` decides; this file fetches its sources and
+# keeps the one open issue `Attack watch <date>`, closed when nothing is due. A source that cannot
+# be read turns the run red: silence must never look like "nothing changed".
+on:
+  schedule:
+    - cron: "41 5 * * 4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write   # the report issue, with the workflow's own token
+
+concurrency:
+  group: attack-watch
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    name: editions of the lists and attacks to try
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: fetch the published editions (MITRE, OWASP)
+        run: |
+          mkdir "$RUNNER_TEMP/sources"
+          get() {
+            curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 \
+              -o "$RUNNER_TEMP/sources/$1" "$2"
+          }
+          get attack.json https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json
+          get top10.html https://owasp.org/Top10/
+          get api.html https://owasp.org/API-Security/
+      - name: compare and keep the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.attacks watch "$RUNNER_TEMP/sources"
