@@ -56,6 +56,9 @@ version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and 
 the repository is set up (pinned actions, workflow permissions, branch rules, signed releases);
 the maintainers read its findings in the Security tab. It is a measurement, not an audit.
 
+Weekly as well: the register of attacks (`docs/attacks/`) is compared with the lists of MITRE and
+OWASP it is counted against, and names the attacks somebody has to try again (ADR 0163).
+
 Daily: the published images are scanned again, without the CI filters that pass a vulnerability
 with no fixed release, and every finding is ranked by CISA's Known Exploited Vulnerabilities
 catalogue, its EPSS score, its severity and whether a fix exists (ADR 0155). We aim to answer a

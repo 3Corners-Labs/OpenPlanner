@@ -2085,6 +2085,18 @@ _AUDIT = (
         "Replace the client's secret under the API page, or change its networks if it moved.",
     ),
     _e(
+        "protection.weakened",
+        _SYS,
+        "outcome",
+        "",
+        "A log destination, an alert target or the alerts' bot was taken away or changed.",
+        "Somebody switched off, deleted, narrowed or redirected a running log destination, or "
+        "removed an alert target or the bot that posts the alerts (ADR 0162). The actor made the "
+        "change and the detail names which one and how; the change itself stands.",
+        "Ask the person whether the change was theirs and meant; if not, suspend them under "
+        "Staff and put the destination or target back.",
+    ),
+    _e(
         "webhook.refusal_alert",
         _SYS,
         "outcome",

@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from app.domain.activity_alert import REVEALS_ALERT
+from app.domain.alert_model import AlertChannelKind, AlertTarget
 from app.domain.api_access import MISUSE_EVENT
 from app.domain.audit import AuditEvent, AuditFilter, Outcome, Source
 from app.domain.authorization import (
@@ -46,6 +47,7 @@ from app.domain.authorization import (
     decide,
     scope_for,
 )
+from app.domain.channels import ChannelKind
 from app.domain.connection_health import HEALTH_EVENT as CONNECTION_HEALTH
 from app.domain.connection_health import WEBHOOKS_MISSING, HealthState
 from app.domain.flow_check import FLOW_EVENT
@@ -53,6 +55,7 @@ from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.participant_contact import PROOF_EVENT
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.protection_watch import PROTECTION_WEAKENED
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
 from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
@@ -94,6 +97,10 @@ WORKER_STALE = "stale"
 
 TOKEN_LENGTH = 16
 """Hex characters of ``Alert.token``."""
+
+WITNESS_DEPTH = 10_000
+"""How many events of a weakened protection are read at least. Fixed on purpose: a lower value
+would let many changes hide one (ADR 0162)."""
 
 MAX_DISMISSED = 20
 """Closed banner alerts remembered per session; the oldest is forgotten first."""
@@ -151,6 +158,8 @@ class AlertRule:
             destination, an address); empty when the organisation and group are enough.
         platform_too: Whether the platform's targets get an organisation's alert when none of
             its own works, as they do for every signal (``alert_delivery.recipients``).
+        any_level: Whether a target gets it whatever its minimum level: a warning about the
+            alerts themselves must not be lost on somebody who takes outages only.
     """
 
     action: str
@@ -158,6 +167,7 @@ class AlertRule:
     outage: frozenset[str] = frozenset()
     subject: str = ""
     platform_too: bool = False
+    any_level: bool = False
 
     def level_of(self, reason: str) -> AlertLevel:
         """Return the level of a failure with ``reason``."""
@@ -220,6 +230,8 @@ SIGNAL_RULES: tuple[AlertRule, ...] = (
     # ADR 0158: the platform ended a person's sessions, or a machine client's tokens.
     AlertRule(PROOF_EVENT, Permission.AUDIT_VIEW),
     AlertRule(MISUSE_EVENT, Permission.SETTINGS_PLATFORM_VIEW, subject="client"),
+    # ADR 0162: somebody took away a log destination, an alert target or the route of the alerts.
+    AlertRule(PROTECTION_WEAKENED, Permission.AUDIT_VIEW, subject="at", any_level=True),
 )
 """Every event that raises an alert by itself (ADR 0156). The ``subject`` is never a person:
 the alert's key is stored per delivery."""
@@ -485,7 +497,9 @@ class AlertService:
                 if scope is None:
                     continue
                 narrow = AuditFilter(source=Source.SYSTEM, action=rule.action)
-                entries = await tx.list_audit_events(scope, self._depth(), narrow)
+                entries = await tx.list_audit_events(
+                    scope, _depth(rule.action, self._depth()), narrow
+                )
                 events.extend(entry.event for entry in entries)
         now = self._clock.now()
         alerts = open_alerts(events, now, self._signal_open())
@@ -495,17 +509,46 @@ class AlertService:
         return alerts
 
 
+def _depth(action: str, depth: int) -> int:
+    """Return how many events of ``action`` are read: more where each one is its own alert.
+
+    Many changes in one organisation must not push another's signal out of the reading.
+    """
+    rule = RULES_BY_ACTION.get(action)
+    return max(depth, WITNESS_DEPTH) if rule is not None and rule.any_level else depth
+
+
 async def condition_events(tx: Transaction, actions: Iterable[str], depth: int) -> list[AuditEvent]:
     """Return the newest events of each condition action, in every scope (a system reader)."""
     events: list[AuditEvent] = []
     for action in actions:
         entries = await tx.list_audit_events(
             Scope(everything=True),
-            depth,
+            _depth(action, depth),
             AuditFilter(source=Source.SYSTEM, action=action),
         )
         events.extend(entry.event for entry in entries)
     return events
+
+
+async def mail_targets(tx: Transaction, organisation_id: int | None) -> list[AlertTarget]:
+    """Return who gets alerts through this mail server: an organisation's or the platform's.
+
+    The platform's server also carries the alerts of an organisation without its own.
+    """
+    if organisation_id is not None:
+        found = await tx.alert_targets_of(organisation_id)
+        return [t for t in found if t.kind is AlertChannelKind.EMAIL]
+    travels: dict[int | None, bool] = {None: True}
+    targets = []
+    for target in await tx.all_alert_targets():
+        owner = target.organisation_id
+        if owner is not None and owner not in travels:
+            channels = {s.channel for s in await tx.get_channel_settings(owner)}
+            travels[owner] = ChannelKind.EMAIL not in channels
+        if target.kind is AlertChannelKind.EMAIL and travels[owner]:
+            targets.append(target)
+    return targets
 
 
 def reports_since(events: Iterable[AuditEvent], alert: Alert, since: datetime) -> int:

@@ -15,6 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 
 from app.domain.admin import AdminService, record_change, require
+from app.domain.alert_farewell import Farewell, Held
+from app.domain.alerts import mail_targets
 from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.channel_settings import (
     CONFIGURABLE_CHANNELS,
@@ -39,6 +41,7 @@ from app.domain.ports import (
     Transaction,
     UnitOfWork,
 )
+from app.domain.protection_watch import ALERT_MAIL, weakened
 from app.domain.scheduling import Organisation
 
 AUDIT_PREFIX = {ChannelKind.EMAIL: "smtp", ChannelKind.SMS: "sms"}
@@ -68,6 +71,8 @@ class ChannelSettingsService:
         production: Whether this is a production installation (mail without TLS is refused).
         plaintext_relay_allowed: ``SMTP_PLAINTEXT_RELAY_ALLOWED``, the host's recorded
             exception for a relay without TLS (ADR 0091).
+        farewell: Tells who gets alerts through the mail server that it changes (ADR 0162);
+            read at each change.
     """
 
     def __init__(
@@ -81,6 +86,7 @@ class ChannelSettingsService:
         *,
         production: bool = False,
         plaintext_relay_allowed: bool = False,
+        farewell: Callable[[], Farewell | None] = lambda: None,
     ) -> None:
         """Store the collaborators."""
         self._production = production
@@ -91,6 +97,7 @@ class ChannelSettingsService:
         self._senders = senders
         self._resolver = resolver
         self._fallback_sender = fallback_sender
+        self._farewell = farewell
 
     async def plaintext_relays(self, principal: Principal) -> list[str]:
         """Return the slugs of organisations whose stored SMTP server runs without TLS.
@@ -147,6 +154,7 @@ class ChannelSettingsService:
                 config, production=self._production, plaintext_allowed=self._plaintext_allowed
             )
         await self._authorize(principal, slug)
+        held = await self._hold(slug, config.channel)
         async with self._uow.locked() as tx:
             organisation = await organisation_by_slug(tx, slug)
             current = next(
@@ -174,6 +182,9 @@ class ChannelSettingsService:
                 await tx.save_channel_settings(organisation.id, config, secret, self._clock.now())
                 prefix = AUDIT_PREFIX[config.channel]
                 await self._audit(tx, principal, slug, ",".join(f"{prefix}.{n}" for n in changed))
+                await self._warn(tx, principal, organisation, config.channel, "changed")
+        if changed:
+            await self._tell(held, slug)
         return changed
 
     async def remove(self, principal: Principal, slug: str, channel: ChannelKind) -> None:
@@ -184,11 +195,43 @@ class ChannelSettingsService:
                 ``channel_not_configured``.
         """
         await self._authorize(principal, slug)
+        held = await self._hold(slug, channel)
         async with self._uow.locked() as tx:
             organisation = await organisation_by_slug(tx, slug)
             if not await tx.delete_channel_settings(organisation.id, channel):
                 raise DomainError(ErrorCode.CHANNEL_NOT_CONFIGURED)
             await self._audit(tx, principal, slug, f"{AUDIT_PREFIX[channel]}.remove")
+            await self._warn(tx, principal, organisation, channel, "removed")
+        await self._tell(held, slug)
+
+    async def _hold(self, slug: str, channel: ChannelKind) -> list[Held]:
+        """Return who gets alerts through the mail server as it is before the change."""
+        farewell = self._farewell()
+        if farewell is None or channel is not ChannelKind.EMAIL:
+            return []
+        async with self._uow.read() as tx:
+            organisation = await organisation_by_slug(tx, slug)
+        return await farewell.hold_mail(organisation.id)
+
+    async def _tell(self, held: list[Held], slug: str) -> None:
+        """Send them a last message by the old route."""
+        if held and (farewell := self._farewell()) is not None:
+            await farewell.tell(held, slug, ALERT_MAIL)
+
+    async def _warn(
+        self,
+        tx: Transaction,
+        principal: Principal,
+        organisation: Organisation,
+        channel: ChannelKind,
+        change: str,
+    ) -> None:
+        """Raise the signal when alerts of the organisation travel by this mail server."""
+        if channel is ChannelKind.EMAIL and await mail_targets(tx, organisation.id):
+            what = f"mail_server.{change}"
+            await tx.add_audit_event(
+                weakened(self._clock.now(), principal.subject, ALERT_MAIL, what, organisation.slug)
+            )
 
     async def send_test_email(
         self, principal: Principal, slug: str, recipient: str, subject: str, text: str

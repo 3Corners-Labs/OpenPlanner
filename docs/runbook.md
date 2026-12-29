@@ -3027,6 +3027,13 @@ and ETSI publish and keeps the issue `Accessibility watch <date>` with what a pe
 each line asks is in `docs/accessibility/README.md`. A red run means that a source could not be read:
 open the address in the workflow file; when W3C or ETSI moved it, correct it there.
 
+### The attack watch (ADR 0163)
+
+Every Thursday `attack-watch.yml` compares `docs/attacks/register.toml` with what MITRE and OWASP
+publish and keeps the issue `Attack watch <date>` with the lists to read again and the attacks to
+try. What each line asks is in `docs/attacks/README.md`. A red run means that a source could not be
+read. A weakness that is found goes to a private report, never into that issue.
+
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
 Every ADR from 0059 on ends with a *Build status* table. The workflow `adr drift`

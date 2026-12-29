@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.admin import AdminService
-from app.domain.alert_delivery import DEFAULT_LOCALE
+from app.domain.alert_farewell import DEFAULT_LOCALE
 from app.domain.alerts import FALLBACK_EVENT
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope

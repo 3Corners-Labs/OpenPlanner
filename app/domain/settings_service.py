@@ -17,10 +17,12 @@ Webex and updates follow with their secrets (step 6), the login mapping with its
 (step 7).
 """
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 
 from app.domain.admin import AdminService, require
+from app.domain.alert_farewell import Farewell, Held
+from app.domain.alerts import mail_targets
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Role, Scope, scope_for
 from app.domain.errors import DomainError, ErrorCode
@@ -29,6 +31,7 @@ from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.protection_watch import ALERT_MAIL, weakened
 from app.domain.scheduling import Organisation
 from app.domain.secret_shape import acceptable
 from app.domain.settings_registry import (
@@ -40,6 +43,7 @@ from app.domain.settings_registry import (
     SettingClass,
     SettingSpec,
     Topic,
+    is_mail_route,
     parse_rate,
 )
 
@@ -174,6 +178,8 @@ class SettingsService:
         environment_value: Returns the environment's value of a key, for ``adopt``.
         production: Whether ``ENVIRONMENT=prod``: the values of ``PRODUCTION_REFUSED`` are
             then refused as invalid (ADR 0067).
+        farewell: Tells who gets alerts through the platform's mail server that it changes (ADR
+            0162), read at each change; the host command has no senders and passes none.
     """
 
     def __init__(
@@ -187,6 +193,7 @@ class SettingsService:
         organisation_combination: Callable[[int, Mapping[str, object]], str | None] | None = None,
         environment_value: Callable[[str], object] = lambda _: None,
         production: bool = False,
+        farewell: Callable[[], Farewell | None] = lambda: None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
@@ -196,6 +203,7 @@ class SettingsService:
         self._combination = combination
         self._environment_value = environment_value
         self._production = production
+        self._farewell = farewell
         self._organisation_combination = organisation_combination or (
             lambda _, proposed: combination(proposed)
         )
@@ -211,12 +219,33 @@ class SettingsService:
             DomainError: ``not_permitted``, ``setting_not_editable``, ``setting_locked``,
                 ``setting_invalid``, ``setting_expiry`` or ``setting_combination``.
         """
+        await self.change_all(principal, [(key, raw, hours)])
+
+    async def change_all(
+        self, principal: Principal, wanted: Sequence[tuple[str, str, int | None]]
+    ) -> None:
+        """Change the settings of one form, each a key, its text and its hours, in this order.
+
+        The first refusal stops; what came before it stays. Who gets alerts through a mail server
+        that moves is told once, by the server from before the first change.
+
+        Raises:
+            DomainError: As ``change``.
+        """
         require(await self._admin.authorize(principal, _PERMISSION))
+        held = await self._hold(*(key for key, _, _ in wanted))
+        moved = False
         try:
-            await self._change(principal.subject, key, raw, hours)
-        except DomainError as error:
-            await self._refused(principal.subject, error, f"set:{_known(key)}")
-            raise
+            for key, raw, hours in wanted:
+                try:
+                    other = await self._change(principal.subject, key, raw, hours)
+                except DomainError as error:
+                    await self._refused(principal.subject, error, f"set:{_known(key)}")
+                    raise
+                moved = moved or (other and is_mail_route(key))
+        finally:
+            if moved:
+                await self._tell(held)
 
     async def reset(self, principal: Principal, key: str) -> bool:
         """Remove the portal value, so the default applies; return whether there was one.
@@ -226,11 +255,26 @@ class SettingsService:
                 ``setting_combination``.
         """
         require(await self._admin.authorize(principal, _PERMISSION))
+        held = await self._hold(key)
         try:
-            return await self._reset(principal.subject, [key])
+            removed = await self._reset(principal.subject, [key])
         except DomainError as error:
             await self._refused(principal.subject, error, f"reset:{_known(key)}")
             raise
+        if removed:
+            await self._tell(held)
+        return removed
+
+    async def _hold(self, *keys: str) -> list[Held]:
+        """Return who gets alerts through the mail server as it is before ``keys`` change."""
+        farewell = self._farewell()
+        moves = any(is_mail_route(key) for key in keys)
+        return await farewell.hold_mail(None) if farewell and moves else []
+
+    async def _tell(self, held: list[Held]) -> None:
+        """Send them a last message by the old route."""
+        if held and (farewell := self._farewell()) is not None:
+            await farewell.tell(held, None, ALERT_MAIL)
 
     # --- login mapping (§8) ---------------------------------------------------------------
 
@@ -405,8 +449,8 @@ class SettingsService:
 
     async def _change(
         self, actor: str, key: str, raw: str, hours: int | None, *, host: bool = False
-    ) -> None:
-        """Validate and store one value, then audit it."""
+    ) -> bool:
+        """Validate and store one value, then audit it; return whether it is another value."""
         spec = self._spec(key, host=host)
         value = parse(spec, raw)
         if not spec.secret and not usable(spec, value, production=self._production):
@@ -415,7 +459,7 @@ class SettingsService:
         expires = self._expiry(spec, hours, now)
         if spec.secret:
             await self._seal(actor, spec, str(value), "set")
-            return
+            return True
         async with self._uow.locked() as tx:
             stored = await tx.platform_settings()
             if value == TRACE_LEVEL and expires is not None:
@@ -434,6 +478,9 @@ class SettingsService:
             await _suffix_moved(tx, key, old, value, now)
             await tx.bump_settings_version()
             await _audit(tx, now, actor, f"set:{key}:{_text(old)}->{_text(value)}")
+            if old != value:
+                await _mail_moved(tx, now, actor, key)
+        return bool(old != value)
 
     async def _seal(self, actor: str, spec: SettingSpec, value: str, verb: str) -> None:
         """Seal one secret and audit that it was set, never its value.
@@ -448,6 +495,8 @@ class SettingsService:
             await tx.save_platform_secret(spec.key, value, now)
             await tx.bump_settings_version()
             await _audit(tx, now, actor, f"{verb}:{spec.key}:secret")
+            if verb == "set":
+                await _mail_moved(tx, now, actor, spec.key)
 
     async def _reset(self, actor: str, keys: list[str], *, host: bool = False) -> bool:
         """Remove the values of ``keys`` (one, in practice), then audit it."""
@@ -470,6 +519,7 @@ class SettingsService:
                     tx, key, stored[key], BY_KEY[key].default if fallback is None else fallback, now
                 )
                 await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
+                await _mail_moved(tx, now, actor, key)
             await tx.bump_settings_version()
         return True
 
@@ -482,6 +532,7 @@ class SettingsService:
                 if await tx.delete_platform_secret(key):
                     removed = True
                     await _audit(tx, now, actor, f"reset:{key}:secret")
+                    await _mail_moved(tx, now, actor, key)
             if removed:
                 await tx.bump_settings_version()
         return removed
@@ -588,6 +639,12 @@ async def _suffix_moved(tx: Transaction, key: str, old: object, new: object, now
     if key != LOGIN_SUFFIX:
         return
     await record_suffix_move(tx, str(old), str(new), now)
+
+
+async def _mail_moved(tx: Transaction, now: datetime, actor: str, key: str) -> None:
+    """Raise the signal when a changed setting moves the mail server that alerts travel by."""
+    if is_mail_route(key) and await mail_targets(tx, None):
+        await tx.add_audit_event(weakened(now, actor, ALERT_MAIL, f"mail_server.{key}"))
 
 
 async def _audit(

@@ -883,7 +883,8 @@ flowchart LR
 ```
 
 A *signal* (ADR 0156) is an event without an end: many contact details by one person, a refused
-read of another organisation's data, an attack burst. It stays an open alert for
+read of another organisation's data, an attack burst, or a protection somebody weakened (ADR 0162,
+`app/domain/protection_watch.py`; whoever may stop getting the alerts also gets a last message, `app/domain/alert_farewell.py`). It stays an open alert for
 `signal_open_hours` after it last happened, and goes to the platform's targets when no target of
 its organisation takes it or can deliver it. A wave of bookings (ADR 0160,
 `app/domain/booking_wave.py`) is a lasting condition with an end of its own, and takes the same

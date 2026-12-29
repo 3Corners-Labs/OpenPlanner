@@ -93,6 +93,11 @@ achtergrondproces, verzoeken zonder organisatie). Ze werken zoals bij een organi
 [Koppelingen van de organisatie](organisation-integrations.md). Het aanmaken van de bot is stap 11 van
 [Contactcenter inrichten](contact-center-setup.md).
 
+Haalt u een adres weg, dan krijgt dat adres nog één laatste bericht en horen de andere adressen het
+ook. Dat geldt ook voor de Webex-ruimtes als u de bot vervangt of verwijdert, en voor de
+e-mailadressen als u de mailserver wijzigt: zij krijgen het bericht nog via de oude weg. De tekst van dat laatste
+bericht ligt vast.
+
 ## Webhooks
 
 De twee adressen die de meldingen van Webex en WxCC ontvangen, elk met de vermelding of er een

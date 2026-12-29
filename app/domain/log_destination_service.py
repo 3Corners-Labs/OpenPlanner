@@ -4,7 +4,8 @@ The superuser creates a destination, changes it, switches it on or off, sends a 
 deletes it (``logging.manage``, locked, fresh login). The auditor sees the list and the
 status of every process (``logging.view``). Every change is audited as the global event
 ``logging.destination`` with the kind and the names of the changed fields, never an address,
-a credential or a platform's answer.
+a credential or a platform's answer. A change after which a running destination gets less, or
+something else gets it, is also the signal ``protection.weakened`` (ADR 0162).
 
     overview / destination   logging.view     the configuration and the status, no credential
     create                   logging.manage   switched off, untested
@@ -34,6 +35,7 @@ from app.domain.log_destinations import (
     validate_secret,
 )
 from app.domain.ports import Clock, Transaction, UnitOfWork
+from app.domain.protection_watch import LOG_DESTINATION, Reach, gets_less, weakened
 
 _VIEW = Permission.LOGGING_VIEW
 _MANAGE = Permission.LOGGING_MANAGE
@@ -51,6 +53,9 @@ _CHANGEABLE = (
     "ca_pem",
 )
 """The fields of a draft an update may change."""
+
+_WHAT = "log_destination"
+"""How the signal of a weakened protection names a destination."""
 
 
 @dataclass(frozen=True)
@@ -234,6 +239,8 @@ class LogDestinationService:
             await self._audit(
                 tx, principal, _detail("changed", updated.kind, destination_id, changed)
             )
+            if gets_less(changed, _reach(current), _reach(updated)):
+                await self._warn(tx, principal, current, "changed")
         self._on_change()
         return changed
 
@@ -253,6 +260,7 @@ class LogDestinationService:
             )
             verb = "enabled" if enabled else "disabled"
             await self._audit(tx, principal, _detail(verb, current.kind, destination_id))
+            await self._warn(tx, principal, current, verb)
         self._on_change()
         return True
 
@@ -267,6 +275,7 @@ class LogDestinationService:
             current = await _found(tx, destination_id)
             await tx.delete_log_destination(destination_id)
             await self._audit(tx, principal, _detail("deleted", current.kind, destination_id))
+            await self._warn(tx, principal, current, "deleted")
         self._on_change()
 
     async def send_test(self, principal: Principal, destination_id: int) -> TestResult:
@@ -303,6 +312,16 @@ class LogDestinationService:
 
     # --- helpers -------------------------------------------------------------------------
 
+    async def _warn(
+        self, tx: Transaction, principal: Principal, before: LogDestination, change: str
+    ) -> None:
+        """Raise the signal of a weakened destination, unless it was not running anyway."""
+        if before.enabled:
+            what = f"{_WHAT}.{before.id}.{change}"
+            await tx.add_audit_event(
+                weakened(self._clock.now(), principal.subject, LOG_DESTINATION, what)
+            )
+
     async def _audit(
         self,
         tx: Transaction,
@@ -324,6 +343,16 @@ class LogDestinationService:
                 detail,
             )
         )
+
+
+def _reach(destination: LogDestination) -> Reach:
+    """Return which lines ``destination`` gets."""
+    return Reach(
+        destination.min_level,
+        destination.categories,
+        destination.include_diagnostic,
+        destination.include_trace,
+    )
 
 
 def _detail(

@@ -36,10 +36,13 @@ tijden.
   plaatsen vol boekt. De titel opent **Nieuwe afspraken nakijken**: daar ziet u wat de
   afspraken gemeen hebben en annuleert u de valse in één keer. OpenPlanner annuleert zelf niets. De grens
   stelt de organisatie in met *Nooit een melding tot en met* en *Melding bij meer dan*.
-  Drie meldingen gaan over iets dat is gebeurd: één medewerker bekeek veel contactgegevens, een
-  verzoek om gegevens van een andere organisatie is geweigerd, of één afzender deed veel
-  aanvalspogingen. Die verdwijnen vanzelf als het een tijd niet opnieuw gebeurt (standaard 24
-  uur). Dat ze weg zijn, betekent dus niet dat iemand ernaar heeft gekeken.
+  **Een meldingsadres of logbestemming is weggehaald of gewijzigd** betekent dat iemand een
+  logbestemming, een meldingsadres, of de bot of mailserver voor meldingen uitzette, verwijderde of
+  anders instelde. In het auditlog ziet u wie. Vraag of het klopt.
+  Ook drie andere meldingen gaan over iets dat is gebeurd: één medewerker bekeek veel
+  contactgegevens, een verzoek om gegevens van een andere organisatie is geweigerd, of één afzender
+  deed veel aanvalspogingen. Alle vier verdwijnen ze vanzelf als het een tijd niet opnieuw gebeurt
+  (standaard 24 uur). Dat ze weg zijn, betekent dus niet dat iemand ernaar heeft gekeken.
 - **Mijn rol en bereik**: uw rollen en de eerste rechten met het bereik waar ze gelden.
   **Alles bekijken** opent de pagina *Mijn rechten*.
 - **Afspraken vandaag per groep**: het aantal bevestigde afspraken van vandaag per groep in uw

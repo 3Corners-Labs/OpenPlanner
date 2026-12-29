@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from app.domain.admin import AdminService, record_change, require
+from app.domain.alert_farewell import DEFAULT_LOCALE, Farewell, delivery_failure
 from app.domain.alert_model import (
     AlertChannelKind,
     AlertTarget,
@@ -42,7 +43,6 @@ from app.domain.alerts import (
     open_alerts,
     reports_since,
 )
-from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission, Principal, Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import BACKOFF
@@ -54,12 +54,13 @@ from app.domain.ports import (
     Transaction,
     UnitOfWork,
 )
+from app.domain.protection_watch import (
+    ALERT_BOT,
+    ALERT_TARGET,
+    weakened,
+)
 from app.domain.tunable import value_of
 
-DELIVERY_FAILED = "alert.delivery_failed"
-"""System event of a failed delivery; deliberately not an alert rule (no loop)."""
-DEFAULT_LOCALE = "nl"
-"""The locale of the platform's alerts (CLAUDE.md: Dutch by default)."""
 TEST_ALERT = "test"
 """``Alert.action`` of a test alert sent from the portal."""
 MAX_TARGETS = 10
@@ -74,8 +75,14 @@ NOTIFY_EVERY = timedelta(minutes=1)
 
 
 def takes(target: AlertTarget, alert: Alert) -> bool:
-    """Whether ``target`` gets ``alert``: its level is at least the target's minimum."""
-    return alert.level.rank >= AlertLevel(target.min_level).rank
+    """Whether ``target`` gets ``alert``: its level is at least the target's minimum.
+
+    A rule with ``any_level`` passes that minimum by (ADR 0162).
+    """
+    rule = RULES_BY_ACTION.get(alert.action)
+    return (rule is not None and rule.any_level) or alert.level.rank >= AlertLevel(
+        target.min_level
+    ).rank
 
 
 def recipients(
@@ -237,7 +244,7 @@ class AlertNotifier:
         async with self._uow.locked() as tx:
             await tx.save_alert_delivery(outcome(base, alert, error is None, now, repeat))
             if error is not None:
-                await tx.add_audit_event(_failure(target, alert, error, now))
+                await tx.add_audit_event(delivery_failure(target, alert, error, now))
         return 1 if error is None else 0
 
 
@@ -246,10 +253,10 @@ async def send(senders: AlertSenders, target: AlertTarget, message: RenderedAler
 
     ``no_sender`` when the target's channel is not set up (no email channel, no bot token).
     """
-    sender = await senders.sender(target)
-    if sender is None:
-        return "no_sender"
     try:
+        sender = await senders.sender(target)
+        if sender is None:
+            return "no_sender"
         await sender.send(target.address, message)
     except IntegrationError as error:
         return error.code
@@ -261,7 +268,9 @@ class AlertTargetService:
 
     The platform's targets need ``settings.platform.manage``, an organisation's
     ``integrations.manage`` on it (ADR 0082 *Settings*); every change and every test alert is
-    audited with the target's id and kind, never its address.
+    audited with the target's id and kind, never its address. Taking a target or the bot away
+    is also a signal to the targets that are left, and the one that loses its alerts gets a last
+    message about it (ADR 0162), so nobody is removed in silence.
 
     Args:
         uow: Opens database transactions.
@@ -288,6 +297,7 @@ class AlertTargetService:
         self._senders = senders
         self._compose = compose
         self._bots = bots
+        self.farewell = Farewell(uow, clock, senders, compose)
 
     async def has_bot(self, principal: Principal, organisation: str | None) -> bool | None:
         """Return whether the scope has a bot token; ``None`` when none can be kept.
@@ -313,6 +323,8 @@ class AlertTargetService:
         if token is not None and not BOT_TOKEN.fullmatch(token):
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "bot_token")
         now = self._clock.now()
+        replaced = await self._bots.has_token(organisation_id)
+        what = f"alert_bot.{'replaced' if token else 'removed'}"
         # The audit event first: a token that changed without one is worse than an event of a
         # change that then failed (and the admin sees the failure).
         async with self._uow.locked() as tx:
@@ -320,7 +332,15 @@ class AlertTargetService:
             await record_change(
                 tx, now, principal, permission, organisation, None, f"alert_bot.{action}"
             )
+            if replaced:
+                await tx.add_audit_event(
+                    weakened(now, principal.subject, ALERT_BOT, what, organisation)
+                )
+            targets = await tx.alert_targets_of(organisation_id) if replaced else []
+        spaces = [t for t in targets if t.kind is AlertChannelKind.WEBEX_SPACE]
+        held = await self.farewell.hold(spaces)  # the old bot
         await self._bots.save(organisation_id, token, now)
+        await self.farewell.tell(held, organisation, ALERT_BOT)
 
     async def targets(self, principal: Principal, organisation: str | None) -> list[AlertTarget]:
         """Return the targets of the platform (``None``) or of ``organisation``.
@@ -370,25 +390,33 @@ class AlertTargetService:
         return target_id
 
     async def remove(self, principal: Principal, organisation: str | None, target_id: int) -> None:
-        """Remove one target of the platform or ``organisation``.
+        """Remove one target of the platform or ``organisation``, and tell it so.
+
+        The message goes out after the removal is stored: a broken address never keeps a target
+        in place, and the failure is on record.
 
         Raises:
             DomainError: ``not_permitted``, ``organisation_not_found`` or ``invalid_configuration``
                 naming ``target`` (not one of this scope).
         """
         organisation_id, permission = await self._authorize(principal, organisation)
+        now, what = self._clock.now(), f"alert_target.{target_id}.removed"
         async with self._uow.locked() as tx:
-            await self._target(tx, organisation_id, target_id)
+            target = await self._target(tx, organisation_id, target_id)
             await tx.delete_alert_target(target_id)
             await record_change(
                 tx,
-                self._clock.now(),
+                now,
                 principal,
                 permission,
                 organisation,
                 None,
                 f"alert_target.remove,id:{target_id}",
             )
+            await tx.add_audit_event(
+                weakened(now, principal.subject, ALERT_TARGET, what, organisation)
+            )
+        await self.farewell.tell(await self.farewell.hold([target]), organisation, ALERT_TARGET)
 
     async def send_test(
         self, principal: Principal, organisation: str | None, target_id: int
@@ -448,18 +476,3 @@ def _id(target: AlertTarget) -> int:
     if target.id is None:  # pragma: no cover - targets are read from the database
         raise ValueError("target is not stored")
     return target.id
-
-
-def _failure(target: AlertTarget, alert: Alert, error: str, now: datetime) -> AuditEvent:
-    """Return the system event of a failed delivery (codes only; never an alert itself)."""
-    return AuditEvent(
-        now,
-        SYSTEM_ACTOR,
-        DELIVERY_FAILED,
-        Outcome.FAILURE,
-        error[:64],
-        alert.organisation,
-        alert.group,
-        f"target:{_id(target)},kind:{target.kind.value},alert:{alert.action}",
-        Source.SYSTEM,
-    )

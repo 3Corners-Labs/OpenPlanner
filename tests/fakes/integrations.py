@@ -4,6 +4,7 @@ The Webex and WxCC adapters (video, dispatch, probes, checks) and the request lo
 adapters report every call to (ADR 0068).
 """
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
@@ -229,29 +230,47 @@ class FakeAlertSender:
     """``AlertSender`` that keeps what it was asked to send, or fails with ``error``."""
 
     def __init__(
-        self, sent: list[tuple[str, RenderedAlert]], error: IntegrationError | None
+        self,
+        sent: list[tuple[str, RenderedAlert]],
+        error: IntegrationError | None,
+        *,
+        hangs: bool = False,
     ) -> None:
+        self.hangs = hangs
         self.sent = sent
         self.error = error
 
     async def send(self, address: str, alert: RenderedAlert) -> None:
+        if self.hangs:
+            await asyncio.Event().wait()
         if self.error:
             raise self.error
         self.sent.append((address, alert))
 
 
 class FakeAlertSenders:
-    """``AlertSenders`` in memory: every target has a sender unless its kind is switched off."""
+    """``AlertSenders`` in memory: every target has a sender unless its kind is switched off.
 
-    def __init__(self) -> None:
+    With ``bots`` it notes in ``tokens`` which bot token was stored at each ask.
+    """
+
+    def __init__(self, bots: "FakeBotTokens | None" = None) -> None:
+        self.bots = bots
+        self.tokens: list[str | None] = []
         self.sent: list[tuple[str, RenderedAlert]] = []
         self.error: IntegrationError | None = None
         self.missing: set[AlertChannelKind] = set()
+        self.unreadable = False
+        self.hangs = False
 
     async def sender(self, target: AlertTarget) -> FakeAlertSender | None:
+        if self.unreadable:
+            raise IntegrationError("secret_unreadable", retryable=False)
+        if self.bots is not None:
+            self.tokens.append(self.bots.tokens.get(target.organisation_id))
         if target.kind in self.missing:
             return None
-        return FakeAlertSender(self.sent, self.error)
+        return FakeAlertSender(self.sent, self.error, hangs=self.hangs)
 
 
 class FakeBotTokens:
