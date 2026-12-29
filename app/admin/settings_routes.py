@@ -349,7 +349,7 @@ async def change_topic(
     form = await read_form(request, locale)
     live: LiveSettings = request.app.state.live_settings
     await live.refresh()
-    changed = 0
+    wanted: list[tuple[str, str, int | None]] = []
     for state in live.states():
         spec = state.spec
         if spec.topic.value != topic or spec.key not in form.values or spec.key in SHOWN_APART:
@@ -358,17 +358,17 @@ async def change_topic(
         if raw is None or (not spec.secret and raw == input_value(state)):
             continue
         hours = _hours(form.text("hours")) if spec.key == LOG_LEVEL else None
-        try:
-            await _service(request).change(context.principal, spec.key, raw, hours=hours)
-        except DomainError as error:
-            raise_refusal(error)
-            refused = (spec.key, error)
-            return await render_tab(request, locale, context, _tab(spec.key), refused, 422)
-        changed += 1
+        wanted.append((spec.key, raw, hours))
+    try:
+        await _service(request).change_all(context.principal, wanted)
+    except DomainError as error:
+        raise_refusal(error)
+        key = error.field or wanted[0][0]
+        return await render_tab(request, locale, context, _tab(key), (key, error), 422)
     known = topic in {t.value for t in Topic}
     anchor = topic_anchor(Topic(topic))[1:] if known else ""
     home = screen(_screen_of(Topic(topic) if known else None)).path
-    return redirect_done(home, "saved" if changed else "unchanged", anchor=anchor)
+    return redirect_done(home, "saved" if wanted else "unchanged", anchor=anchor)
 
 
 @router.post("/settings/{key}", response_class=HTMLResponse)

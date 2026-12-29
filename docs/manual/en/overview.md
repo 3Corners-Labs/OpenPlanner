@@ -34,10 +34,13 @@ The overview never shows participants' personal data: only counts, group names a
   opens **Review new bookings**: it shows what the bookings share, and there you cancel the false
   ones together. OpenPlanner cancels nothing by itself. The organisation sets the limit with *Never
   an alert up to* and *Alert above*.
-  Three alerts are about something that happened: one staff member viewed many contact details, a
-  request for another organisation's data was refused, or one caller made many attack attempts.
-  They go away by themselves when it does not happen again for a while (24 hours by default). So
-  that they are gone does not mean someone looked into them.
+  **An alert address or log destination was removed or changed** means that someone switched off,
+  removed or changed a log destination, an alert address, or the bot or mail server for alerts. The
+  audit log shows who. Ask whether it is right.
+  Three other alerts are also about something that happened: one staff member viewed many contact
+  details, a request for another organisation's data was refused, or one caller made many attack
+  attempts. All four go away by themselves when it does not happen again for a while (24 hours by
+  default). So that they are gone does not mean someone looked into them.
 - **My role and reach**: your roles and the first rights with the reach where they apply.
   **Open the full list** opens the page *My rights*.
 - **Bookings today per group**: the number of confirmed bookings today per group within your

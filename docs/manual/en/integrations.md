@@ -93,6 +93,10 @@ background process, requests of no organisation). They work as for an organisati
 [the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of
 [Setting up the contact center](contact-center-setup.md).
 
+When you remove an address, it gets one last message and the other addresses are told too. The same
+goes for the Webex spaces when you replace or remove the bot, and for the email addresses when you
+change the mail server: they get the message by the old route. The words of that last message are fixed.
+
 ## Webhooks
 
 The two addresses that receive the events of Webex and WxCC, each with whether a secret is

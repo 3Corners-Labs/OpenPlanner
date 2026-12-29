@@ -1,0 +1,529 @@
+# The register of attacks (ADR 0163): who would attack OpenPlanner, how, what stops them, how it is
+# seen, and which item of which public list it covers. docs/attacks/coverage.md is generated from it:
+#   uv run python -m scripts.attacks doc > docs/attacks/coverage.md
+# How to work with it: docs/attacks/README.md. This repository is public: a weakness that is not
+# solved yet is reported as SECURITY.md says and never written down here.
+
+# Who attacks.
+[actors]
+outsider = "Somebody with only an address"
+bot = "An automated visitor"
+participant = "Somebody with a booking"
+staff = "A dissatisfied member of staff, or their stolen session"
+admin = "A dissatisfied administrator, or their stolen session"
+supplier = "Somebody in the supply chain or the build"
+
+# Who can try an attack by hand.
+[testers]
+team = "Our own team"
+model = "A language model, its findings checked against the code"
+pentester = "An outside penetration tester"
+
+[[list]]
+id = "attack"
+name = "MITRE ATT&CK Enterprise, tactics"
+edition = "20.2"
+checked = 2026-12-28
+why = "what an intruder wants at each stage, inside and outside the application"
+items = [
+  "TA0043 Reconnaissance",
+  "TA0042 Resource Development",
+  "TA0001 Initial Access",
+  "TA0002 Execution",
+  "TA0003 Persistence",
+  "TA0004 Privilege Escalation",
+  "TA0005 Stealth",
+  "TA0112 Defense Impairment",
+  "TA0006 Credential Access",
+  "TA0007 Discovery",
+  "TA0008 Lateral Movement",
+  "TA0009 Collection",
+  "TA0011 Command and Control",
+  "TA0010 Exfiltration",
+  "TA0040 Impact",
+]
+
+[[list]]
+id = "top10"
+name = "OWASP Top 10"
+edition = "2025"
+checked = 2026-12-28
+why = "the faults most web applications have"
+items = [
+  "A01 Broken Access Control",
+  "A02 Security Misconfiguration",
+  "A03 Software Supply Chain Failures",
+  "A04 Cryptographic Failures",
+  "A05 Injection",
+  "A06 Insecure Design",
+  "A07 Authentication Failures",
+  "A08 Software or Data Integrity Failures",
+  "A09 Security Logging and Alerting Failures",
+  "A10 Mishandling of Exceptional Conditions",
+]
+
+[[list]]
+id = "api"
+name = "OWASP API Security Top 10"
+edition = "2023"
+checked = 2026-12-28
+why = "the faults of machine interfaces"
+items = [
+  "API1 Broken Object Level Authorization",
+  "API2 Broken Authentication",
+  "API3 Broken Object Property Level Authorization",
+  "API4 Unrestricted Resource Consumption",
+  "API5 Broken Function Level Authorization",
+  "API6 Unrestricted Access to Sensitive Business Flows",
+  "API7 Server Side Request Forgery",
+  "API8 Security Misconfiguration",
+  "API9 Improper Inventory Management",
+  "API10 Unsafe Consumption of APIs",
+]
+
+[[list]]
+id = "oat"
+name = "OWASP Automated Threats"
+edition = "read 2026-12-28"
+checked = 2026-12-28
+why = "what bots do with functions that work as designed, such as booking"
+items = [
+  "OAT-001 Carding",
+  "OAT-002 Token Cracking",
+  "OAT-003 Ad Fraud",
+  "OAT-004 Fingerprinting",
+  "OAT-005 Scalping",
+  "OAT-006 Expediting",
+  "OAT-007 Credential Cracking",
+  "OAT-008 Credential Stuffing",
+  "OAT-009 CAPTCHA Defeat",
+  "OAT-010 Card Cracking",
+  "OAT-011 Scraping",
+  "OAT-012 Cashing Out",
+  "OAT-013 Sniping",
+  "OAT-014 Vulnerability Scanning",
+  "OAT-015 Denial of Service",
+  "OAT-016 Skewing",
+  "OAT-017 Spamming",
+  "OAT-018 Footprinting",
+  "OAT-019 Account Creation",
+  "OAT-020 Account Aggregation",
+  "OAT-021 Denial of Inventory",
+]
+
+[[list]]
+id = "agentic"
+name = "OWASP Top 10 for Agentic Applications"
+edition = "2026"
+checked = 2026-12-28
+why = "attacks on the AI agents that help to build this product, and on bots that use the machine API"
+items = [
+  "ASI01 Agent Goal Hijack",
+  "ASI02 Tool Misuse and Exploitation",
+  "ASI03 Identity and Privilege Abuse",
+  "ASI04 Agentic Supply Chain Vulnerabilities",
+  "ASI05 Unexpected Code Execution",
+  "ASI06 Memory and Context Poisoning",
+  "ASI07 Insecure Inter-Agent Communication",
+  "ASI08 Cascading Failures",
+  "ASI09 Human-Agent Trust Exploitation",
+  "ASI10 Rogue Agents",
+]
+
+[[list]]
+id = "linddun"
+name = "LINDDUN privacy threat types"
+edition = "read 2026-12-28"
+checked = 2026-12-28
+why = "harm to participants, also without a break-in"
+items = [
+  "L Linking",
+  "I Identifying",
+  "Nr Non-repudiation",
+  "D Detecting",
+  "Dd Data Disclosure",
+  "U Unawareness and Unintervenability",
+  "Nc Non-compliance",
+]
+
+[[not_applicable]]
+list = "oat"
+items = ["OAT-001", "OAT-010", "OAT-012"]
+why = "There are no payments, cards or balances"
+
+[[not_applicable]]
+list = "oat"
+items = ["OAT-003"]
+why = "There are no advertisements"
+
+[[not_applicable]]
+list = "oat"
+items = ["OAT-009"]
+why = "There is no captcha to defeat (ADR 0160)"
+
+[[not_applicable]]
+list = "oat"
+items = ["OAT-019"]
+why = "Participants have no accounts; staff accounts live at the identity provider"
+
+[[not_applicable]]
+list = "oat"
+items = ["OAT-020"]
+why = "There are no participant accounts to gather"
+
+[[not_applicable]]
+list = "attack"
+items = ["TA0011"]
+why = "Where a server that was broken into may connect to is decided by the network of the host, outside this product"
+
+[[attack]]
+id = "scan"
+actor = "outsider"
+goal = "Look for a way in"
+how = "Automatic scanning of addresses, versions and known faults, now also written and adapted by AI within hours of a disclosure"
+stopped = "Few public addresses, no version or debug page, security headers, daily check of the images against known faults"
+seen = "Findings of the proxy's firewall are counted per caller and raise one alert"
+checks = [
+  "tests/test_production_flags.py",
+  "tests/domain/test_waf_burst.py",
+  "tests/scripts/test_vulnerability_watch.py",
+  "tests/api/test_health.py",
+]
+covers = ["TA0043", "TA0042", "OAT-004", "OAT-014", "OAT-018", "A02", "API8", "API9", "TA0007"]
+
+[[attack]]
+id = "exploit-dependency"
+actor = "outsider"
+goal = "Run own code on the server"
+how = "A known fault in a library, the proxy or the base image that is not updated yet"
+stopped = "Pinned versions with weekly and immediate security updates, image without root and with a read-only file system"
+seen = "The daily vulnerability watch ranks a finding by known abuse"
+checks = [
+  "tests/scripts/test_vulnerability_watch.py",
+  "tests/scripts/test_check_pins.py",
+]
+covers = ["TA0001", "TA0002", "A03"]
+
+[[attack]]
+id = "injection"
+actor = "outsider"
+goal = "Make the application run or show what an attacker typed"
+how = "Special text in a form field, a header, an upload or an address"
+stopped = "Queries through one layer with parameters, escaped templates, strict content rules, closed lists of placeholders, a guard on exported files"
+seen = "Findings of the proxy's firewall are counted per caller and raise one alert"
+checks = [
+  "tests/domain/test_unsafe_link_schemes.py",
+  "tests/domain/test_audit_export.py",
+  "tests/domain/test_message_texts.py",
+  "tests/api/test_parameter_pollution.py",
+]
+covers = ["TA0002", "A05"]
+
+[[attack]]
+id = "guess-link"
+actor = "outsider"
+goal = "See or change somebody else's booking"
+how = "Guessing or trying many management links"
+stopped = "Links hold a long random secret, only a fingerprint is stored, unknown links are limited per caller"
+seen = "Unknown links are security events with a pseudonym of the caller"
+checks = [
+  "tests/domain/test_tokens.py",
+  "tests/api/test_unknown_link_limit.py",
+  "tests/api/test_security_events.py",
+]
+covers = ["OAT-002", "A04", "API2", "TA0006", "Dd"]
+
+[[attack]]
+id = "other-booking"
+actor = "participant"
+goal = "Reach the booking or slot of another"
+how = "Changing numbers or names in a request of their own booking"
+stopped = "The link decides which booking is meant, a new time must belong to the same service"
+seen = "A page asked for without the link it belongs to is a security event"
+checks = [
+  "tests/api/test_booking_pages.py",
+  "tests/api/test_token_confusion.py",
+  "tests/domain/test_services.py",
+]
+covers = ["API1", "API3", "A01"]
+
+[[attack]]
+id = "fill-calendar"
+actor = "bot"
+goal = "Leave no time for real participants"
+how = "Booking every free time, slowly and from many addresses, or holding times for resale"
+stopped = "Limits per caller, a hidden field for simple bots, capacity decided inside one locked transaction"
+seen = "Far more bookings than usual raises an alert, and new bookings can be cancelled together"
+checks = [
+  "tests/domain/test_booking_wave.py",
+  "tests/api/test_widget_api.py",
+]
+covers = ["OAT-005", "OAT-006", "OAT-013", "OAT-016", "OAT-021", "API6", "TA0040", "A06"]
+
+[[attack]]
+id = "overload"
+actor = "bot"
+goal = "Make the service unreachable"
+how = "Many or heavy requests until the server or the database stops"
+stopped = "Limits per caller and per client, body and time limits at the proxy, a watch on disk space. A flood of network traffic is for the host"
+seen = "The storage watch and the worker's heartbeat raise alerts; an outside uptime check sees the rest"
+checks = [
+  "tests/api/test_agent_api_call_limit.py",
+  "tests/domain/test_storage.py",
+  "tests/api/test_fault_injection_booking.py",
+]
+covers = ["OAT-015", "API4", "TA0040", "A10"]
+
+[[attack]]
+id = "scrape"
+actor = "bot"
+goal = "Collect names, hours or staffing"
+how = "Reading every page and answer automatically"
+stopped = "Public pages hold no names of participants or staff and no numbers of bookings; reads are limited"
+seen = "Limits that are hit are security events"
+checks = [
+  "tests/api/test_widget_api.py",
+  "tests/api/test_security_events.py",
+]
+covers = ["OAT-011", "TA0043", "L", "I", "D"]
+
+[[attack]]
+id = "use-our-mail"
+actor = "bot"
+goal = "Send messages in our name to others"
+how = "Booking with somebody else's address, or putting text of their own in a message"
+stopped = "Messages have a fixed layout, participants cannot add text to them, bookings are limited per caller"
+seen = "A wave of bookings raises an alert"
+checks = [
+  "tests/domain/test_message_texts.py",
+  "tests/domain/test_booking_wave.py",
+]
+covers = ["OAT-017", "API6"]
+
+[[attack]]
+id = "steal-login"
+actor = "outsider"
+goal = "Work as a member of staff"
+how = "Bought or guessed passwords, a stolen session cookie, tiring somebody with approval requests"
+stopped = "Login only at the identity provider, sessions expire and can be ended, a recent login for changes. The second factor is a setting of the provider"
+seen = "Logins and refusals are in the audit log; sessions are listed per person"
+checks = [
+  "tests/domain/test_admin_sessions.py",
+  "tests/adapters/test_oidc.py",
+  "tests/admin/test_authorization_matrix.py",
+]
+covers = ["TA0001", "TA0006", "OAT-007", "OAT-008", "A07", "API2", "TA0003"]
+
+[[attack]]
+id = "fool-staff"
+actor = "outsider"
+goal = "Make staff do it themselves"
+how = "A false mail, call or cloned voice that asks for access or an urgent change"
+stopped = "Rights per role, a recent login for changes, a message to others when a protection is reduced. The rest is training"
+seen = "A change of rights or protection is in the audit log"
+checks = [
+  "tests/domain/test_alert_delivery.py",
+  "tests/domain/test_custom_roles.py",
+]
+covers = ["TA0001", "TA0042", "ASI09"]
+
+[[attack]]
+id = "forged-delivery"
+actor = "outsider"
+goal = "Change bookings through a connection"
+how = "A false, old or repeated message in the name of the video or contact-center platform"
+stopped = "Every delivery is verified and may be used once within a short time"
+seen = "A refusal is recorded with its reason and raises an alert when it goes on"
+checks = [
+  "tests/api/test_webhook_gate.py",
+  "tests/api/test_webhooks.py",
+]
+covers = ["API10", "A08", "A07"]
+
+[[attack]]
+id = "reach-inside"
+actor = "admin"
+goal = "Use the server to reach the internal network"
+how = "Entering an internal address as the address of a connection"
+stopped = "Addresses of connections are checked at every use; a log destination may be on the own network on purpose, and only a superuser sets one"
+seen = "A refused address shows as a connection that does not work, which raises an alert"
+checks = [
+  "tests/adapters/test_guarded_transport.py",
+]
+covers = ["API7", "TA0007", "TA0008"]
+
+[[attack]]
+id = "look-around"
+actor = "staff"
+goal = "Look up people without a reason"
+how = "Opening contact details of many participants, one by one"
+stopped = "Overviews hold no contact details, each look is on request and recorded"
+seen = "Many looks within an hour raise an alert to others, and can end the session"
+checks = [
+  "tests/domain/test_activity_alert.py",
+  "tests/domain/test_participant_contact.py",
+  "tests/admin/test_privacy_sweep.py",
+]
+covers = ["TA0009", "TA0010", "Dd", "I"]
+
+[[attack]]
+id = "take-data-out"
+actor = "staff"
+goal = "Take data along to a next job"
+how = "Exports, reports and downloads"
+stopped = "Exports hold no participant data, and personal data is deleted within a day after the appointment, apart from the holds that docs/dataflow.md names"
+seen = "Every export is in the audit log"
+checks = [
+  "tests/admin/test_privacy_sweep_exports.py",
+  "tests/domain/test_audit_export.py",
+  "tests/domain/test_retention_sweep.py",
+]
+covers = ["TA0009", "TA0010", "Dd"]
+
+[[attack]]
+id = "other-organisation"
+actor = "staff"
+goal = "Read or change another organisation"
+how = "Asking for objects of another organisation by address or number"
+stopped = "One table of rights decides every request, and a second lock in the database layer refuses the row"
+seen = "A refusal by the second lock raises an alert to the platform"
+checks = [
+  "tests/admin/test_authorization_matrix.py",
+  "tests/admin/test_tenant_isolation_concurrent.py",
+  "tests/test_isolation_sweeps.py",
+]
+covers = ["A01", "API1", "API5", "TA0008"]
+
+[[attack]]
+id = "more-rights"
+actor = "staff"
+goal = "Get a higher role"
+how = "Asking for pages above their role, or widening a role of their own"
+stopped = "Rights come from one table, own roles stay within fixed bounds, roles come from the identity provider"
+seen = "Every refusal and every change of a role is in the audit log"
+checks = [
+  "tests/admin/test_authorization_matrix.py",
+  "tests/domain/test_custom_roles.py",
+  "tests/domain/test_login_service.py",
+]
+covers = ["TA0004", "A01", "API3", "API5"]
+
+[[attack]]
+id = "stay-behind"
+actor = "admin"
+goal = "Keep access after leaving"
+how = "A second account, client or login rule made beforehand"
+stopped = "Accounts live at the identity provider, clients of the machine API can be withdrawn, sessions have an end"
+seen = "New clients, roles and login rules are in the audit log; a login rule is checked again and again"
+checks = [
+  "tests/domain/test_admin_sessions.py",
+  "tests/domain/test_api_access.py",
+  "tests/domain/test_login_domain_watch.py",
+]
+covers = ["TA0003", "A07", "ASI03"]
+
+[[attack]]
+id = "remove-witness"
+actor = "admin"
+goal = "Act without anybody noticing"
+how = "First switching off the log, an alert address, the bot or the mail server, also through a configuration document"
+stopped = "Allowed, never silent: one rule for the screens and the document"
+seen = "The other targets of the same organisation or platform get the alert, whatever level they take, and who may stop getting alerts gets a last message by the old route"
+checks = [
+  "tests/domain/test_alert_delivery.py",
+  "tests/domain/test_alert_farewell.py",
+  "tests/domain/test_log_destination_service.py",
+  "tests/adapters/db/test_configuration_witness.py",
+]
+covers = ["TA0005", "TA0112", "A09"]
+
+[[attack]]
+id = "destroy"
+actor = "admin"
+goal = "Do damage on the way out"
+how = "Deleting or closing services, cancelling bookings, changing settings"
+stopped = "Deleting asks for the name typed back and is refused while something depends on it; a recent login for changes; a backup outside the reach of the portal is for the host"
+seen = "Every change is in the audit log; many changes by one planner raise an alert"
+checks = [
+  "tests/domain/test_organisations.py",
+  "tests/domain/test_closure_service.py",
+  "tests/domain/test_activity_alert.py",
+]
+covers = ["TA0040", "A06"]
+
+[[attack]]
+id = "secrets"
+actor = "admin"
+goal = "Read passwords and keys of connections"
+how = "The portal, a log, an error page or a copy of the database"
+stopped = "Secrets are stored encrypted, are never shown again on a screen and masked in the log; an export carries them under a passphrase, or readable only where the host allows it"
+seen = "A change of a secret is in the audit log"
+checks = [
+  "tests/adapters/test_secret_fields_are_sealed.py",
+  "tests/adapters/test_crypto.py",
+  "tests/test_logging.py",
+]
+covers = ["TA0006", "A04", "A02"]
+
+[[attack]]
+id = "poison-build"
+actor = "supplier"
+goal = "Get own code into every installation"
+how = "A taken-over library, build step or update"
+stopped = "Versions pinned by content, few and checked libraries, signed images, the updater refuses what is not signed"
+seen = "Pull requests show every changed version; the bill of materials is scanned"
+checks = [
+  "tests/scripts/test_check_pins.py",
+  "tests/scripts/test_updater.py",
+]
+covers = ["TA0001", "TA0002", "A03", "A08", "ASI04"]
+
+[[attack]]
+id = "mislead-agent"
+actor = "supplier"
+goal = "Let a coding agent do the work of the attacker"
+how = "Instructions hidden in an issue, a file, a page, or the answer of a tool or another agent"
+stopped = "The working agreements treat such text as data, a decision waits for a person, code of a fork waits for one too, an agent has the rights of its session only"
+seen = "Every change is a pull request with its checks"
+checks = [
+  "tests/scripts/test_decision_gate.py",
+]
+covers = ["ASI01", "ASI02", "ASI03", "ASI05", "ASI06", "ASI07", "ASI08", "ASI10"]
+
+[[attack]]
+id = "fail-open"
+actor = "outsider"
+goal = "Profit from a fault in the application"
+how = "Causing an error in the hope that a check is skipped or an error page tells too much"
+stopped = "On an error the answer is no; error pages hold a code and no detail"
+seen = "System failures raise alerts"
+checks = [
+  "tests/admin/test_fault_injection_login.py",
+  "tests/api/test_fault_injection_booking.py",
+  "tests/api/test_health.py",
+]
+covers = ["A10", "A02"]
+
+[[attack]]
+id = "privacy-by-design"
+actor = "staff"
+goal = "Harm a participant without breaking in"
+how = "Joining separate facts, keeping them too long, or using them for something else"
+stopped = "Few questions, a fixed list of personal data, deletion within a day apart from named holds, clear words before booking, the participant can cancel and correct"
+seen = "A sweep every night looks for data that should be gone and raises an alert"
+checks = [
+  "tests/domain/test_privacy.py",
+  "tests/domain/test_purge_invariant.py",
+  "tests/domain/test_retention_sweep.py",
+  "tests/api/test_correct_details.py",
+]
+covers = ["L", "I", "Nr", "D", "U", "Nc"]
+
+# An attack that somebody tried by hand. `result` is "held" or "fixed" (with the pull request);
+# what is found and not solved yet goes to a private report (SECURITY.md), never here.
+[[tried]]
+attack = "remove-witness"
+date = 2026-12-28
+by = "model"
+result = "fixed"
+note = "#1299"

@@ -9,11 +9,13 @@ from app.domain.errors import DomainError, ErrorCode
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.log_destinations import (
     AUDIT_ACTION,
+    DEFAULT_CATEGORIES,
     DeliveryError,
     DestinationDraft,
     DestinationKind,
     Reason,
 )
+from app.domain.log_events import LogCategory
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.principals import principal
@@ -309,3 +311,74 @@ async def test_a_test_line_is_refused_while_the_host_switch_is_off() -> None:
 
     assert caught.value.code is ErrorCode.LOG_SHIPPING_OFF
     assert env.tested == []
+
+
+def weakened(env: Env) -> list[tuple[str, str]]:
+    """Return the actor and detail of every signal that a protection was weakened."""
+    return [
+        (e.actor, e.detail.partition(",at:")[0])
+        for e in env.uow.state.audit
+        if e.action == "protection.weakened"
+    ]
+
+
+async def running(env: Env, **changes: object) -> int:
+    created = await env.service.create(SUPER, draft(**changes), TOKEN)
+    await env.service.set_enabled(SUPER, created.id or 0, True)
+    return created.id or 0
+
+
+async def test_switching_a_destination_off_raises_a_signal(env: Env) -> None:
+    destination = await running(env)
+    await env.service.set_enabled(SUPER, destination, False)
+
+    assert weakened(env) == [("sub-super", f"what:log_destination.{destination}.disabled")]
+    await env.service.delete(SUPER, destination)  # it was off already: nothing more is lost
+    assert len(weakened(env)) == 1
+
+
+async def test_deleting_a_running_destination_raises_a_signal(env: Env) -> None:
+    destination = await running(env)
+    await env.service.delete(SUPER, destination)
+
+    assert weakened(env) == [("sub-super", f"what:log_destination.{destination}.deleted")]
+
+
+@pytest.mark.parametrize(
+    ("change", "secret"),
+    [
+        ({"categories": frozenset({LogCategory.SYSTEM})}, None),  # the audit trail left out
+        ({"min_level": "critical"}, None),
+        ({"address": "https://elsewhere.example.org/collector"}, None),
+        ({"index": "elsewhere"}, None),
+        ({"source": "elsewhere"}, None),
+        ({"include_trace": False}, None),
+        ({"include_diagnostic": False}, None),
+        ({}, "another-token-0123456789"),
+    ],
+)
+async def test_a_running_destination_that_gets_less_or_points_elsewhere_raises_a_signal(
+    env: Env, change: dict[str, object], secret: str | None
+) -> None:
+    everything = {"include_trace": True, "include_diagnostic": True}
+    destination = await running(env, **everything)
+    await env.service.update(SUPER, destination, draft(**{**everything, **change}), secret)
+
+    assert weakened(env) == [("sub-super", f"what:log_destination.{destination}.changed")]
+
+
+async def test_a_harmless_change_or_one_to_a_stopped_destination_raises_no_signal(
+    env: Env,
+) -> None:
+    created = await env.service.create(SUPER, draft(), TOKEN)
+    await env.service.update(SUPER, created.id or 0, draft(address="https://b.example.org"), None)
+    await env.service.set_enabled(SUPER, created.id or 0, True)
+    more = frozenset({*DEFAULT_CATEGORIES, LogCategory.AUTHZ})
+    await env.service.update(
+        SUPER,
+        created.id or 0,
+        draft(name="B", address="https://b.example.org", categories=more, min_level="debug"),
+        None,
+    )
+
+    assert weakened(env) == []

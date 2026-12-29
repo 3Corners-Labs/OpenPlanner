@@ -52,6 +52,7 @@ from app.domain.flow_check import FLOW_EVENT
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
 from app.domain.participant_contact import PROOF_EVENT
+from app.domain.protection_watch import PROTECTION_WEAKENED
 from app.domain.public_address import EVENT as ADDRESS_EVENT
 from app.domain.request_log import request_fields
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
@@ -95,6 +96,7 @@ SOURCE_LABELS: dict[str, str] = {
     WAF_BURST: "admin.alerts.source.waf_burst",
     PROOF_EVENT: "admin.alerts.source.contact_proof",
     MISUSE_EVENT: "admin.alerts.source.api_misuse",
+    PROTECTION_WEAKENED: "admin.alerts.source.protection_weakened",
 }
 """What an alert is about, per action; the group-level ones name the group."""
 
@@ -123,6 +125,7 @@ OWN_TEXTS: dict[str, str] = {
     WAF_BURST: "admin.alerts.text.waf_burst",
     PROOF_EVENT: "admin.alerts.text.contact_proof",
     MISUSE_EVENT: "admin.alerts.text.api_misuse",
+    PROTECTION_WEAKENED: "admin.alerts.text.protection_weakened",
 }
 """Actions whose sentence is the alert's own rather than the reason's label."""
 

@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from app.domain.admin import AdminService
+from app.domain.alert_model import AlertChannelKind, AlertTarget
 from app.domain.api_clients import ApiClient
 from app.domain.audit import Outcome
 from app.domain.authorization import Role
@@ -195,6 +196,22 @@ def test_service_needs_at_least_one_locale(uow: InMemoryUnitOfWork) -> None:
 
 
 # --- deleting (ADR 0084 point 4) -------------------------------------------------------------
+
+
+async def test_deleting_an_organisation_with_alert_targets_tells_the_platforms_targets(
+    service: OrganisationService, uow: InMemoryUnitOfWork
+) -> None:
+    async with uow.locked() as tx:
+        address = "ops@voorbeeld.nl"
+        await tx.add_alert_target(AlertTarget(None, 1, AlertChannelKind.EMAIL, address))
+    await service.delete(SUPER, "demo", "Demo-ACME")
+
+    event = uow.state.audit[-1]
+    assert (event.action, event.reason, event.organisation) == (
+        "protection.weakened",
+        "alert_target_weakened",
+        None,
+    )
 
 
 async def test_superuser_deletes_an_empty_organisation_by_typing_its_name(

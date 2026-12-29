@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from app.domain.alert_delivery import TEST_ALERT
+from app.domain.alert_farewell import LAST_ALERT
 from app.domain.alert_model import AlertTarget, RenderedAlert
 from app.domain.alerts import (
     BOOKING_WAVE_EVENT,
@@ -20,6 +21,7 @@ from app.domain.alerts import (
     Alert,
     AlertLevel,
 )
+from app.i18n import Translator, load_catalogues
 
 LEVEL_KEYS: dict[AlertLevel, str] = {
     AlertLevel.INFO: "alert.message.level.info",
@@ -90,6 +92,14 @@ def compose_alert(
     if alert.action == TEST_ALERT:
         subject = gettext("alert.message.test.subject")
         lines = [gettext("alert.message.test.text")]
+    elif alert.action == LAST_ALERT:
+        subject = gettext("alert.message.last.subject")
+        lines = [
+            gettext("alert.message.last.text"),
+            gettext("alert.message.last.when", time=when),
+        ]
+        if alert.organisation:
+            lines.append(gettext("alert.message.organisation", organisation=alert.organisation))
     else:
         subject = gettext("alert.message.subject", level=level, action=alert.action)
         lines = [
@@ -118,13 +128,17 @@ def alert_composer(
     """Return ``compose(alert, target, suppressed, locale)`` for the notifier and the test alert.
 
     ``gettext`` is ``Translator.gettext`` (locale first); times are shown in ``timezone``
-    (``ADMIN_TIMEZONE``).
+    (``ADMIN_TIMEZONE``). The last message to who may stop getting the alerts keeps the shipped
+    words: an administrator could otherwise reword it into nothing first (ADR 0162).
     """
     zone = ZoneInfo(timezone)
+    shipped = Translator(load_catalogues()).gettext
 
     def compose(alert: Alert, target: AlertTarget, suppressed: int, locale: str) -> RenderedAlert:
+        words: Gettext = shipped if alert.action == LAST_ALERT else gettext
+
         def translate(key: str, **params: object) -> str:
-            return gettext(locale, key, **params)
+            return words(locale, key, **params)
 
         when = alert.since.astimezone(zone).strftime("%Y-%m-%d %H:%M")
         return compose_alert(

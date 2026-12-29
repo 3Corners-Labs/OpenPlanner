@@ -1,0 +1,106 @@
+# 0162. Weakening a protection is never silent, and who approves a heavy change
+
+Status: accepted (2026-12-28), requested by the product owner in the conversation of 2026-12-28.
+Partly built: steps 0 and 1; steps 2 to 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
+destinations) and ADR 0156 (signals). Reopens decision B5 of ADR 0039 and point 9 of ADR 0100 (no
+second approver, no step-up per action), which stay in force until steps 3 and 4 are built.
+
+## Context
+
+An installation has administrators with far-reaching rights. The product owner asked how a
+dissatisfied administrator, or somebody with a stolen session, is noticed, who gets the alarm and
+who approves. Two answers were given in the conversation:
+
+- The alarm goes to the person who did the installation, and to at least a second person.
+- The approver can turn out to be the same person, when an installation chooses that.
+
+Three facts limit what software can do here:
+
+- Whoever wants to act unseen first takes the witnesses away. Every such change was in the
+  audit log, but a log that nobody reads at that moment warns nobody.
+- The person who installed may be a contractor who leaves, or the one the alarm is about.
+- Software sees two accounts, not two people. One person can hold both.
+
+## Decision
+
+1. **Taking a witness away is allowed and never silent, step 1.** Staff change and platforms move,
+   so nothing is refused. The signal `protection.weakened` is raised when somebody
+   - switches off or deletes a running log destination, or changes it so that its platform gets
+     fewer lines or another platform gets them;
+   - removes an alert target or limits it to outages, also by deleting its organisation;
+   - replaces or removes the bot that posts the alerts in Webex spaces;
+   - changes or removes the mail server that alerts travel by, the platform's or an
+     organisation's own.
+
+   One rule decides it (`app/domain/protection_watch.py`), for the portal's screens and for a
+   configuration document (ADR 0099) from the portal, the machine API and the host. The signal
+   goes to the targets of the organisation or the platform it is about, also one that takes
+   outages only: this message is about the alerts themselves. An organisation's signal reaches
+   the platform's targets when none of its own works, as every alert does (ADR 0082).
+2. **Who loses the alerts hears it last and at once, step 1.** Whoever may stop getting the
+   alerts gets a message straight from the change, whatever level they take: the removed target,
+   the spaces of a replaced bot, the addresses behind a changed mail server. The route is taken
+   before the change and used after it (`app/domain/alert_farewell.py`), so the message goes
+   through the old bot or the old mail server, and a refused change tells nobody.
+   Its words are the shipped ones: a changed text in the portal does not change them, otherwise an
+   administrator could first reword the message into nothing. A message that
+   fails never holds back the change; the failure is on record. Two
+   cases have no last message: a change made on the host, where no channel is available, and
+   an organisation that is deleted, whose alerts end with it. The signal is raised in both.
+3. **Each change is a signal of its own, step 1.** It names which protection, how and when, so a
+   harmless change never holds back the message about the next one for `alert_repeat_hours`. Many
+   changes in one organisation do not push another's signal out of what the notifier reads: for
+   this signal it reads far more events than for the others.
+4. **Two confirmed recipients, step 2.** The first superuser to log in is proposed as the first
+   recipient of the platform's alerts; a second is asked for. A recipient counts once they followed
+   the link in a test message, and is asked again after a period. An installation with fewer than
+   two confirmed recipients shows a finding on *System status*, and the go-live checklist asks for
+   both. Nothing is blocked: an installation must stay operable when a person leaves.
+5. **A real login before a heavy change, step 3.** For the rights of a superuser, identity
+   providers, log destinations, alert targets and the export of the configuration, the provider is
+   asked to log the person in anew (`prompt=login`, `max_age=0`, as ADR 0158 does), because a live
+   single sign-on session otherwise answers by itself.
+6. **Two modes of approval, step 4.** An installation chooses one, and the log always says which:
+   - *Two people:* the change waits for another superuser. The same account is refused, and so is
+     another account with the same email address. That two accounts are two people is a promise of
+     the organisation; its identity provider and the contract carry it.
+   - *One administrator:* the change waits for a period, every recipient is told and can stop it.
+     It is recorded as approved without a second person, and is never called four eyes.
+
+   Going from *two people* to *one administrator* needs the approval of the second person.
+   An emergency closure never waits: there a delay does more harm than a mistake.
+
+## Settings
+
+None in step 1. The signal cannot be switched off, as with every signal of ADR 0156. Steps 2 and 4
+bring their settings (the period after which a recipient is asked again, the waiting time, the
+mode) in the pull request that builds them.
+
+**Fixed on purpose:** which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
+out would switch a protection off, and that is never a portal setting (ADR 0042).
+
+## Build status
+
+| Step | What | PR | State |
+|---|---|---|---|
+| 0 | ADR accepted | #1299 | merged |
+| 1 | The signal `protection.weakened` for log destinations, alert targets, the alerts' bot and mail server; a last message to who loses the alerts | #1299 | merged |
+| 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | | planned |
+| 3 | A real login before a heavy change | | planned |
+| 4 | Two modes of approval: two people, or one administrator with a waiting period | | planned |
+
+## Consequences
+
+- An administrator with bad intentions is seen, not stopped. The message is only worth something
+  when it reaches a person who is not that administrator, which is why step 2 follows.
+- An installation without any alert target sends nothing; the portal and the log still show it.
+- When mail itself does not work, only a Webex space, the log and the log destinations tell it.
+  Step 2 brings the check that a recipient can still be reached.
+- Somebody with access to the host is outside the reach of this decision.
+- A form that changes several fields of the platform's mail server raises a signal per field and
+  sends one last message. An admin waits at most 15 seconds for a mail server that is dead.
+- An ordinary change of a running destination, such as a new token, raises the signal too. That is
+  one message for a rare change, and the price of having no gap.
+- The waiting period helps against a stolen account, because its owner can stop the change. It does
+  not help against the only administrator; there only a log outside their reach does.
+- No migration and no new dependency.
