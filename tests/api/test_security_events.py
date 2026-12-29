@@ -88,6 +88,12 @@ async def test_ordinary_bad_input_is_not_a_security_event(site: Site) -> None:
     assert await site.security_events() == []
 
 
+async def test_an_unknown_link_of_an_alert_recipient_is_a_security_event(site: Site) -> None:
+    await site.client.get("/alerts/confirm/" + "0" * 64)
+    event = _only(await site.security_events())
+    assert (event.action, event.reason) == ("token.rejected", "unknown_management_link")
+
+
 async def test_an_unknown_management_link_is_a_security_event(site: Site) -> None:
     response = await site.client.get("/b/guessed-token")
 

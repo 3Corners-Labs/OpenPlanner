@@ -81,6 +81,16 @@ async def _too_many_unknown_links(request: Request) -> Response:
     return _rate_limited_response(request)
 
 
+async def refuse_unknown_link(
+    request: Request, reason: str = UNKNOWN_MANAGEMENT_LINK
+) -> Response | None:
+    """Count and report a link that matched nothing; return the 429 of a caller over the bound."""
+    if count_unknown_link(request):
+        return await _too_many_unknown_links(request)
+    await report(request, TOKEN_REJECTED, reason)
+    return None
+
+
 JSON_ROUTES = frozenset(
     {
         "/b/m/{public_ref}/call/token",
@@ -114,12 +124,12 @@ async def domain_error_page(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, DomainError):  # pragma: no cover - registered for DomainError only
         raise TypeError("expected a DomainError")
     if exc.code in _LINK_MISSES and request.url.path.startswith(MANAGEMENT_LINK_PREFIX):
-        if count_unknown_link(request):
-            return await _too_many_unknown_links(request)
-        reason = (
-            UNKNOWN_MANAGEMENT_LINK if exc.code is ErrorCode.BOOKING_NOT_FOUND else LINK_REQUIRED
+        missed = exc.code is ErrorCode.BOOKING_NOT_FOUND
+        limited = await refuse_unknown_link(
+            request, UNKNOWN_MANAGEMENT_LINK if missed else LINK_REQUIRED
         )
-        await report(request, TOKEN_REJECTED, reason)
+        if limited is not None:
+            return limited
     if exc.code in _NOT_FOUND:
         return _page(request, 404, "error.not_found.title", "error.not_found.text")
     return _page(request, status_for(exc), "error.title", ERROR_KEYS[exc.code])

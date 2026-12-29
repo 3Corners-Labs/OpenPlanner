@@ -40,7 +40,7 @@ jobs:
     env:
       # Same image and tag as the accessibility job of ci.yml; Renovate updates both.
       # renovate: datasource=docker depName=mcr.microsoft.com/playwright
-      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.64.1-noble
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.1-noble
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

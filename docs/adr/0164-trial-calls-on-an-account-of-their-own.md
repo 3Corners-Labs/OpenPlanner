@@ -91,7 +91,7 @@ platform's meeting sites have no other.
 | Step | What | PR | State |
 |---|---|---|---|
 | 0 | ADR | #1303 | merged |
-| 1 | Points 1, 2, 3a, 3b and 4 to 8: the two settings, the account on the booking (migration 0137), site and lock on the meeting, the refusal, the new trial call, the group check and the webhooks of the trial account, the video on the trial page | #1303 | merged |
+| 1 | Points 1, 2, 3a, 3b and 4 to 8: the two settings, the account on the booking (migration 0138), site and lock on the meeting, the refusal, the new trial call, the group check and the webhooks of the trial account, the video on the trial page | #1303 | merged |
 | 2 | Point 3c: end the trial meeting when a second participant is reported | | planned |
 | 3 | The lock on every trial call, also on the group's own host, once a person has seen it work on a real site | | planned |
 | 4 | A Guest-to-Guest Service App of its own as the trial account, for production | | planned |
@@ -113,7 +113,7 @@ platform's meeting sites have no other.
   may both get in; step 2 closes that.
 - A new trial call deletes the one it replaces at once. When that fails, the old meeting stays
   until its planned end; only the same participant has its link.
-- Migration 0137 adds one nullable column and is reversible. After going back to an older
+- Migration 0138 adds one nullable column and is reversible. After going back to an older
   version, a trial meeting still open on the trial account is not deleted by us and ends at its
   planned time.
 - The trial page may load a video of our own address (`media-src 'self'`) when it shows one, and

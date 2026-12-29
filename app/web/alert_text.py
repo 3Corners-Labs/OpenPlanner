@@ -3,14 +3,14 @@
 A fixed layout with i18n text blocks (ADR 0009: no editable template): the level, what the
 alert is about (its action code), the reason code, the organisation and group slugs, since
 when, how many reports were counted since the last message, the version and a link into the
-portal. Never a name, address, note, join link or token: an alert holds none of those.
+portal. Never a name, address, note, join link or token: an alert holds none of those. The test
+alert alone holds a link with a token, by which its recipient confirms (ADR 0162).
 """
 
 from collections.abc import Callable
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from app.domain.alert_delivery import TEST_ALERT
 from app.domain.alert_farewell import LAST_ALERT
 from app.domain.alert_model import AlertTarget, RenderedAlert
 from app.domain.alerts import (
@@ -33,6 +33,8 @@ LEVEL_KEYS: dict[AlertLevel, str] = {
 Gettext = Callable[..., str]
 
 
+CONFIRM_PATH = "/alerts/confirm"
+"""The public page where a recipient confirms; the token follows it (ADR 0162)."""
 STATUS_PATH = "/admin/settings"
 """Where *System status* lives; the worker alert leads there."""
 
@@ -89,10 +91,7 @@ def compose_alert(
         when: The alert's start, formatted at the edge.
     """
     level = gettext(LEVEL_KEYS[alert.level])
-    if alert.action == TEST_ALERT:
-        subject = gettext("alert.message.test.subject")
-        lines = [gettext("alert.message.test.text")]
-    elif alert.action == LAST_ALERT:
+    if alert.action == LAST_ALERT:
         subject = gettext("alert.message.last.subject")
         lines = [
             gettext("alert.message.last.text"),
@@ -117,32 +116,67 @@ def compose_alert(
         gettext("alert.message.link", link=link),
         gettext("alert.message.version", version=version),
     ]
-    text = "\n".join(lines)
-    markdown = f"**{subject}**\n\n" + "\n\n".join(lines)
-    return RenderedAlert(subject, text, markdown)
+    return _rendered(subject, lines)
 
 
-def alert_composer(
-    gettext: Callable[..., str], base_url: str, version: str, timezone: str
-) -> Callable[[Alert, AlertTarget, int, str], RenderedAlert]:
-    """Return ``compose(alert, target, suppressed, locale)`` for the notifier and the test alert.
+def _rendered(subject: str, lines: list[str]) -> RenderedAlert:
+    """Return the message of ``lines`` as plain text and as markdown for a space."""
+    return RenderedAlert(subject, "\n".join(lines), f"**{subject}**\n\n" + "\n\n".join(lines))
 
-    ``gettext`` is ``Translator.gettext`` (locale first); times are shown in ``timezone``
-    (``ADMIN_TIMEZONE``). The last message to who may stop getting the alerts keeps the shipped
-    words: an administrator could otherwise reword it into nothing first (ADR 0162).
+
+class AlertComposer:
+    """Writes the alerts and the question to a recipient out (``AlertWriter``).
+
+    The last message to who may stop getting the alerts and the question whether they arrive
+    keep the shipped words: an administrator could otherwise reword them into nothing first
+    (ADR 0162).
+
+    Args:
+        gettext: ``Translator.gettext`` (locale first).
+        base_url: The portal's public address, for the links.
+        version: The running version.
+        timezone: The zone times are shown in (``ADMIN_TIMEZONE``).
     """
-    zone = ZoneInfo(timezone)
-    shipped = Translator(load_catalogues()).gettext
 
-    def compose(alert: Alert, target: AlertTarget, suppressed: int, locale: str) -> RenderedAlert:
-        words: Gettext = shipped if alert.action == LAST_ALERT else gettext
+    def __init__(
+        self, gettext: Callable[..., str], base_url: str, version: str, timezone: str
+    ) -> None:
+        """Store the parts and load the shipped words."""
+        self._gettext = gettext
+        self._base_url = base_url
+        self._version = version
+        self._zone = ZoneInfo(timezone)
+        self._shipped = Translator(load_catalogues()).gettext
+
+    def __call__(
+        self, alert: Alert, target: AlertTarget, suppressed: int, locale: str
+    ) -> RenderedAlert:
+        """Return ``alert`` for ``target`` in ``locale``."""
+        words: Gettext = self._shipped if alert.action == LAST_ALERT else self._gettext
 
         def translate(key: str, **params: object) -> str:
             return words(locale, key, **params)
 
-        when = alert.since.astimezone(zone).strftime("%Y-%m-%d %H:%M")
+        when = alert.since.astimezone(self._zone).strftime("%Y-%m-%d %H:%M")
         return compose_alert(
-            alert, target, suppressed, translate, base_url=base_url, version=version, when=when
+            alert,
+            target,
+            suppressed,
+            translate,
+            base_url=self._base_url,
+            version=self._version,
+            when=when,
         )
 
-    return compose
+    def question(self, token: str, locale: str) -> RenderedAlert:
+        """Return the test alert with the link that confirms its recipient."""
+        link = f"{self._base_url.rstrip('/')}{CONFIRM_PATH}/{token}?lang={locale}"
+        return _rendered(
+            self._shipped(locale, "alert.message.test.subject"),
+            [
+                self._shipped(locale, "alert.message.test.text"),
+                self._shipped(locale, "alert.message.test.confirm", link=link),
+                self._shipped(locale, "alert.message.test.again"),
+                self._shipped(locale, "alert.message.version", version=self._version),
+            ],
+        )

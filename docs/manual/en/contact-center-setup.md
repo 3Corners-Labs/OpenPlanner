@@ -271,8 +271,9 @@ For a Webex space:
    token is stored encrypted and never shown again.
 4. Under **Add an address**, choose **Kind** **Webex space**, enter the space's id under
    **Address or room id**, choose under **From** which alerts, and choose **Add**.
-5. Choose **Send a test alert** next to the address. The portal says *The test alert was sent.*
-   and the message is in the space; if not, check the bot's token and the room id.
+5. Choose **Send a test alert** next to the address. The portal says that the test alert was sent
+   and the message is in the space. Open the link in that message and choose **Confirm**. If there
+   is no message, check the bot's token and the room id.
 
 An alert holds only codes, the organisation, the group, the time and a link into the portal,
 never participants' data. More on repeating and counting is in [the organisation's Integrations](organisation-integrations.md).

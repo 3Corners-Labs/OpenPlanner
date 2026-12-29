@@ -35,7 +35,7 @@ lint:
 # the target to this. The pinned shellcheck from PyPI, so CI and every laptop run the same
 # version without Docker.
 # renovate: datasource=pypi depName=shellcheck-py
-SHELLCHECK_VERSION := 0.11.0.1
+SHELLCHECK_VERSION := 0.12.0.1
 shellcheck:
 	set -- .claude/skills/*/scripts/*.sh; [ -e "$$1" ] || [ -L "$$1" ] || set --; \
 	uvx --from shellcheck-py==$(SHELLCHECK_VERSION) shellcheck scripts/*.sh scripts/updater/*.sh deploy/proxy/*.sh deploy/keycloak/*.sh .githooks/* "$$@"

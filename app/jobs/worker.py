@@ -131,7 +131,7 @@ from app.keys import (
 )
 from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_watch, request_work
-from app.web.alert_text import alert_composer
+from app.web.alert_text import AlertComposer
 from app.web.digest_text import compose_digest
 from app.web.fallback_text import SpaceTexts
 
@@ -545,7 +545,7 @@ async def run_with(
             settings.webex_api_base_url,
             request_log,
         ),
-        alert_composer(
+        AlertComposer(
             Translator(load_catalogues(), CachedTextOverrides(uow)).gettext,
             settings.public_base_url,
             version,
@@ -554,6 +554,7 @@ async def run_with(
         lambda: timedelta(hours=live.settings.alert_repeat_hours),
         lambda: timedelta(hours=live.settings.signal_open_hours),
         lambda: live.settings.alert_events_read,
+        lambda: timedelta(days=live.settings.alert_recipient_confirm_days),
     )
     # ADR 0117 point 16: the digest mails of the usage reports, to staff who hold reports.view.
     digest_texts = Translator(load_catalogues(), CachedTextOverrides(uow))

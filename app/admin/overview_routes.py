@@ -39,6 +39,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.db.maintenance import graded_storage
 from app.adapters.heartbeat import read_heartbeat
 from app.admin.address_view import address_problem
+from app.admin.alert_routes import alert_service
 from app.admin.alerts import AlertView, alert_views, read_alerts
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
@@ -621,6 +622,28 @@ async def _status(request: Request, locale: RequestLocale, principal: Principal)
     if storage is not None:
         # A low or full disk comes before the quiet rows, like the other problems below.
         rows.insert(2 if storage.tone != "success" else len(rows), storage)
+    recipients = (
+        await alert_service(request).coverage(principal)
+        if can(Permission.SETTINGS_PLATFORM_MANAGE)
+        else None
+    )
+    if recipients and recipients.lacking:
+        # ADR 0162 point 4: a warning about the installation must reach a person, and a second.
+        # After every row that says something is broken, so it never pushes one out of view.
+        broken = [place for place, row in enumerate(rows) if row.tone == "danger"]
+        rows.insert(
+            max([1, *broken]) + 1,
+            StatusRow(
+                _("admin.overview.widget.status.recipients"),
+                _(
+                    "admin.overview.widget.status.recipients.lacking",
+                    confirmed=recipients.confirmed,
+                    needed=recipients.needed,
+                ),
+                "warning",
+                "/admin/integrations#alerts",
+            ),
+        )
     if plaintext_mail:
         # An error is shown before the quiet rows, so the default row count never hides it.
         rows.insert(

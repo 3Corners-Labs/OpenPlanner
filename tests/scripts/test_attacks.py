@@ -142,6 +142,9 @@ def test_an_assignment_names_the_attack_and_where_findings_go(
     assert "test_configuration_witness.py" in text
     assert "SECURITY.md" in text
     assert attacks.main(["brief", "ghost"]) == 2
+    refused = capsys.readouterr().err
+    assert "no attack is called ghost" in refused
+    assert "compared" not in refused  # that is the watch's message
 
 
 def test_doc_prints_the_overview(capsys: pytest.CaptureFixture[str]) -> None:

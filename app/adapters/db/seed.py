@@ -47,6 +47,8 @@ from app.adapters.db.models import (
 from app.adapters.db.seed_usage import usage_example_cells
 from app.adapters.db.service_flows import ensure_default_flows_in
 from app.adapters.db.uow import SqlUnitOfWork, locked_session
+from app.domain.alert_model import AlertChannelKind, AlertTarget
+from app.domain.alert_recipients import new_question
 from app.domain.authorization import Scope
 from app.domain.booking import Booking, BookingStatus, ChangeReason, Contact, Slot
 from app.domain.capacity import CapacityPool, PoolMode
@@ -97,6 +99,8 @@ CHAT_TASK_PREFIX = "seed-conversation-"
 (ADR 0123 step 7c). The id is made unique per seeding by the booking's reference (a task is found by
 its id, and a reseed must not leave two bookings with one), no platform holds it, and the
 end-to-end specs stub what the page sends."""
+ALERT_RECIPIENT = "beheer@example.org"
+"""The recipient of the platform's alerts whose confirm page the page checks open."""
 JOURNEY_HOST = "proefhost@example.org"
 """Video host of the journey team: a made-up address, so the team offers video and the trial
 call without a Webex Service App; the simulator stands in for Webex."""
@@ -429,6 +433,23 @@ async def seed_closure_examples(
         journeys=journeys,
         demo_agenda=_agenda_path(demo, demo_day),
     )
+
+
+async def seed_alert_question(engine: AsyncEngine, now: datetime) -> str:
+    """Ask an example recipient of the platform's alerts; return the token of its link (ADR 0162).
+
+    The recipient is created once; every run asks it anew, because only the run that makes a
+    link can know it.
+    """
+    async with SqlUnitOfWork(engine).locked() as tx:
+        targets = await tx.alert_targets_of(None)
+        target = next((t for t in targets if t.address == ALERT_RECIPIENT), None)
+        if target is None:
+            new = AlertTarget(None, None, AlertChannelKind.EMAIL, ALERT_RECIPIENT, "outage")
+            target = replace(new, id=await tx.add_alert_target(new))
+        asked, token = new_question(target, now)
+        await tx.save_alert_question(asked)
+    return token
 
 
 async def seed_flow_examples(engine: AsyncEngine) -> FlowExamples:

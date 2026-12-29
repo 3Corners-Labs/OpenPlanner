@@ -206,7 +206,7 @@ from app.keys import (
 )
 from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_services, request_work
-from app.web.alert_text import alert_composer
+from app.web.alert_text import AlertComposer
 from app.web.authz_labels import ROLE_LABELS
 from app.web.call_labels import agent_start_label
 from app.web.conversation_opening import conversation_opening
@@ -1012,12 +1012,13 @@ def create_app(
                 live().webex_api_base_url,
                 request_log,
             ),
-            alert_composer(
+            AlertComposer(
                 app.state.translator.gettext,
                 settings.public_base_url,
                 settings.app_version,
                 settings.admin_timezone,
             ),
+            lambda: timedelta(days=live().alert_recipient_confirm_days),
             app.state.bot_tokens,
         )
         # ADR 0082 point 11: a group admin ends a fallback by hand; the worker switches it.

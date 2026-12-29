@@ -2585,6 +2585,14 @@ class Transaction(Protocol):
         """Store a new alert target and return its id."""
         ...
 
+    async def alert_target_by_question(self, question_hash: str) -> AlertTarget | None:
+        """Return the target whose open question hashes to ``question_hash`` (ADR 0162)."""
+        ...
+
+    async def save_alert_question(self, target: AlertTarget) -> None:
+        """Store when a target was asked and answered, and its open question (ADR 0162)."""
+        ...
+
     async def delete_alert_target(self, target_id: int) -> None:
         """Remove an alert target and what was sent to it."""
         ...

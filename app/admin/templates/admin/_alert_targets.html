@@ -5,17 +5,33 @@
     <h2 id="alerts-heading">{{ _("admin.alerts.targets.title") }}</h2>
     <p class="card__lead">{{ _("admin.alerts.targets.lead") }}</p>
   </div>
+  {% if alerts.coverage %}
+  <div class="notice{% if alerts.coverage.lacking %} notice--warning{% endif %}">
+    <p>{{ _("admin.alerts.recipients.count", confirmed=alerts.coverage.confirmed, needed=alerts.coverage.needed) }}{% if alerts.coverage.lacking %} {{ _("admin.alerts.recipients.lacking") }}{% endif %}</p>
+    <p>{{ _("admin.alerts.recipients.people") }}</p>
+    {% if alerts.proposal %}
+    <form class="inline-form" method="post" action="{{ alerts.action }}/targets">
+      <p>{{ _("admin.alerts.recipients.proposal") }} <strong>{{ alerts.proposal }}</strong></p>
+      <input type="hidden" name="kind" value="email">
+      <input type="hidden" name="min_level" value="warning">
+      <input type="hidden" name="address" value="{{ alerts.proposal }}">
+      <button type="submit" class="button button--secondary">{{ _("admin.alerts.recipients.proposal_add") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
   {% if alerts.targets %}
   <div class="table-scroll" role="region" aria-label="{{ _("admin.alerts.targets.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.alerts.targets.title") }}</caption>
-    <thead><tr><th scope="col">{{ _("admin.alerts.target.kind") }}</th><th scope="col">{{ _("admin.alerts.target.address") }}</th><th scope="col">{{ _("admin.alerts.target.level") }}</th><th scope="col"><span class="visually-hidden">{{ _("admin.actions") }}</span></th></tr></thead>
+    <thead><tr><th scope="col">{{ _("admin.alerts.target.kind") }}</th><th scope="col">{{ _("admin.alerts.target.address") }}</th><th scope="col">{{ _("admin.alerts.target.level") }}</th><th scope="col">{{ _("admin.alerts.target.state") }}</th><th scope="col"><span class="visually-hidden">{{ _("admin.actions") }}</span></th></tr></thead>
     <tbody>
       {% for t in alerts.targets %}
       <tr>
-        <th scope="row">{{ t.kind }}</th>
+        <th scope="row" class="nowrap">{{ t.kind }}</th>
         <td><code>{{ t.address }}</code></td>
         <td>{{ t.level }}</td>
+        <td><span class="chip chip--{{ t.tone }}">{{ t.state }}</span>{% if t.until %} {{ _("admin.alerts.target.state.until", time=t.until) }}{% endif %}</td>
         <td>
           <form class="inline-form" method="post" action="{{ alerts.action }}/targets/{{ t.id }}/test">
             <button type="submit" class="button button--quiet">{{ _("admin.alerts.target.test") }}<span class="visually-hidden"> {{ t.address }}</span></button>

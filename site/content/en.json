@@ -774,7 +774,7 @@
       "The superuser picks the channel in the portal: stable, or release candidate for a test environment.",
       "Install a new version with one click in the portal, or let the installation do it by itself.",
       "The host verifies the signature of every image before the update; an unsigned image does not run.",
-      "Renovate keeps dependencies current weekly, security updates at once; a PR older than 14 days raises an alert.",
+      "Renovate keeps dependencies current weekly, and proposes a fix at once for a known vulnerability in a package we use directly; a PR older than 14 days raises an alert.",
       "Database migrations run automatically and can always be rolled back."
     ],
     "items": [
@@ -1194,7 +1194,7 @@
         "summary": "You can check what is inside an image and that the image comes from this repository.",
         "built": [
           "Dependencies pinned with hashes; only actively maintained packages with a licence from a fixed list; every choice described.",
-          "Renovate keeps dependencies current weekly, security updates at once; a weekly check fails when that stalls.",
+          "Renovate keeps dependencies current weekly, and proposes a fix at once for a known vulnerability in a package we use directly; a weekly check fails when that stalls.",
           "Every image is signed keyless with cosign; every release carries CycloneDX SBOMs of the app image and the proxy image.",
           "The image runs as an ordinary user with a read-only file system.",
           "A pull request from another repository never merges by itself: the product owner reads it first."

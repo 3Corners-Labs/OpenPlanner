@@ -1,4 +1,4 @@
-"""Migration 0137 (ADR 0164): a booking remembers the account that holds its trial call."""
+"""Migration 0138 (ADR 0164): a booking remembers the account that holds its trial call."""
 
 import sqlite3
 from contextlib import closing
@@ -16,12 +16,12 @@ def _columns(path: Path) -> set[str]:
 
 
 def test_the_column_comes_and_goes(alembic_config: Config, tmp_path: Path) -> None:
-    start_at(alembic_config, "0136")
+    start_at(alembic_config, "0137")
     path = tmp_path / "migrate.db"
     before = _columns(path)
 
-    command.upgrade(alembic_config, "0137")
+    command.upgrade(alembic_config, "0138")
     assert _columns(path) - before == {"trial_host_email"}
 
-    command.downgrade(alembic_config, "0136")
+    command.downgrade(alembic_config, "0137")
     assert _columns(path) == before

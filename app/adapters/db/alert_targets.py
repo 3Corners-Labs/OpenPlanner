@@ -6,7 +6,7 @@ id, never participant data; a delivery the streak token, times and counters.
 
 from typing import Protocol
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.models import AlertDeliveryRow, AlertTargetRow
@@ -22,7 +22,14 @@ class _Transaction(Protocol):
 def _target(row: AlertTargetRow) -> AlertTarget:
     """Map a target row to the domain."""
     return AlertTarget(
-        row.id, row.organisation_id, AlertChannelKind(row.kind), row.address, row.min_level
+        row.id,
+        row.organisation_id,
+        AlertChannelKind(row.kind),
+        row.address,
+        row.min_level,
+        row.confirmed_at,
+        row.asked_at,
+        row.question_hash,
     )
 
 
@@ -55,10 +62,37 @@ class AlertTargetQueries:
             kind=target.kind.value,
             address=target.address,
             min_level=target.min_level,
+            confirmed_at=target.confirmed_at,
+            asked_at=target.asked_at,
+            question_hash=target.question_hash,
         )
         self._session.add(row)
         await self._session.flush()
         return row.id
+
+    async def alert_target_by_question(
+        self: _Transaction, question_hash: str
+    ) -> AlertTarget | None:
+        """Return the target whose open question hashes to ``question_hash``.
+
+        One row and no other: the public page that asks acts for no organisation yet (ADR 0138).
+        """
+        row = await self._session.scalar(
+            select(AlertTargetRow).where(AlertTargetRow.question_hash == question_hash)
+        )
+        return _target(row) if row else None
+
+    async def save_alert_question(self: _Transaction, target: AlertTarget) -> None:
+        """Store when ``target`` was asked and answered, and the hash of its open question."""
+        await self._session.execute(
+            update(AlertTargetRow)
+            .where(AlertTargetRow.id == target.id)
+            .values(
+                confirmed_at=target.confirmed_at,
+                asked_at=target.asked_at,
+                question_hash=target.question_hash,
+            )
+        )
 
     async def delete_alert_target(self: _Transaction, target_id: int) -> None:
         """Remove a target; its deliveries go with it (``ON DELETE CASCADE``, and here too)."""

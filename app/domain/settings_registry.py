@@ -1258,6 +1258,17 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=168,
     ),
     S(
+        "alert_recipient_confirm_days",
+        K.INT,
+        180,
+        _C,
+        T.OPERATIONS,
+        "A recipient of the alerts counts as confirmed this many days after it followed the link "
+        "in a test alert; it is asked again in the last tenth of them (ADR 0162).",
+        minimum=30,
+        maximum=365,
+    ),
+    S(
         "signal_open_hours",
         K.INT,
         24,

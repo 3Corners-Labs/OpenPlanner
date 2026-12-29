@@ -38,6 +38,7 @@ SETTING_LABELS: dict[str, str] = {
     "integration_probe_timeout_seconds": "settings.field.integration_probe_timeout_seconds.label",
     "contact_center_check_session_days": "settings.field.contact_center_check_session_days.label",
     "alert_repeat_hours": "settings.field.alert_repeat_hours.label",
+    "alert_recipient_confirm_days": "settings.field.alert_recipient_confirm_days.label",
     "alert_events_read": "settings.field.alert_events_read.label",
     "api_misuse_alert_minutes": "settings.field.api_misuse_alert_minutes.label",
     "signal_open_hours": "settings.field.signal_open_hours.label",

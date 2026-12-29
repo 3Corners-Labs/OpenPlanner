@@ -11210,6 +11210,90 @@ msgstr "OpenPlanner: testmelding"
 msgid "alert.message.test.text"
 msgstr "Dit is een testmelding. Komt deze aan, dan krijgt dit adres de meldingen van OpenPlanner."
 
+msgid "alert.message.test.confirm"
+msgstr "Bevestig dat u dit leest: open deze link en kies Bevestigen. {link}"
+
+msgid "alert.message.test.again"
+msgstr "De link werkt één keer en een beperkte tijd. Na een periode vragen wij het opnieuw."
+
+msgid "alert.confirm.title"
+msgstr "Krijgt u de meldingen van OpenPlanner?"
+
+msgid "alert.confirm.text"
+msgstr "Een beheerder heeft dit adres ingesteld voor meldingen over storingen en beveiliging. Bevestig dat ze hier aankomen en dat iemand ze leest."
+
+msgid "alert.confirm.not_you"
+msgstr "Verwacht u deze meldingen niet? Bevestig dan niet, en vertel het de beheerder van uw organisatie."
+
+msgid "alert.confirm.submit"
+msgstr "Bevestigen"
+
+msgid "alert.confirm.done.title"
+msgstr "Bedankt, dit adres is bevestigd"
+
+msgid "alert.confirm.done.text"
+msgstr "OpenPlanner weet nu dat de meldingen hier aankomen. Na een periode vragen wij het opnieuw. U kunt deze pagina sluiten."
+
+msgid "alert.confirm.gone.title"
+msgstr "Deze link werkt niet meer"
+
+msgid "alert.confirm.gone.text"
+msgstr "De link is al gebruikt, vervangen door een nieuwere of te oud. Is het adres nog niet bevestigd, vraag de beheerder dan om een nieuwe testmelding."
+
+msgid "admin.alerts.target.state"
+msgstr "Bevestigd"
+
+msgid "admin.alerts.target.state.unconfirmed"
+msgstr "Nog niet bevestigd"
+
+msgid "admin.alerts.target.state.asked"
+msgstr "Wacht op antwoord"
+
+msgid "admin.alerts.target.state.confirmed"
+msgstr "Bevestigd"
+
+msgid "admin.alerts.target.state.lapsed"
+msgstr "Bevestiging verlopen"
+
+msgid "admin.alerts.target.state.until"
+msgstr "tot {time}"
+
+msgid "admin.alerts.recipients.count"
+msgstr "Bevestigde ontvangers: {confirmed} van de {needed}."
+
+msgid "admin.alerts.recipients.lacking"
+msgstr "Stuur een testmelding en laat de ontvanger de link in dat bericht openen."
+
+msgid "admin.alerts.recipients.people"
+msgstr "Kies twee verschillende mensen. OpenPlanner ziet twee adressen, niet of er twee mensen achter zitten."
+
+msgid "admin.alerts.recipients.proposal"
+msgstr "Voorstel, de eerste superuser die inlogde:"
+
+msgid "admin.alerts.recipients.proposal_add"
+msgstr "Dit adres toevoegen"
+
+msgid "admin.overview.widget.status.recipients"
+msgstr "Ontvangers van meldingen"
+
+msgid "admin.overview.widget.status.recipients.lacking"
+msgstr "{confirmed} van de {needed} bevestigd"
+
+msgid "admin.settings.recipients.title"
+msgstr "Ontvangers van meldingen"
+
+msgid "admin.settings.recipients.open"
+msgstr "Adressen voor meldingen openen"
+
+msgid "admin.settings.recipients.chip"
+msgstr "Te weinig"
+
+msgid "log.event.alert.recipient_confirmed"
+msgstr "Ontvanger van meldingen bevestigd"
+
+msgid "settings.field.alert_recipient_confirm_days.label"
+msgstr "Bevestiging van een ontvanger geldt (dagen)"
+
 msgid "admin.alerts.targets.title"
 msgstr "Meldingen aan beheerders"
 
@@ -11277,13 +11361,13 @@ msgid "admin.alerts.bot.no_key"
 msgstr "Een bot-token kan pas worden bewaard als de installatie een sleutel voor geheimen heeft (SETTINGS_ENCRYPTION_KEY)."
 
 msgid "admin.done.alert_target_added"
-msgstr "Het adres voor meldingen is toegevoegd."
+msgstr "Het adres voor meldingen is toegevoegd. Stuur een testmelding, zodat de ontvanger het kan bevestigen."
 
 msgid "admin.done.alert_target_removed"
 msgstr "Het adres voor meldingen is verwijderd."
 
 msgid "admin.done.alert_test_sent"
-msgstr "De testmelding is verstuurd."
+msgstr "De testmelding is verstuurd. De ontvanger bevestigt met de link in dat bericht."
 
 msgid "admin.done.alert_test_failed"
 msgstr "De testmelding kon niet worden verstuurd. Controleer het mailkanaal of het token van de bot en het ruimte-id."
