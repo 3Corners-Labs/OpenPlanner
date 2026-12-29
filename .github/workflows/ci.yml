@@ -48,8 +48,10 @@ jobs:
     runs-on: ubuntu-26.04
     # Every test but the authorisation matrix sweeps, with the coverage gates (ADR 0058).
     # About 18800 tests: pytest alone took 36 to 42 minutes on 2026-12-21 and several runs were cancelled
-    # at the old limit of 45. A run that takes 60 is a reason to make the suite faster, not this longer.
-    timeout-minutes: 60
+    # at the old limit of 45, and in December several ran 50 to 59 minutes against the limit of 60, which put
+    # them out of the merge queue. The product owner raised it to 90 on 2026-12-29; the merge queue waits as
+    # long (check_response_timeout_minutes in .github/guardrails.json). Making the suite faster stays the aim.
+    timeout-minutes: 90
     permissions:
       contents: read
       pull-requests: read   # the release notes step reads the pull request's title and description
@@ -371,9 +373,9 @@ jobs:
   # The suite grows with every admin page: pages x 3 widths x 3 browsers x 2 locales. In one job it took
   # 20 minutes in early November, 45 with the call page's specs, and 58.6 minutes (1,670 tests, the
   # Playwright step alone) in the merge-queue run of pull request 851, which the queue put out
-  # because required checks have 60 minutes there. So each browser runs as its own job, in parallel,
-  # with its own stack and seed: about a third of the time each. The three together are exactly
-  # `npm test`. The job `e2e` below carries the name of the required check
+  # because required checks had 60 minutes there (90 since 2026-12-29). So each browser runs as its
+  # own job, in parallel, with its own stack and seed: about a third of the time each. The three
+  # together are exactly `npm test`. The job `e2e` below carries the name of the required check
   # (.github/guardrails.json) and is the id that `deprecations` waits for.
   e2e-browser:
     name: "accessibility: ${{ matrix.browser }}"
