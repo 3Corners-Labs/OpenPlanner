@@ -294,14 +294,11 @@ async def save_settings(
 ) -> Response:
     """Switch the API and its documentation on or off; on lets every enabled client in again."""
     form = await read_form(request, locale)
-    enabled = form.text("enabled") == "on"
-    service = api_access(request)
-    if enabled and not (await service.settings()).enabled:
-        require_proven_login(request)
-    changed = await service.save_settings(
+    changed = await api_access(request).save_settings(
         context.principal,
-        enabled=enabled,
+        enabled=form.text("enabled") == "on",
         docs_public=form.text("docs_public") == "on",
+        before_enabling=lambda: require_proven_login(request),
     )
     return redirect_done(_url(), "saved" if changed else "unchanged")
 

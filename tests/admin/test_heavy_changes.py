@@ -5,11 +5,13 @@ laptop still gets, so it opens the portal but none of these changes.
 """
 
 from datetime import timedelta
+from typing import Any
 
 import pytest
 from fastapi.routing import APIRoute
 
 from app.admin.authz import Proof, RequirePermission
+from app.domain.api_access import ApiAccessService
 from app.domain.authorization import Permission
 from app.web.route_dependencies import all_routes, dependants
 from tests.support.admin_site import (
@@ -293,3 +295,24 @@ async def test_waiting_until_the_limit_is_enough(site: Site) -> None:
     assert (await post_form(site, TARGETS, TARGET)).status_code == 303
     site.clock.advance(timedelta(seconds=1))
     assert goes_to_provider(await post_form(site, TARGETS, TARGET))
+
+
+async def test_the_api_switched_off_meanwhile_is_not_switched_on_without_a_real_login(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await site.login_as(SUPER)
+    await post_form(site, "/admin/api/settings", {"enabled": "on"})
+    await site.login_through_sso(SUPER)
+    await site.age_login("/admin/api")
+    await site.login_through_sso(SUPER)
+    service: ApiAccessService = site.app.state.api_access
+    save = service.save_settings
+
+    async def switched_off_first(*args: Any, **values: Any) -> list[str]:
+        await save(SUPER, enabled=False, docs_public=False)
+        return await save(*args, **values)
+
+    monkeypatch.setattr(service, "save_settings", switched_off_first)
+
+    assert goes_to_provider(await post_form(site, "/admin/api/settings", {"enabled": "on"}))
+    assert (await service.settings()).enabled is False
