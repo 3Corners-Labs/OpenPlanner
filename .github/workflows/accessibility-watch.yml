@@ -35,8 +35,9 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/sources"
           get() {
-            curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 60 \
-              -H 'Accept: application/json' -o "$RUNNER_TEMP/sources/$1" "$2"
+            curl --fail --silent --show-error --location --proto '=https' --retry 2 --max-time 40 \
+              -H 'Accept: application/json' -o "$RUNNER_TEMP/sources/$1" "$2" \
+              || { echo "::error::$2 cannot be read"; exit 1; }
           }
           get series.json https://api.w3.org/specification-series/wcag
           get wcag.json https://api.w3.org/specifications/WCAG22/versions/latest

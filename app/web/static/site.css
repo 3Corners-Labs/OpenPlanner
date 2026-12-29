@@ -251,11 +251,10 @@ h2 {
   list-style: none;
 }
 
-/* Targets at least 24x24 px (WCAG 2.5.8). */
 .language-switcher a {
   display: inline-block;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: var(--booking-target);
+  min-height: var(--booking-target);
   padding: var(--booking-space-s);
   border-radius: var(--booking-radius-small);
 }
@@ -452,7 +451,7 @@ main > .notice {
 }
 
 .button--large {
-  min-height: 52px;
+  min-height: calc(var(--booking-target) + var(--booking-space-s));
   padding: var(--booking-space-s) var(--booking-space-l);
   font-size: 1.1rem;
 }
@@ -1104,9 +1103,9 @@ a.calendar__day:focus-visible {
 }
 
 .contact-block__link {
-  display: inline-block;
-  min-height: 24px;
-  padding-block: var(--booking-space-xs);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--booking-target);
   overflow-wrap: anywhere;
 }
 
