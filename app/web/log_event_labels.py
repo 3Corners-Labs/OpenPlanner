@@ -23,6 +23,7 @@ LOG_EVENT_LABELS: dict[str, str] = {
     "proxy.waf.finding": "log.event.proxy.waf.finding",
     "waf.burst": "log.event.waf.burst",
     "alert.delivery_failed": "log.event.alert.delivery_failed",
+    "alert.recipient_confirmed": "log.event.alert.recipient_confirmed",
     "webhook.subscription_gap": "log.event.webhook.subscription_gap",
     "webhook.organisation_registered": "log.event.webhook.organisation_registered",
     "webhook.previous_secrets_removed": "log.event.webhook.previous_secrets_removed",

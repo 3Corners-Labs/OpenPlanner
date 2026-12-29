@@ -6,7 +6,7 @@ email address or a Webex room id.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -36,6 +36,11 @@ class AlertTarget:
         address: The email address, or the Webex room id.
         min_level: The least urgent level it gets: ``warning`` or ``outage`` (an
             ``AlertLevel`` value; kept a string so this module needs nothing of the alerts).
+        confirmed_at: When the recipient last said that the alerts arrive (ADR 0162), ``None``
+            while it never did.
+        asked_at: When it was last asked, ``None`` while it never was.
+        question_hash: SHA-256 of the token in the open question's link; the token itself is
+            in the message only.
     """
 
     id: int | None
@@ -43,6 +48,9 @@ class AlertTarget:
     kind: AlertChannelKind
     address: str
     min_level: str = "warning"
+    confirmed_at: datetime | None = None
+    asked_at: datetime | None = None
+    question_hash: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         """Validate the address for its kind and the level."""
@@ -51,6 +59,12 @@ class AlertTarget:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "address")
         if self.min_level not in TARGET_LEVELS:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "min_level")
+
+    @property
+    def mailbox(self) -> tuple[AlertChannelKind, str]:
+        """Where it delivers, for comparing: capitals make no other mailbox, but another room."""
+        email = self.kind is AlertChannelKind.EMAIL
+        return self.kind, self.address.casefold() if email else self.address
 
 
 @dataclass(frozen=True)

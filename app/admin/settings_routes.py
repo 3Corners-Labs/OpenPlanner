@@ -65,6 +65,7 @@ from app.adapters.db.rotation import rotation_status
 from app.adapters.live_settings import LiveSettings
 from app.adapters.settings_report import SettingState
 from app.admin.address_view import address_view
+from app.admin.alert_routes import alert_service
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
@@ -525,6 +526,10 @@ async def render_tab(
             "load": await load_view(request, locale, current.load_p95_warn_ms),
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context, current),
+            # ADR 0162: only for who may read and change the addresses.
+            "recipients": await alert_service(request).coverage(context.principal)
+            if manage
+            else None,
             "identity": await identity_view(
                 request,
                 locale,

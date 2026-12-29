@@ -1,5 +1,7 @@
 """Moving the mail server that alerts travel by is never silent (ADR 0162)."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain.admin import AdminService
@@ -10,6 +12,7 @@ from app.domain.channel_service import ChannelSettingsService
 from app.domain.channel_settings import SmtpSecurity, SmtpSettings
 from app.domain.channels import ChannelKind
 from app.domain.errors import DomainError
+from app.domain.settings_registry import BY_KEY
 from app.domain.settings_service import SettingsService
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeAlertSenders
@@ -89,6 +92,30 @@ async def test_the_platforms_mail_server_tells_who_travels_by_it(env: Env) -> No
 
     assert env.told == [PLATFORM]
     assert env.signals.count(("alert_mail_changed", None)) == 2
+
+
+async def test_a_confirmation_ends_with_the_route_it_came_by(env: Env) -> None:
+    async with env.uow.locked() as tx:
+        (stored,) = [t for t in await tx.alert_targets_of(None) if t.kind is AlertChannelKind.EMAIL]
+        await tx.save_alert_question(
+            replace(stored, confirmed_at=NOW, asked_at=NOW, question_hash="f" * 64)
+        )
+
+    await env.settings.change(SUPER, "smtp_port", "2525")
+
+    async with env.uow.read() as tx:
+        (now,) = [t for t in await tx.alert_targets_of(None) if t.id == stored.id]
+    assert (now.confirmed_at, now.asked_at, now.question_hash) == (None, None, None)
+
+
+async def test_a_reset_to_the_same_value_tells_nobody(env: Env) -> None:
+    async with env.uow.locked() as tx:
+        await tx.save_platform_setting("smtp_port", BY_KEY["smtp_port"].default, NOW, None)
+
+    assert await env.settings.reset(SUPER, "smtp_port")
+
+    assert env.told == []
+    assert env.signals == []
 
 
 async def test_another_setting_or_a_refused_change_tells_nobody(env: Env) -> None:

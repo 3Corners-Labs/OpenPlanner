@@ -21,12 +21,15 @@ from fastapi.responses import Response
 from app.admin.authz import AdminContext, RequirePermission
 from app.admin.channel_fields import integrations_url
 from app.admin.forms import raise_refusal, read_form, redirect_done
-from app.admin.pages import Locale, SameOrigin
+from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.domain.alert_delivery import AlertTargetService
 from app.domain.alert_model import TARGET_LEVELS, AlertChannelKind
+from app.domain.alert_recipients import (
+    RecipientState,
+)
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError
-from app.i18n import BoundGettext
+from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -51,6 +54,13 @@ LEVEL_LABELS: dict[str, str] = {
     "warning": "admin.alerts.target.level.warning",
     "outage": "admin.alerts.target.level.outage",
 }
+STATE_LABELS: dict[RecipientState, tuple[str, str]] = {
+    RecipientState.UNCONFIRMED: ("admin.alerts.target.state.unconfirmed", "warning"),
+    RecipientState.ASKED: ("admin.alerts.target.state.asked", "accent"),
+    RecipientState.CONFIRMED: ("admin.alerts.target.state.confirmed", "success"),
+    RecipientState.LAPSED: ("admin.alerts.target.state.lapsed", "warning"),
+}
+"""Label and tone per state of a recipient (ADR 0162)."""
 
 
 def alert_service(request: Request) -> AlertTargetService:
@@ -70,29 +80,44 @@ def _action(organisation: str | None) -> str:
 
 
 async def alert_view(
-    request: Request, gettext: BoundGettext, principal: Principal, organisation: str | None
+    request: Request, locale: RequestLocale, principal: Principal, organisation: str | None
 ) -> dict[str, object]:
     """Return the alert card of the scope: its targets, whether a bot is set, the form choices.
 
     The address is shown to who may manage it: it is an administrator's own address or a room
-    id, never a participant's.
+    id, never a participant's. The platform's card also says how many recipients confirmed, and
+    while that is too few it proposes the first superuser's address (ADR 0162).
     """
+    _ = locale.gettext
     service = alert_service(request)
     targets = await service.targets(principal, organisation)
-    return {
-        "action": _action(organisation),
-        "targets": [
+    rows = []
+    for t in targets:
+        state, until = service.check.state(t)
+        label, tone = STATE_LABELS[state]
+        rows.append(
             {
                 "id": t.id,
-                "kind": gettext(KIND_LABELS[t.kind]),
+                "kind": _(KIND_LABELS[t.kind]),
                 "address": t.address,
-                "level": gettext(LEVEL_LABELS[t.min_level]),
+                "level": _(LEVEL_LABELS[t.min_level]),
+                "state": _(label),
+                "tone": tone,
+                "until": admin_moment(request, locale, until)
+                if until and state is RecipientState.CONFIRMED
+                else "",
             }
-            for t in targets
-        ],
+        )
+    # The finding is about the platform's recipients only.
+    coverage = service.check.coverage(targets) if organisation is None else None
+    return {
+        "action": _action(organisation),
+        "targets": rows,
+        "coverage": coverage,
+        "proposal": await service.proposal(principal) if coverage and coverage.lacking else None,
         "has_bot": await service.has_bot(principal, organisation),
-        "kinds": [(k.value, gettext(KIND_LABELS[k])) for k in AlertChannelKind],
-        "levels": [(level, gettext(LEVEL_LABELS[level])) for level in TARGET_LEVELS],
+        "kinds": [(k.value, _(KIND_LABELS[k])) for k in AlertChannelKind],
+        "levels": [(level, _(LEVEL_LABELS[level])) for level in TARGET_LEVELS],
     }
 
 

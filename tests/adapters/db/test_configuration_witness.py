@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.adapters.db.models import AlertTargetRow, AuditEventRow, LogDestinationRow, OrganisationRow
@@ -121,11 +121,15 @@ async def test_a_target_that_a_document_removes_gets_a_last_message(
 async def test_a_target_limited_to_outages_raises_the_signal_and_stays(
     installation: AsyncEngine,
 ) -> None:
+    async with AsyncSession(installation) as session, session.begin():
+        await session.execute(update(AlertTargetRow).values(confirmed_at=NOW))
     body = {"platform": {"alert_targets": {"email": {ADDRESS: "outage"}}}}
     signals, told = await applied(installation, body)
 
     assert signals == [("alert_target_weakened", None)]
     assert told == []
+    async with AsyncSession(installation) as session:  # the route is the same one
+        assert set(await session.scalars(select(AlertTargetRow.confirmed_at))) == {NOW}
 
 
 async def test_deleting_the_organisation_tells_the_platform_once(
@@ -160,11 +164,15 @@ async def test_a_mail_server_that_a_document_moves_is_told_by_the_old_route(
 async def test_the_platforms_mail_server_carries_the_alerts_of_organisations_too(
     installation: AsyncEngine,
 ) -> None:
+    async with AsyncSession(installation) as session, session.begin():
+        await session.execute(update(AlertTargetRow).values(confirmed_at=NOW))
     body = {"platform": {"settings": {"smtp_host": "mail.elsewhere.example"}}}
     signals, told = await applied(installation, body)
 
     assert signals == [("alert_mail_changed", None)]
     assert told == [(ADDRESS, "alert_mail_changed")] * 2
+    async with AsyncSession(installation) as session:  # confirmed by the route that is gone
+        assert set(await session.scalars(select(AlertTargetRow.confirmed_at))) == {None}
 
 
 async def test_two_losses_in_one_document_are_two_alerts_and_one_message(

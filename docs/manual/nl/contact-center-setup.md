@@ -281,9 +281,9 @@ een Webex-ruimte. Voor een Webex-ruimte:
    **Opslaan**. Het token wordt versleuteld bewaard en nooit meer getoond.
 4. Kies onder **Adres toevoegen** de **Soort** **Webex-ruimte**, vul bij **Adres of ruimte-id**
    het id van de ruimte in, kies bij **Vanaf** welke meldingen, en kies **Toevoegen**.
-5. Kies **Testmelding sturen** bij het adres. Het portaal meldt *De testmelding is verstuurd.*
-   en het bericht staat in de ruimte; zo niet, controleer dan het token van de bot en het
-   ruimte-id.
+5. Kies **Testmelding sturen** bij het adres. Het portaal meldt dat de testmelding is verstuurd
+   en het bericht staat in de ruimte. Open de link in dat bericht en kies **Bevestigen**. Komt er
+   geen bericht, controleer dan het token van de bot en het ruimte-id.
 
 Een melding bevat alleen codes, de organisatie, de groep, het tijdstip en een link naar het
 portaal, nooit gegevens van deelnemers. Meer over herhalen en tellen staat in

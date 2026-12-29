@@ -880,6 +880,8 @@ class Settings(BaseSettings):
     signal_open_hours: int = Field(default=24, ge=1, le=168)
     # ADR 0158: how many of the newest events per kind the alerts are worked out from.
     alert_events_read: int = Field(default=200, ge=50, le=2000)
+    # ADR 0162: how long a recipient's word that the alerts arrive counts before it is asked again.
+    alert_recipient_confirm_days: int = Field(default=180, ge=30, le=365)
     # ADR 0158: one signal per machine client per this many minutes for a leaked credential.
     api_misuse_alert_minutes: int = Field(default=60, ge=5, le=1440)
 

@@ -147,7 +147,7 @@ WIDGETS: tuple[Widget, ...] = (
         Permission.SETTINGS_PLATFORM_VIEW,
         WidgetScope.PLATFORM,
         (View.LIST,),
-        default_rows=7,
+        default_rows=8,
         live=True,
         available=True,
     ),

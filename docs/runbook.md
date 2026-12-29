@@ -846,6 +846,24 @@ certificate source or domain:
 |---|---|---|---|---|
 | (none yet) | | | | |
 
+### Go-live check of the alert recipients (ADR 0162)
+
+Before the first real participant, and again when one of them leaves:
+
+1. Name two people who get the platform's alerts. They are different people, and at least one of
+   them is not the administrator who does the daily work: an alert can be about that person.
+2. Add both under *Platform → Integrations → Alerts to administrators*. The page proposes the
+   first superuser who logged in.
+3. Choose **Send a test alert** for each. Each opens the link in the message and chooses
+   **Confirm**. The page then says *Confirmed recipients: 2 of 2*.
+4. Write the two names in the go-live record. OpenPlanner sees two addresses, not two people.
+
+*System status* and the overview show a warning while fewer than two are confirmed. A recipient is
+asked again before `alert_recipient_confirm_days` (180) are over. Nothing stops working when nobody
+answers, so read the warning. "The link no longer works": it was used, replaced by a newer test, or
+is older than a tenth of the period; send a new test alert. After a change of the mail server or
+the bot, every recipient on that route confirms again.
+
 ## The trial booking of a test group (ADR 0139)
 
 `python -m app.cli flow-check` books a test group as a participant and says which step failed,
@@ -4180,7 +4198,7 @@ caller by pseudonym (`client:<16 hex>`), never by IP address:
 | *Verzoek geweigerd*, `cross_site` / `origin_mismatch` | a form post from another site (CSRF attempt), or a proxy that rewrites `Origin` | check the proxy if it comes from all callers |
 | *Inloggen*, outcome denied, `invalid_state` / `invalid_token` / `nonce_mismatch` | a failed admin login | one: an expired login tab; many from one caller: an attack on the login |
 | *Onbekende sleutel of link*, `unknown_token` | a bearer token on the machine API that matches nothing | many: token guessing; check the API clients |
-| *Onbekende sleutel of link*, `unknown_management_link` | a `/b/...` link that matches no booking | one per caller is normal (purged or mistyped link); a stream from one caller is link guessing |
+| *Onbekende sleutel of link*, `unknown_management_link` | a `/b/...` link that matches no booking, or an `/alerts/confirm/...` link that no longer works | one per caller is normal (purged or mistyped link); a stream from one caller is link guessing |
 
 **Far more bookings than usual** (`booking.wave`, ADR 0160). A service got more new bookings in
 24 hours than `booking_wave_factor` times its usual day (the median of the 28 days before) and

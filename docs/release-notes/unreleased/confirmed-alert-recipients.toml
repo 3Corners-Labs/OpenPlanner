@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Een testmelding bevat nu een link waarmee de ontvanger bevestigt dat de meldingen aankomen. Zijn er minder dan twee ontvangers van het platform bevestigd, dan staat dat op Systeemstatus; na 180 dagen vraagt OpenPlanner het opnieuw. Na deze update zijn alle adressen nog niet bevestigd: stuur elk een testmelding."
+en = "A test alert now holds a link by which the recipient confirms that the alerts arrive. While fewer than two recipients of the platform are confirmed, System status says so; after 180 days OpenPlanner asks again. After this update no address is confirmed yet: send each a test alert."

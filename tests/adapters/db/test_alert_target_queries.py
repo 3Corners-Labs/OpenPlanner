@@ -1,5 +1,7 @@
 """SQL queries of alert targets and deliveries (ADR 0082 point 9)."""
 
+from dataclasses import replace
+
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.seed import seed_demo
@@ -33,6 +35,27 @@ async def test_targets_and_deliveries_round_trip_and_go_together(engine: AsyncEn
     async with uow.read() as tx:
         assert await tx.alert_delivery_states() == []
         assert [t.id for t in await tx.all_alert_targets()] == [platform]
+
+
+async def test_a_question_is_stored_and_found_by_its_hash_only(engine: AsyncEngine) -> None:
+    uow = SqlUnitOfWork(engine)
+    async with uow.locked() as tx:
+        first = await tx.add_alert_target(
+            AlertTarget(None, None, AlertChannelKind.EMAIL, "a@voorbeeld.nl")
+        )
+        await tx.add_alert_target(AlertTarget(None, None, AlertChannelKind.EMAIL, "b@voorbeeld.nl"))
+        (stored, _) = await tx.all_alert_targets()
+        assert (stored.confirmed_at, stored.asked_at, stored.question_hash) == (None, None, None)
+        await tx.save_alert_question(
+            replace(stored, confirmed_at=NOW, asked_at=NOW, question_hash="f" * 64)
+        )
+    async with uow.read() as tx:
+        found = await tx.alert_target_by_question("f" * 64)
+        assert await tx.alert_target_by_question("e" * 64) is None
+        (_, other) = await tx.all_alert_targets()
+    assert found is not None
+    assert (found.id, found.confirmed_at, found.asked_at) == (first, NOW, NOW)
+    assert other.confirmed_at is None
 
 
 async def test_deleting_an_organisation_deletes_its_sealed_records(engine: AsyncEngine) -> None:

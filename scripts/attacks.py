@@ -346,10 +346,14 @@ def main(argv: list[str] | None = None, run: Runner = run_gh) -> int:
     if args.command == "doc":
         sys.stdout.write(doc(register))
         return 0
-    try:
-        if args.command == "brief":
+    if args.command == "brief":
+        try:
             sys.stdout.write(brief(register, args.attack))
-            return 0
+        except ValueError as error:
+            sys.stderr.write(f"{error}; docs/attacks/README.md lists the names\n")
+            return 2
+        return 0
+    try:
         now = published(args.sources)
     except (OSError, ValueError, KeyError, TypeError) as error:
         sys.stderr.write(f"stopped, nothing is compared or written: {error}\n")

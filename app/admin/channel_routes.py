@@ -410,7 +410,7 @@ async def _form_page(
                 + connection.errors
             ),
             "done": forms.done_message(request, _),
-            "alerts": await alert_view(request, _, context.principal, org),
+            "alerts": await alert_view(request, locale, context.principal, org),
             "webex": await webex_view(request, locale, context, org, webex, tz),
             "contact_center": await connection_view(request, locale, context, org, connection, tz),
         },

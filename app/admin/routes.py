@@ -889,7 +889,7 @@ async def integrations(
             ),
             "checks": checks,
             "health": connections,
-            "alerts": await alert_view(request, locale.gettext, context.principal, None),
+            "alerts": await alert_view(request, locale, context.principal, None),
         },
     )
 
