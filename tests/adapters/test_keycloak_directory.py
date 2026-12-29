@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from app.adapters.keycloak_directory import KeycloakDirectory
+from app.adapters.keycloak_directory import ENTITLEMENTS_ATTRIBUTE, KeycloakDirectory
 from app.domain.staff_directory import DirectoryError, NewStaffMember, StaffAction
 
 ADMIN_URL = "http://kc.test/admin/realms/openplanner"
@@ -88,7 +88,7 @@ async def test_it_creates_a_person_without_a_password() -> None:
     server.routes[("GET", "/users/u-9")] = httpx.Response(200, json={**USER, "id": "u-9"})
 
     created = await directory(server).create_user(
-        NewStaffMember("olaf@example.test", "Olaf", "Org")
+        NewStaffMember("olaf@example.test", "Olaf", "Org"), ["b", "a"]
     )
 
     assert created.id == "u-9"
@@ -100,6 +100,8 @@ async def test_it_creates_a_person_without_a_password() -> None:
     assert body["username"] == body["email"] == "olaf@example.test"
     assert body["requiredActions"] == ["UPDATE_PASSWORD", "VERIFY_EMAIL"]
     assert "credentials" not in body
+    # The rights are in the same call: an account without them never exists.
+    assert body["attributes"] == {ENTITLEMENTS_ATTRIBUTE: ["a", "b"]}
 
 
 async def test_an_address_in_use_is_a_conflict() -> None:
@@ -107,7 +109,7 @@ async def test_an_address_in_use_is_a_conflict() -> None:
     server.routes[("POST", "/users")] = httpx.Response(409)
 
     with pytest.raises(DirectoryError) as caught:
-        await directory(server).create_user(NewStaffMember("olaf@example.test", "Olaf", "Org"))
+        await directory(server).create_user(NewStaffMember("olaf@example.test", "Olaf", "Org"), [])
 
     assert caught.value.code == "conflict"
 
@@ -250,7 +252,7 @@ async def test_the_user_name_is_sent_apart_from_the_address() -> None:
     server.routes[("GET", "/users/u-9")] = httpx.Response(200, json={**USER, "id": "u-9"})
     new = NewStaffMember("olaf@example.test", "Olaf", "Org", "olaf.org@demo.openplanner.internal")
 
-    await directory(server).create_user(new)
+    await directory(server).create_user(new, [])
 
     post = next(r for r in server.requests if r.method == "POST" and r.url.path.endswith("/users"))
     body = json.loads(post.content)

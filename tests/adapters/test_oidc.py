@@ -5,6 +5,7 @@ import hashlib
 import json
 import time
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote_plus, urlsplit
@@ -998,3 +999,35 @@ def test_only_a_verified_plausible_email_claim_becomes_the_login_address(
     found = login_claims({"sub": "u1", **claims}, MAPPING, log_lockout=False)
     assert found.email == expected
     assert "voorbeeld.nl" not in repr(found)
+
+
+ASKED = datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("auth_time", "accepted"),
+    [
+        (1_700_000_000, True),
+        (1_700_000_000 - 60, True),  # the clock difference the token checks allow
+        (1_700_000_000 - 61, False),  # single sign-on: the login was earlier
+        (None, False),
+        ("yesterday", False),
+        (True, False),
+        (10**30, False),
+    ],
+)
+async def test_a_login_that_must_be_real_needs_a_fresh_auth_time(
+    oidc: OidcIdentityProvider, provider: FakeProvider, auth_time: object, accepted: bool
+) -> None:
+    """ADR 0158."""
+    provider.claims["auth_time"] = auth_time
+    start = await oidc.start_login(REDIRECT, fresh=True)
+    provider.nonce = start.nonce
+    answer = {"code": "c", "redirect_uri": REDIRECT, "code_verifier": start.code_verifier}
+
+    if accepted:
+        await oidc.finish_login(**answer, nonce=start.nonce, authenticated_after=ASKED)
+        return
+    with pytest.raises(IdentityError) as caught:
+        await oidc.finish_login(**answer, nonce=start.nonce, authenticated_after=ASKED)
+    assert (caught.value.code, caught.value.subject) == ("login_not_proven", "user-1")

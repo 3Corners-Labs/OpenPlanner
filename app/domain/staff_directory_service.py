@@ -14,18 +14,22 @@ passed on.
                                          than the admin; the own address always
     send_reset(principal, subject)       staff.reset_password
     pending(principal)                   staff.view, invited people who never logged in
+    first_administrator(client, ...)     the operations client's invitation (ADR 0159)
+    administrator_state(organisation)    whether that administrator logged in yet
     state()                              whether the directory works, for System status
     retired_suffixes()                   replaced platform suffixes and who still carries them
     release_unused_suffixes()            let go of the ones nobody carries (the worker)
 """
 
+import asyncio
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from app.domain.admin import AdminService, record_change, require
+from app.domain.admin import AdminService, record_change, record_client_action, require
 from app.domain.audit import Outcome
 from app.domain.authorization import (
+    ApiScope,
     Grant,
     Permission,
     Principal,
@@ -38,9 +42,11 @@ from app.domain.entitlements import Directory, parse_entitlements
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import normalise_email
 from app.domain.login_domains import accounts_carrying, domain_of, on_suffix
+from app.domain.organisations import organisation_by_slug
 from app.domain.ports import Clock, StaffDirectory, UnitOfWork
 from app.domain.staff_directory import (
     AddressChange,
+    AdministratorState,
     DirectoryError,
     DirectoryRefusal,
     DirectoryState,
@@ -79,6 +85,10 @@ _LINK_SENT = "directory.email_link_sent"
 
 _ERROR_FIELDS = {"conflict": "email"}
 """The input a provider failure is about: a conflict is the address someone else has."""
+
+
+_REFUSED_INVITATIONS = frozenset({ErrorCode.ORGANISATION_IN_USE, ErrorCode.STAFF_ADDRESS_IN_USE})
+"""Refusals of ``first_administrator`` for the audit log: what a leaked secret would run into."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +152,9 @@ class StaffDirectoryService:
         self._directory = directory
         self._settings = settings
         self._missing = missing
+        # Enough while there is one ``web`` process (ADR 0114); more than one (ADR 0143 step 4)
+        # needs a lock they share (ADR 0159, consequences).
+        self._inviting = asyncio.Lock()
 
     @property
     def login_suffix(self) -> str:
@@ -217,6 +230,14 @@ class StaffDirectoryService:
     async def _ready(self, principal: Principal, permission: Permission) -> StaffDirectory:
         """Authorise, then return the directory, or refuse when there is none."""
         require(await self._admin.authorize_anywhere(principal, permission))
+        return self._working()
+
+    def _working(self) -> StaffDirectory:
+        """Return the directory.
+
+        Raises:
+            DomainError: ``staff_directory_unavailable`` without one, or when it is switched off.
+        """
         if self._directory is None or not self._settings().enabled:
             raise DomainError(ErrorCode.STAFF_DIRECTORY_UNAVAILABLE)
         return self._directory
@@ -314,22 +335,161 @@ class StaffDirectoryService:
             raise DomainError(ErrorCode.STAFF_USER_NAME_INVALID, "user_name")
         scope = scope_for(principal, Permission.STAFF_MANAGE)
         self._refuse_wishes(principal, scope, grants)
-        new = replace(new, email=await self._free_address(directory, new.email))
-        settings = self._settings()
         places = await self._directory_of_places()
-        values = _planned([], grants, scope, settings.prefix, places)
-        label = organisation_label(grants, places)
+        values = _planned([], grants, scope, self._settings().prefix, places)
+        user = await self._create_account(directory, new, grants, values, places, local_part)
+        await self._change(principal, Permission.STAFF_MANAGE, grants, _created(grants))
+        await self._mail(directory, user.id, StaffAction.UPDATE_PASSWORD)
+
+    async def _create_account(
+        self,
+        directory: StaffDirectory,
+        new: NewStaffMember,
+        grants: Collection[Grant],
+        values: Collection[str],
+        places: Directory,
+        local_part: str = "",
+    ) -> DirectoryUser:
+        """Create the account with its user name and rights in one call; the caller decided it may.
+
+        ``values`` are ``grants`` as the provider stores them.
+
+        Raises:
+            DomainError: As ``invite``.
+        """
+        new = replace(new, email=await self._free_address(directory, new.email))
         username = await _free_user_name(
             directory,
             local_part or propose_local_part(new.first_name, new.last_name),
-            label,
-            settings.login_suffix,
+            organisation_label(grants, places),
+            self._settings().login_suffix,
             numbered=not local_part,
         )
-        user = await _guard(directory.create_user(replace(new, username=username)))
-        await _guard(directory.set_entitlements(user.id, values))
-        await self._change(principal, Permission.STAFF_MANAGE, grants, _created(grants))
+        return await _guard(directory.create_user(replace(new, username=username), values))
+
+    async def first_administrator(
+        self, client_id: str, organisation: str, new: NewStaffMember, *, resend: bool = False
+    ) -> AdministratorState:
+        """Invite the first administrator of an empty organisation for the operations client.
+
+        No permission is checked here: the route needs the scope ``organisations:manage``. What
+        keeps the client away from participants is the rule of ADR 0159 point 9: the organisation
+        has no team, nobody holds a role in it and nobody ever logged in with one. Repeating the
+        call for the same address changes nothing. An account that exists already without a role
+        here is never given one, whoever made it: its password may be somebody else's.
+
+        Args:
+            client_id: The operations client, for the audit log.
+            organisation: The slug of the organisation.
+            new: The person; the user name follows the proposal of ``invite``.
+            resend: Mail the invitation again to a person who has not logged in yet.
+
+        Raises:
+            DomainError: ``staff_directory_unavailable``, ``organisation_not_found``,
+                ``organisation_in_use``, ``staff_address_in_use``, ``invalid_configuration`` or
+                ``staff_mail_failed`` (the person exists; repeat the call with ``resend``).
+        """
+        try:
+            async with self._inviting:  # two calls at once must not both find it empty
+                return await self._invite_first(client_id, organisation, new, resend)
+        except DomainError as error:
+            if error.code in _REFUSED_INVITATIONS:
+                await self._client_action(client_id, organisation, "directory", error.code)
+            raise
+
+    async def _invite_first(
+        self, client_id: str, organisation: str, new: NewStaffMember, resend: bool
+    ) -> AdministratorState:
+        """Do the work of ``first_administrator`` for one caller at a time."""
+        directory = self._working()
+        async with self._uow.read() as tx:
+            found = await organisation_by_slug(tx, organisation)
+            teams = await tx.count_groups(found.id)
+            scope = Scope(organisations=frozenset({organisation}))
+            seen = await tx.list_grant_holders(scope)
+        users = await _guard(directory.list_users())
+        places = await self._directory_of_places()
+        staff = self._staff_of(users, scope, places)
+        grant = Grant(Role.ORG_ADMIN.value, organisation)
+        address = new.email.strip().casefold()
+        for person in staff:
+            if grant in person.grants and person.user.email.casefold() == address:
+                return await self._repeated(directory, client_id, organisation, person, resend)
+        if staff or teams or seen:
+            raise DomainError(ErrorCode.ORGANISATION_IN_USE)
+        values = _planned([], [grant], scope, self._settings().prefix, places)
+        user = await self._create_account(directory, new, [grant], values, places)
+        await self._client_action(client_id, organisation, _created([grant]))
         await self._mail(directory, user.id, StaffAction.UPDATE_PASSWORD)
+        return AdministratorState.INVITED
+
+    async def _repeated(
+        self,
+        directory: StaffDirectory,
+        client_id: str,
+        organisation: str,
+        person: ManagedPerson,
+        resend: bool,
+    ) -> AdministratorState:
+        """Return where the administrator stands; mail again if asked and still useful."""
+        state = await self._standing(person.user)
+        if resend and state is AdministratorState.INVITED:
+            await self._mail(directory, person.user.id, StaffAction.UPDATE_PASSWORD)
+            detail = _about("directory.invitation_sent", person)
+            await self._client_action(client_id, organisation, detail)
+        return state
+
+    async def administrator_state(self, organisation: str) -> AdministratorState | None:
+        """Return where the organisation's administrators stand: the furthest of them.
+
+        ``None`` when there is no working directory to ask. No permission is checked here, as in
+        ``first_administrator``.
+        """
+        if not self.available:
+            return None
+        grant = Grant(Role.ORG_ADMIN.value, organisation)
+        scope = Scope(organisations=frozenset({organisation}))
+        users = await _guard(self._working().list_users())
+        staff = self._staff_of(users, scope, await self._directory_of_places())
+        states = {await self._standing(p.user) for p in staff if grant in p.grants}
+        for state in (
+            AdministratorState.ACTIVE,
+            AdministratorState.INVITED,
+            AdministratorState.DISABLED,
+        ):
+            if state in states:
+                return state
+        return AdministratorState.NONE
+
+    async def _standing(self, user: DirectoryUser) -> AdministratorState:
+        """Return whether an administrator is switched off, logged in before, or still invited."""
+        if not user.enabled:
+            return AdministratorState.DISABLED
+        if await self._has_logged_in(user.id):
+            return AdministratorState.ACTIVE
+        return AdministratorState.INVITED
+
+    def _staff_of(
+        self, users: Collection[DirectoryUser], scope: Scope, places: Directory
+    ) -> list[ManagedPerson]:
+        """Return who of ``users`` holds a role inside ``scope``."""
+        people = (self._person(user, scope, places) for user in users)
+        return [person for person in people if person.grants]
+
+    async def _client_action(
+        self, client_id: str, organisation: str, detail: str, refused: ErrorCode | None = None
+    ) -> None:
+        """Audit what the operations client did or was refused: codes and ids, never a name."""
+        async with self._uow.locked() as tx:
+            await record_client_action(
+                tx,
+                self._clock.now(),
+                client_id,
+                ApiScope.ORGANISATIONS_MANAGE,
+                organisation,
+                detail,
+                refused=refused,
+            )
 
     async def set_grants(
         self, principal: Principal, subject: str, grants: Collection[Grant]

@@ -9,7 +9,7 @@
   <p>{{ _("reports.display.off") }}
     {% if can("settings.organisation.manage", organisation=usage_org) %}<a href="/admin/organisations/{{ usage_org }}/settings">{{ _("reports.display.switch_on") }}</a>{% endif %}</p>
   {% else %}
-  <form method="post" action="/admin/organisations/{{ usage_org }}/usage/wallboard/links" class="stack">
+  <form method="post" action="/admin/organisations/{{ usage_org }}/usage/wallboard/links" class="form-grid form-grid--single">
     <div class="field">
       <label for="link-group">{{ _("reports.display.form.board") }}</label>
       <select id="link-group" name="group">
@@ -32,11 +32,11 @@
       <textarea id="link-networks" name="networks" rows="3" aria-describedby="link-networks-hint">{{ links.default_networks }}</textarea>
       <p class="muted" id="link-networks-hint">{{ _("reports.display.form.networks_hint") }}</p>
     </div>
-    <div class="field field--check">
-      <input id="link-pin" name="pin" type="checkbox"{% if links.pin %} checked{% endif %}>
+    <div class="choice__option">
+      <input id="link-pin" name="pin" type="checkbox" aria-describedby="link-pin-hint"{% if links.pin %} checked{% endif %}>
       <label for="link-pin">{{ _("reports.display.form.pin") }}</label>
-      <p class="muted">{{ _("reports.display.form.pin_hint") }}</p>
     </div>
+    <p class="muted" id="link-pin-hint">{{ _("reports.display.form.pin_hint") }}</p>
     <div class="form-actions"><button type="submit" class="button">{{ _("reports.display.form.submit") }}</button></div>
   </form>
   {% endif %}

@@ -9,7 +9,8 @@ ended while it was down and does not repeat one that is still open.
     observe(slug, on, detail) ─► changed since last time? ─► system event, memory updated
     keep(slugs)               ─► forget services that are gone, without an event
 
-Used by the queue wait watch (``queue_wait``) and the recovery watch (``request_recovery``).
+Used by the queue wait watch (``queue_wait``), the recovery watch (``request_recovery``) and
+the watch on a wave of bookings (``booking_wave``).
 """
 
 from collections.abc import Awaitable, Callable, Iterable
@@ -41,6 +42,10 @@ class GroupConditions:
         self._reason = reason
         self._reported = reported
         self._open: set[str] | None = None
+
+    async def is_open(self, slug: str) -> bool:
+        """Whether the condition of service ``slug`` was on at the last look."""
+        return slug in await self._memory()
 
     async def observe(self, slug: str, on: bool, detail: str) -> bool:
         """Record the event of service ``slug`` if its condition changed; return whether it did."""

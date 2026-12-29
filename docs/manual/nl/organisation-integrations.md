@@ -492,6 +492,12 @@ vaak. Lukt het versturen niet, dan probeert OpenPlanner het na 1, 5 en 15 minute
 bericht bevat alleen codes, de organisatie, de groep, het tijdstip en een link naar het portaal:
 nooit gegevens van deelnemers.
 
+Bekijkt één medewerker binnen een uur van veel deelnemers de contactgegevens, dan is dat ook een
+waarschuwing. Die komt alleen opnieuw als het opnieuw gebeurt. Neemt geen adres hier
+waarschuwingen aan, of blijft het versturen mislukken, dan gaat ze naar de adressen van het hele
+platform. Dat laatste geldt ook voor de melding dat een groep veel meer boekingen krijgt dan
+gebruikelijk.
+
 **E-mail** gaat via het mailkanaal hierboven (of het reservekanaal van het platform).
 
 **Webex-ruimte**: maak in het Webex-ontwikkelaarsportaal een bot aan (alleen het recht

@@ -47,6 +47,10 @@ bewaart alle onderwerpen samen.
   mijn groepen* op het overzicht zegt of de langste wachttijd binnen het doel blijft; komt die
   boven de grens, dan krijgen wie de wachtrij bedienen één melding, die verdwijnt als de
   wachttijd weer onder de grens is. Het doel mag niet boven de grens liggen.
+- **Nooit een melding tot en met** (5 tot 200 nieuwe boekingen per dag, standaard 20) en **Melding
+  bij meer dan** (2 tot 10 keer het gebruikelijke aantal, standaard 3): wanneer een groep zo veel
+  nieuwe boekingen krijgt dat er een melding komt, omdat een bot plaatsen vol kan boeken. Beide
+  grenzen moeten overschreden zijn. Gebruikelijk is een gewone dag in de vier weken ervoor.
 - **Wachttijd voor de melding bij het proefgesprek** (1 tot 30 minuten, standaard 3): hoe lang na
   het volgen van de link van het proefgesprek de afspraak meldt dat niemand het gesprek is
   binnengekomen. Zie *Verloop* bij de afspraak.

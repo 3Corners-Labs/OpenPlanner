@@ -43,8 +43,8 @@ from app.domain.api_clients import (
     ClientDraft,
     IssuedSecret,
 )
-from app.domain.authorization import API_SCOPES, Permission
-from app.domain.errors import DomainError
+from app.domain.authorization import GRANTABLE_API_SCOPES, Permission
+from app.domain.errors import DomainError, ErrorCode
 from app.domain.scheduling import GroupSummary
 from app.web.authz_labels import API_SCOPE_LABELS
 from app.web.locale import RequestLocale
@@ -59,6 +59,8 @@ Manage = Annotated[
 DEFAULT_SECRET_DAYS = 180
 SCOPE_FIELD = "scope."
 GROUP_FIELD = "group."
+WHOLE_INSTALLATION = "-"
+"""Filter value of the operations client, which has no organisation (ADR 0159); never a slug."""
 
 
 def api_access(request: Request) -> ApiAccessService:
@@ -98,9 +100,12 @@ def _view(
     now = request.app.state.clock.now()
     return ClientView(
         client=client,
-        organisation_name=names.get(client.organisation, client.organisation),
+        organisation_name=names.get(client.organisation, client.organisation)
+        if client.organisation
+        else _("admin.api.whole_installation"),
         scopes=", ".join(_(API_SCOPE_LABELS[s]) for s in sorted(client.scopes)),
-        groups=", ".join(sorted(client.groups)) or _("admin.api.all_groups"),
+        groups=", ".join(sorted(client.groups))
+        or _("admin.api.no_groups" if client.host_managed else "admin.api.all_groups"),
         secret_expires=admin_moment(request, locale, client.secret_expires_at),
         secret_expiring=client.secret_expiring(now),
         last_token=admin_moment(request, locale, client.last_token_at)
@@ -123,7 +128,7 @@ def _scope_choices(
             else bool(current and scope in current.scopes),
             str(scope),
         )
-        for scope in API_SCOPES
+        for scope in GRANTABLE_API_SCOPES
     ]
 
 
@@ -227,12 +232,21 @@ def _url(client_id: str | None = None) -> str:
 def narrow_clients(
     clients: list[ApiClient], names: dict[str, str], query: str, organisation: str
 ) -> tuple[list[ApiClient], ListFilter]:
-    """Return the clients matching ``query`` (name or client id) and ``organisation``."""
+    """Return the clients matching ``query`` (name or client id) and ``organisation``.
+
+    ``names`` holds the organisations' names, and under ``WHOLE_INSTALLATION`` what a client
+    without one is listed as.
+    """
+
+    def organisation_of(client: ApiClient) -> tuple[str, str]:
+        slug = client.organisation or WHOLE_INSTALLATION
+        return slug, names.get(slug, slug)
+
     return narrow(
-        sorted(clients, key=lambda c: (c.organisation, c.name)),
+        sorted(clients, key=lambda c: (c.organisation or "", c.name)),
         query,
         organisation,
-        organisation_of=lambda c: (c.organisation, names.get(c.organisation, c.organisation)),
+        organisation_of=organisation_of,
         fields=lambda c: (c.name, c.client_id),
     )
 
@@ -242,6 +256,7 @@ async def overview(request: Request, locale: Locale, context: Manage) -> HTMLRes
     """Show the switches and the registered clients, in the list pattern (ADR 0047 step 5)."""
     found = await api_access(request).overview(context.principal)
     names = {o.slug: o.name for o in found.organisations}
+    names[WHOLE_INSTALLATION] = locale.gettext("admin.api.whole_installation")
     rows, filters = narrow_clients(
         list(found.clients),
         names,
@@ -322,6 +337,8 @@ async def update_client(
     current = await service.client(context.principal, client_id)
     form = await read_form(request, locale)
     try:
+        if current.organisation is None:
+            raise DomainError(ErrorCode.API_CLIENT_HOST_MANAGED)
         changed = await service.update_client(
             context.principal, client_id, _draft(form, current.organisation)
         )

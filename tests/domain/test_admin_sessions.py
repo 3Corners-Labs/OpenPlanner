@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 
+from app.domain.admin_session_service import AdminSessionService
 from app.domain.admin_sessions import (
     AdminSession,
     EndReason,
@@ -15,6 +16,8 @@ from app.domain.admin_sessions import (
     seen_due,
 )
 from app.domain.entitlements import LoginClaims
+from tests.fakes.clock import FixedClock
+from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.domain import NOW
 
 POLICY = SessionPolicy(
@@ -107,3 +110,22 @@ def test_references_are_random_and_only_their_hash_is_compared() -> None:
     assert len(a) >= 43
     assert hash_sid(a) != a
     assert len(hash_sid(a)) == 64
+
+
+async def test_a_real_login_outlives_an_ordinary_one_of_the_same_live_session(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """ADR 0158: the hourly re-login keeps the proof; another person or an ended session not."""
+    service = AdminSessionService(uow, clock)
+    ada, eve = LoginClaims("ada", "Ada"), LoginClaims("eve", "Eve")
+    proven = await service.start(ada, "platform", POLICY, proven_at=NOW)
+    clock.advance(timedelta(minutes=30))
+
+    renewed = await service.start(ada, "platform", POLICY, replaces=proven)
+    other = await service.start(eve, "platform", POLICY, replaces=renewed)
+    late = await service.start(ada, "platform", POLICY, replaces=proven)
+
+    found = [(await service.resolve(sid, POLICY))[0] for sid in (other, late)]
+    rows = {s.id_hash: s.proven_at for s in uow.state.admin_sessions}
+    assert rows[hash_sid(renewed)] == NOW
+    assert [s.proven_at for s in found if s] == [None, None]

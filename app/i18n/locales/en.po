@@ -1661,7 +1661,7 @@ msgid "admin.field.wxcc_channel"
 msgstr "WxCC work item channel"
 
 msgid "admin.field.wxcc_flow"
-msgstr "WxCC flow of its own (optional)"
+msgstr "WxCC flow of its own"
 
 msgid "admin.field.wxcc_flow_hint"
 msgstr "Leave empty to use OpenPlanner's flow, which Apply on the organisation's contact-center setup imports and publishes. Name a flow here only when the organisation keeps its own flow: OpenPlanner then checks it and never changes it."
@@ -7082,7 +7082,7 @@ msgid "settings.field.admin_session_hours.label"
 msgstr "Admin session lifetime (hours)"
 
 msgid "settings.field.admin_reauth_minutes.label"
-msgstr "Log in again for a change after (minutes)"
+msgstr "Log in again for a change or contact details after (minutes)"
 
 msgid "settings.field.admin_idle_minutes.label"
 msgstr "Idle time before the admin portal logs out (minutes)"
@@ -7604,7 +7604,7 @@ msgid "admin.booking.contact"
 msgstr "Contact details"
 
 msgid "admin.booking.contact_lead"
-msgstr "Show them only when you need to reach the participant. The audit log records each time who looked at them."
+msgstr "Show them only when you need to reach the participant. The audit log records each time who looked at them. If you logged in a while ago, you go through the login first; then choose the button again."
 
 msgid "admin.booking.contact_shown"
 msgstr "The audit log has recorded that you looked at them. Hide them before you take a screenshot."
@@ -10451,7 +10451,7 @@ msgid "settings.field.bundled_idp_login_suffix.label"
 msgstr "User name suffix (bundled identity provider)"
 
 msgid "admin.staff.invite.user_name"
-msgstr "User name (optional)"
+msgstr "User name"
 
 msgid "admin.staff.invite.user_name.hint"
 msgstr "Only the part before the @. Leave empty for firstname.lastname. The staff member logs in as name@organisation.{suffix}; a superuser as name@{suffix}. The user name cannot be changed afterwards."
@@ -10489,6 +10489,12 @@ msgstr "Alert when the wait exceeds (minutes)"
 msgid "settings.field.queue_wait_target_minutes.label"
 msgstr "Target wait (minutes)"
 
+msgid "settings.field.booking_wave_minimum.label"
+msgstr "Never an alert up to (new bookings per day)"
+
+msgid "settings.field.booking_wave_factor.label"
+msgstr "Alert above (times the usual number of bookings)"
+
 msgid "admin.alerts.source.storage"
 msgstr "Storage"
 
@@ -10513,6 +10519,9 @@ msgstr "Integration of {group}"
 msgid "admin.alerts.source.queue_wait"
 msgstr "Queue of {group}"
 
+msgid "admin.alerts.source.booking_wave"
+msgstr "Bookings at {group}"
+
 msgid "admin.alerts.source.worker"
 msgstr "Worker"
 
@@ -10527,6 +10536,9 @@ msgstr "Outage"
 
 msgid "admin.alerts.text.queue_wait"
 msgstr "Participants wait too long for a staff member: the longest wait was {minutes} minutes when this was reported."
+
+msgid "admin.alerts.text.booking_wave"
+msgstr "Far more new bookings than usual: {count} in 24 hours when this was reported, usually {usual} a day. A bot may be filling the places."
 
 msgid "admin.alerts.text.worker"
 msgstr "The worker has given no heartbeat since {time}: messages, meetings and the deletion of data have stopped."
@@ -10615,8 +10627,14 @@ msgstr "Almost full: {free}% free, database {size} MB"
 msgid "audit.event.queue_wait"
 msgstr "Queue wait"
 
+msgid "audit.event.booking_wave"
+msgstr "Far more bookings than usual"
+
 msgid "admin.audit.reason.wait_over_warning"
 msgstr "Participants wait longer than the set limit."
+
+msgid "admin.audit.reason.far_above_usual"
+msgstr "Far more new bookings than usual came in within 24 hours."
 
 msgid "admin.topbar.alerts.count_words"
 msgstr "open"
@@ -10781,10 +10799,10 @@ msgid "admin.settings.org_idps.title"
 msgstr "Identity providers of organisations"
 
 msgid "admin.settings.org_idps.on"
-msgstr "On on this host (ORGANISATION_IDPS_ENABLED): logins on a verified domain go to that organisation's provider."
+msgstr "Switched on for this host (ORGANISATION_IDPS_ENABLED): logins on a verified domain go to that organisation's provider."
 
 msgid "admin.settings.org_idps.off"
-msgstr "Off on this host (ORGANISATION_IDPS_ENABLED): everyone logs in at the platform provider."
+msgstr "Switched off for this host (ORGANISATION_IDPS_ENABLED): everyone logs in at the platform provider."
 
 msgid "admin.settings.org_idps.provider"
 msgstr "Provider"
@@ -11366,7 +11384,7 @@ msgid "admin.updates.support.until"
 msgstr "until {until}"
 
 msgid "admin.updates.apply_after.label"
-msgstr "Apply after (optional)"
+msgstr "Apply after"
 
 msgid "admin.updates.apply_after.hint"
 msgstr "Date and time in the portal's time zone. Empty: the updater starts as soon as it sees the request."
@@ -13498,7 +13516,7 @@ msgid "admin.skills.error.code_taken"
 msgstr "This code is already used in your organisation. Choose another."
 
 msgid "admin.skills.contact_center_code"
-msgstr "Code in the contact center (optional)"
+msgstr "Code in the contact center"
 
 msgid "admin.skills.contact_center_code_hint"
 msgstr "What your contact center's flow checks for this skill: letters, digits and _ . : - (at most 64 characters). Blank: not mapped. A flow that sends work to the contact center and requires this skill is ready only once the skill has a code."
@@ -13928,6 +13946,132 @@ msgstr "Skills of a staff member changed"
 
 msgid "admin.audit.detail.skill"
 msgstr "skill {value}"
+
+msgid "admin.audit.detail.calendar_add"
+msgstr "holiday calendar added"
+
+msgid "admin.audit.detail.calendar_remove"
+msgstr "holiday calendar removed"
+
+msgid "admin.audit.detail.calendar_rename"
+msgstr "holiday calendar renamed"
+
+msgid "admin.audit.detail.fallback_off"
+msgstr "fallback off"
+
+msgid "admin.audit.detail.fallback_on"
+msgstr "fallback on"
+
+msgid "admin.audit.detail.field_add"
+msgstr "field added"
+
+msgid "admin.audit.detail.field_move"
+msgstr "field moved"
+
+msgid "admin.audit.detail.field_retire"
+msgstr "field retired"
+
+msgid "admin.audit.detail.field_update"
+msgstr "field changed"
+
+msgid "admin.audit.detail.holiday_add"
+msgstr "holiday added"
+
+msgid "admin.audit.detail.holiday_close"
+msgstr "closed on a holiday"
+
+msgid "admin.audit.detail.holiday_open"
+msgstr "open on a holiday"
+
+msgid "admin.audit.detail.holiday_remove"
+msgstr "holiday removed"
+
+msgid "admin.audit.detail.language_add"
+msgstr "language {value} added"
+
+msgid "admin.audit.detail.language_disable"
+msgstr "language {value} switched off"
+
+msgid "admin.audit.detail.language_enable"
+msgstr "language {value} switched on"
+
+msgid "admin.audit.detail.language_remove"
+msgstr "language {value} removed"
+
+msgid "admin.audit.detail.queue_checked_in"
+msgstr "participant checked in"
+
+msgid "admin.audit.detail.queue_claimed"
+msgstr "picked up"
+
+msgid "admin.audit.detail.queue_completed"
+msgstr "treatment completed"
+
+msgid "admin.audit.detail.queue_released"
+msgstr "put back in the queue"
+
+msgid "admin.audit.detail.queue_started"
+msgstr "treatment started"
+
+msgid "admin.audit.detail.queue_started_in_conflict"
+msgstr "started while the place was still taken"
+
+msgid "admin.audit.detail.request_cancel"
+msgstr "request for an update withdrawn"
+
+msgid "admin.audit.detail.restore_failed"
+msgstr "restore failed"
+
+msgid "admin.audit.detail.restore_request"
+msgstr "restore requested"
+
+msgid "admin.audit.detail.restore_rolled_back"
+msgstr "restore rolled back"
+
+msgid "admin.audit.detail.restore_succeeded"
+msgstr "restore succeeded"
+
+msgid "admin.audit.detail.subject_add"
+msgstr "subject added"
+
+msgid "admin.audit.detail.subject_move"
+msgstr "subject moved"
+
+msgid "admin.audit.detail.subject_remove"
+msgstr "subject removed"
+
+msgid "admin.audit.detail.subject_update"
+msgstr "subject changed"
+
+msgid "admin.audit.detail.update_auto_request"
+msgstr "update requested automatically"
+
+msgid "admin.audit.detail.update_failed"
+msgstr "update failed"
+
+msgid "admin.audit.detail.update_request"
+msgstr "update requested"
+
+msgid "admin.audit.detail.update_rolled_back"
+msgstr "update rolled back"
+
+msgid "admin.audit.detail.update_succeeded"
+msgstr "update succeeded"
+
+msgid "admin.audit.detail.version_changed"
+msgstr "version changed"
+
+msgid "admin.audit.detail.request_claimed"
+msgstr "request {value} picked up"
+
+msgid "admin.audit.detail.request_released"
+msgstr "request {value} released"
+
+msgid "admin.audit.detail.request_started"
+msgstr "request {value} started"
+
+msgid "admin.audit.detail.request_completed"
+msgstr "request {value} completed"
 
 msgid "admin.audit.detail.pool"
 msgstr "pool {value}"
@@ -16097,7 +16241,7 @@ msgid "admin.webex.refresh_token_hint"
 msgstr "The refresh token the Webex organisation's administrator received on authorising the Service App."
 
 msgid "admin.webex.api_base_url"
-msgstr "Webex API host (optional)"
+msgstr "Webex API host"
 
 msgid "admin.webex.api_base_url_hint"
 msgstr "An https address with a host name only, such as https://webexapis.com. Empty: the installation's host."
@@ -17186,3 +17330,210 @@ msgstr "This page could not be updated for a while. What you see may be out of d
 
 msgid "live.stale.announce"
 msgstr "This page could not be updated. What you see may be out of date."
+
+msgid "settings.field.signal_open_hours.label"
+msgstr "A security signal stays an open alert until (hours after it last happened)"
+
+msgid "admin.alerts.source.contact_reveals"
+msgstr "Many contact details viewed at {group}"
+
+msgid "admin.alerts.text.contact_reveals"
+msgstr "At {time}, one staff member had asked for participants' contact details more often within an hour than the limit. Nothing was blocked. Ask them whether this is right; if not, end all sessions on their page under Staff."
+
+msgid "admin.alerts.source.tenant_boundary"
+msgstr "Access to another organisation's data refused"
+
+msgid "admin.alerts.text.tenant_boundary"
+msgstr "At {time}, a request or job tried to read or change data of another organisation. It was refused. It points to a fault in the software: report it with the line from the log."
+
+msgid "admin.alerts.source.waf_burst"
+msgstr "Many attack attempts from one caller"
+
+msgid "admin.alerts.text.waf_burst"
+msgstr "At {time}, the proxy's firewall had seen many suspicious requests from one caller in a short time. Check in the log whether they were stopped."
+
+msgid "settings.field.contact_reveals_login_limit.label"
+msgstr "Contact details per person before a real login is needed"
+
+msgid "settings.field.contact_reveals_login_hours.label"
+msgstr "Period for that limit (hours)"
+
+msgid "settings.field.alert_events_read.label"
+msgstr "Events per kind read for the alerts"
+
+msgid "settings.field.api_misuse_alert_minutes.label"
+msgstr "At most one alert on a leaked API secret per (minutes)"
+
+msgid "admin.login_refused.not_proven"
+msgstr "This step needs a real login, with your password or second factor. Your login service did not do that or did not report it. Try again; if it fails again, ask your administrator."
+
+msgid "admin.alerts.source.contact_proof"
+msgstr "Sessions ended after many contact details at {group}"
+
+msgid "admin.alerts.text.contact_proof"
+msgstr "At {time}, one staff member passed the limit for contact details. All their sessions were ended; contact details show again only after a real login. Ask them whether this is right; if not, suspend the account."
+
+msgid "admin.alerts.source.api_misuse"
+msgstr "API secret used from a wrong network"
+
+msgid "admin.alerts.text.api_misuse"
+msgstr "At {time}, a valid secret or token of API client {client} was used from a network that is not allowed. It was refused and the client's tokens were revoked. Replace the secret, or change the allowed networks if the client has moved."
+
+msgid "audit.event.contact_proof_required"
+msgstr "Sessions ended after many requests for contact details"
+
+msgid "audit.event.api_credential_misused"
+msgstr "API secret or token used from a wrong network"
+
+msgid "admin.form.error.api_client_host_managed"
+msgstr "The host manages this client. Change its secret or networks in the environment of the installation."
+
+msgid "admin.api.whole_installation"
+msgstr "Whole installation"
+
+msgid "admin.api.no_groups"
+msgstr "No teams"
+
+msgid "admin.api.host_managed"
+msgstr "This is the operations client of whoever runs the installation. The host sets its secret, networks and rights; here you can only switch the client on or off and revoke its tokens. It cannot read teams, appointments or participant data."
+
+msgid "admin.api.host_managed_hint"
+msgstr "Switching off revokes every token at once and stays in force after a restart."
+
+msgid "authz.api_scope.installation_status"
+msgstr "Read the status of the installation (operations client only)"
+
+msgid "authz.api_scope.organisations_manage"
+msgstr "Create organisations and invite their first administrator (operations client only)"
+
+msgid "admin.form.error.organisation_in_use"
+msgstr "This organisation has a team or staff already."
+
+msgid "admin.agenda.new_bookings"
+msgstr "Review new bookings"
+
+msgid "admin.new_bookings.title"
+msgstr "Review new bookings"
+
+msgid "admin.new_bookings.lead"
+msgstr "When far more bookings than usual were made, find the false ones here and cancel them together. Real participants can be among them."
+
+msgid "admin.new_bookings.period"
+msgstr "Period in which the bookings were made"
+
+msgid "admin.new_bookings.period_day"
+msgstr "Last 24 hours"
+
+msgid "admin.new_bookings.period_days"
+msgstr "Last {days} days"
+
+msgid "admin.new_bookings.to_agenda"
+msgstr "Back to the agenda"
+
+msgid "admin.new_bookings.shares"
+msgstr "What these bookings share"
+
+msgid "admin.new_bookings.shares_lead"
+msgstr "This is a sign, not proof: real participants use the same mail provider or book in the same minutes too."
+
+msgid "admin.new_bookings.shares_none"
+msgstr "No three or more bookings have anything in common."
+
+msgid "admin.new_bookings.share"
+msgstr "What they share"
+
+msgid "admin.new_bookings.count"
+msgstr "Number of bookings"
+
+msgid "admin.new_bookings.share_unconfirmed"
+msgstr "Never confirmed by email"
+
+msgid "admin.new_bookings.share_minutes"
+msgstr "Made on {day} between {start} and {end}"
+
+msgid "admin.new_bookings.share_domain"
+msgstr "Same mail domain: {domain}"
+
+msgid "admin.new_bookings.shown_now"
+msgstr "Shown now"
+
+msgid "admin.new_bookings.show"
+msgstr "Show only these"
+
+msgid "admin.new_bookings.show_ticked"
+msgstr "Show and tick"
+
+msgid "admin.new_bookings.show_all"
+msgstr "Show all new bookings"
+
+msgid "admin.new_bookings.list"
+msgstr "Bookings in this list: {count}"
+
+msgid "admin.new_bookings.part"
+msgstr "You see number {first} to {last}, newest first. Ticks count only for what you see now."
+
+msgid "admin.new_bookings.pages"
+msgstr "More bookings in this list"
+
+msgid "admin.new_bookings.newer"
+msgstr "Newer bookings"
+
+msgid "admin.new_bookings.older"
+msgstr "Older bookings"
+
+msgid "admin.new_bookings.booking"
+msgstr "Booking"
+
+msgid "admin.new_bookings.made"
+msgstr "Made on"
+
+msgid "admin.new_bookings.when"
+msgstr "Time of the appointment"
+
+msgid "admin.new_bookings.state"
+msgstr "Confirmation"
+
+msgid "admin.new_bookings.state_unconfirmed"
+msgstr "Not confirmed"
+
+msgid "admin.new_bookings.state_confirmed"
+msgstr "Confirmed"
+
+msgid "admin.new_bookings.state_not_asked"
+msgstr "No confirmation asked"
+
+msgid "admin.new_bookings.domain"
+msgstr "Shared mail domain"
+
+msgid "admin.new_bookings.not_listed"
+msgstr "Appointments that start too soon to cancel with a message are not in this list. Find them in the agenda."
+
+msgid "admin.new_bookings.review"
+msgstr "Review the ticked bookings"
+
+msgid "admin.new_bookings.none"
+msgstr "No bookings were made in this period that you can still cancel."
+
+msgid "admin.new_bookings.none_chosen"
+msgstr "Tick at least one booking."
+
+msgid "admin.new_bookings.cancel_title"
+msgstr "Cancel bookings: {count}"
+
+msgid "admin.new_bookings.cancel_lead"
+msgstr "Check the list once more. You cannot undo a cancellation; the places are freed at once."
+
+msgid "admin.new_bookings.left_out"
+msgstr "Left out: {count}. These bookings have changed or been confirmed meanwhile, or are no longer in the list."
+
+msgid "admin.new_bookings.cancel_confirmed"
+msgstr "Confirmed: {count}. A confirmed booking is more likely to be a real participant."
+
+msgid "admin.new_bookings.cancel_button"
+msgstr "Cancel these bookings ({count})"
+
+msgid "admin.new_bookings.back"
+msgstr "Back, cancel nothing"
+
+msgid "admin.done.cancelled_some"
+msgstr "Cancelled bookings: {count}. The other chosen bookings were not cancelled: they had changed or been confirmed meanwhile, start too soon, or the system was too busy. Check the list again."

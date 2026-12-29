@@ -90,12 +90,13 @@ from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar
 from app.domain.identity_providers import GeneratedKey, OrganisationProvider, SigningKey
 from app.domain.images import ImageFile, ImageText
 from app.domain.instruction import InstructionFile, InstructionKind, InstructionRef
-from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob
+from app.domain.job_plan import JobCounts, JobSummary, JobType, PlannedJob, QueueCounts
 from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
 from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import MaintenanceState
+from app.domain.new_bookings import NewBooking
 from app.domain.own_certificate import HostKeys, OwnCertificate, ParsedChain, ParsedKey
 from app.domain.participant_links import LinkSession
 from app.domain.pool_accounting import Commitment
@@ -283,12 +284,17 @@ class LoginStart:
 
 
 class IdentityError(Exception):
-    """Login failed; ``code`` says why (``token_exchange_failed``, ``invalid_token``, …)."""
+    """Login failed; ``code`` says why (``token_exchange_failed``, ``invalid_token``, …).
 
-    def __init__(self, code: str) -> None:
-        """Store the code; it is also the message."""
+    ``subject`` is the qualified subject when the ID token was verified and the login was still
+    refused, so the audit log can name the person; empty otherwise.
+    """
+
+    def __init__(self, code: str, subject: str = "") -> None:
+        """Store the code, which is also the message, and the subject."""
         super().__init__(code)
         self.code = code
+        self.subject = subject
 
 
 @dataclass(frozen=True)
@@ -1094,15 +1100,24 @@ class IdentityProvider(Protocol):
         ...
 
     async def finish_login(
-        self, *, code: str, redirect_uri: str, code_verifier: str, nonce: str
+        self,
+        *,
+        code: str,
+        redirect_uri: str,
+        code_verifier: str,
+        nonce: str,
+        authenticated_after: datetime | None = None,
     ) -> LoginClaims:
         """Exchange the code, verify the ID token and return what it says about the admin.
 
         The claims are extracted, not interpreted: ``app.domain.entitlements.resolve`` turns
-        them into a ``Principal`` with the directory (ADR 0049).
+        them into a ``Principal`` with the directory (ADR 0049). With ``authenticated_after``
+        the login must be a real one, made at or after that moment (ADR 0158); the same holds
+        for the trial and the organisation login.
 
         Raises:
-            IdentityError: If the exchange or any token check fails.
+            IdentityError: If the exchange or any token check fails; ``login_not_proven`` when
+                the provider does not report a login made at or after ``authenticated_after``.
         """
         ...
 
@@ -1114,6 +1129,7 @@ class IdentityProvider(Protocol):
         code_verifier: str,
         nonce: str,
         trial: Mapping[str, str],
+        authenticated_after: datetime | None = None,
     ) -> tuple[LoginClaims, LoginClaims]:
         """Like ``finish_login``, and also extract the same claims with the ``trial`` mapping.
 
@@ -1143,6 +1159,7 @@ class IdentityProvider(Protocol):
         code_verifier: str,
         nonce: str,
         response_issuer: str | None,
+        authenticated_after: datetime | None = None,
     ) -> "OrganisationLogin":
         """Complete a login through an organisation provider (ADR 0083 points 14 and 15).
 
@@ -1192,8 +1209,11 @@ class StaffDirectory(Protocol):
         """Return whether a person with exactly this user name exists (ADR 0106 point 6)."""
         ...
 
-    async def create_user(self, new: NewStaffMember) -> DirectoryUser:
+    async def create_user(self, new: NewStaffMember, values: Collection[str]) -> DirectoryUser:
         """Create a person without a password; the invitation link sets it.
+
+        The entitlement claim ``values`` are part of the same call, so an account that this
+        application made never exists without its rights.
 
         Raises:
             DirectoryError: With code ``conflict`` when the address is already in use.
@@ -2549,6 +2569,10 @@ class Transaction(Protocol):
         """Count the group's failed jobs and its pending jobs planned before ``overdue_before``."""
         ...
 
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        """Count the jobs of the whole installation by status (ADR 0159)."""
+        ...
+
     async def all_alert_targets(self) -> list[AlertTarget]:
         """Return every alert target, of the platform and of every organisation (ADR 0082)."""
         ...
@@ -2767,6 +2791,16 @@ class Transaction(Protocol):
         """
         ...
 
+    async def count_new_bookings(self, edges: Sequence[datetime]) -> dict[int, list[int]]:
+        """Return per group id how many bookings were made in each period (ADR 0160).
+
+        ``edges`` are the moments between the periods, oldest first: period ``i`` runs from
+        ``edges[i]`` up to ``edges[i + 1]``. Counted by the moment a booking was made: every
+        appointment that held a place, whatever became of it; not a move, not a refused booking
+        and not a direct call. A group without any is left out.
+        """
+        ...
+
     async def get_agenda_records(
         self, spans: Mapping[int, AgendaRange], now: datetime
     ) -> dict[int, AgendaRecords]:
@@ -2798,6 +2832,17 @@ class Transaction(Protocol):
         ``status`` is ``suspended`` (a closure, ADR 0024) or ``awaiting_rebook`` (a planner's
         request, ADR 0044). The group must lie inside ``scope`` (ADR 0014); otherwise the list
         is empty.
+        """
+        ...
+
+    async def list_new_bookings(
+        self, scope: Scope, group_id: int, since: datetime, now: datetime
+    ) -> list[NewBooking]:
+        """Return the group's bookings made from ``since`` up to ``now``, newest first (ADR 0160).
+
+        Only appointments that still hold a place (``IN_AGENDA``) and start after ``now``, on
+        any slot. A booking that was moved counts from the moment the first one was made. The
+        group must lie inside ``scope`` (ADR 0014); otherwise the list is empty.
         """
         ...
 

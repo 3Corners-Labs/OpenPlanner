@@ -63,6 +63,7 @@ from app.admin import (
     logging_routes,
     maintenance_routes,
     message_routes,
+    new_booking_routes,
     organisation_routes,
     organisation_settings_routes,
     organisation_text_routes,
@@ -155,7 +156,7 @@ from app.domain.authorization import (
     scope_for,
 )
 from app.domain.contact_center import ContactCenterKind
-from app.domain.entitlements import ClaimMode, LoginClaims, resolve
+from app.domain.entitlements import NOT_PROVEN, ClaimMode, LoginClaims, resolve
 from app.domain.errors import DomainError
 from app.domain.identity import PLATFORM
 from app.domain.integration_check import SERVICE_APP_REPORT
@@ -169,6 +170,7 @@ from app.domain.login_service import (
     LoginRefusedError,
 )
 from app.domain.mfa import MFA_MISSING_EVENT, MFA_REQUIRED
+from app.domain.participant_contact import LoginProofRequired
 from app.domain.ports import Clock, IdentityError, IdentityProvider
 from app.domain.roles import ROLE_CREATED, ROLE_DELETED, ROLE_UPDATED
 from app.domain.settings_service import SettingsService
@@ -198,6 +200,8 @@ LOGIN_REFUSED_TEXTS: dict[str, str] = {
     EMAIL_NOT_VERIFIED: "admin.login_refused.email_not_verified",
     EMAIL_DOMAIN_MISMATCH: "admin.login_refused.email_domain_mismatch",
     "issuer_mismatch": "admin.login_refused.issuer_mismatch",
+    # ADR 0158: a login that had to be a real one came back through single sign-on.
+    NOT_PROVEN: "admin.login_refused.not_proven",
 }
 """What the error page says per refusal reason of the login service (ADR 0049)."""
 
@@ -315,14 +319,35 @@ async def login(
         return _identifier_page(request, locale, safe_next(next))
     else:
         key = PLATFORM
+    fresh = fresh and has_login_trial(request)
+    return await _go_to_provider(request, locale, key, provider, safe_next(next), fresh=fresh)
+
+
+async def _go_to_provider(  # noqa: PLR0913
+    request: Request,
+    locale: Locale,
+    key: str,
+    provider: IdentityProvider,
+    next_url: str,
+    *,
+    fresh: bool = False,
+    login_hint: str | None = None,
+    proof_from: datetime | None = None,
+) -> Response:
+    """Start a login at ``provider`` and move on to it, or say that it is out of reach.
+
+    Never a redirect: a form may have led here (a saved change or a filter with an expired
+    login, the address form), and browsers apply the CSP ``form-action 'self'`` to the redirects
+    of a form, so nothing would happen. The page moves on by itself, as the logout does.
+    """
     try:
         start = await provider.start_login(
-            _callback_url(request), fresh=fresh and has_login_trial(request)
+            _callback_url(request), fresh=fresh, login_hint=login_hint
         )
     except IdentityError:
         return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
-    save_login_start(request, start, safe_next(next), key)
-    return RedirectResponse(start.url, status_code=303)
+    save_login_start(request, start, next_url, key, proof_from=proof_from)
+    return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
 
 
 async def _session_provider(request: Request) -> tuple[str, IdentityProvider] | None:
@@ -373,14 +398,7 @@ async def login_identifier(request: Request, locale: Locale, _: SameOrigin) -> R
         return _message(
             request, locale, 503, "admin.not_configured.title", "admin.not_configured.text"
         )
-    try:
-        start = await provider.start_login(_callback_url(request), login_hint=identifier)
-    except IdentityError:
-        return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
-    save_login_start(request, start, next_url, key)
-    # Not a 303: browsers apply the CSP form-action to the redirect of a form post, so a redirect
-    # to the provider would be blocked. The page moves on by itself, as the logout does.
-    return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
+    return await _go_to_provider(request, locale, key, provider, next_url, login_hint=identifier)
 
 
 @router.get("/callback", response_class=HTMLResponse)
@@ -417,6 +435,7 @@ async def callback(
                 redirect_uri=_callback_url(request),
                 code_verifier=pending["verifier"],
                 nonce=pending["nonce"],
+                authenticated_after=_proof_from(pending),
             )
         else:
             claims, tried = await provider.finish_trial_login(
@@ -424,10 +443,11 @@ async def callback(
                 redirect_uri=_callback_url(request),
                 code_verifier=pending["verifier"],
                 nonce=pending["nonce"],
+                authenticated_after=_proof_from(pending),
                 trial=trial[1],
             )
     except IdentityError as error:
-        await report(request, LOGIN_EVENT, error.code, actor=ANONYMOUS)
+        await report(request, LOGIN_EVENT, error.code, actor=error.subject or ANONYMOUS)
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
     if claims.mfa_missing:  # ADR 0100: the provider's policy is "record"; the login goes on
@@ -448,7 +468,12 @@ async def callback(
         return _message(request, locale, 403, "admin.login_failed.title", text)
     principal = outcome.principal
     await start_session(
-        request, session_service(request), outcome.session_claims, key, session_policy(request)
+        request,
+        session_service(request),
+        outcome.session_claims,
+        key,
+        session_policy(request),
+        proven_at=_proof_from(pending),
     )
     log.info("admin.login", actor=principal.subject, roles=role_keys(principal))
     if trial is not None and tried is not None:
@@ -456,6 +481,12 @@ async def callback(
         tried_principal = (await logins.preview(tried, prefix)).principal
         return await _finish_login_trial(request, principal, trial, tried_principal)
     return RedirectResponse(safe_next(pending.get("next")), status_code=303)
+
+
+def _proof_from(pending: dict[str, str]) -> datetime | None:
+    """Return when a login that must be a real one was asked for (ADR 0158), else ``None``."""
+    asked = pending.get("proof_from")
+    return datetime.fromisoformat(asked) if asked else None
 
 
 async def _finish_organisation_login(  # noqa: PLR0913
@@ -482,13 +513,20 @@ async def _finish_organisation_login(  # noqa: PLR0913
             redirect_uri=_callback_url(request),
             code_verifier=pending["verifier"],
             nonce=pending["nonce"],
+            authenticated_after=_proof_from(pending),
             response_issuer=request.query_params.get("iss"),
         )
         refusal = await providers.identity_refusal(key, found.email, found.email_verified)
         if refusal is not None:
             raise IdentityError(refusal)
     except IdentityError as error:
-        await report(request, LOGIN_EVENT, error.code, detail=f"provider:{key}", actor=ANONYMOUS)
+        await report(
+            request,
+            LOGIN_EVENT,
+            error.code,
+            detail=f"provider:{key}",
+            actor=error.subject or ANONYMOUS,
+        )
         text = LOGIN_REFUSED_TEXTS.get(error.code, "admin.login_failed.text")
         return _message(request, locale, 401, "admin.login_failed.title", text)
     claims = found.claims
@@ -507,7 +545,12 @@ async def _finish_organisation_login(  # noqa: PLR0913
         text = LOGIN_REFUSED_TEXTS.get(refused.reason, "admin.login_failed.text")
         return _message(request, locale, 403, "admin.login_failed.title", text)
     await start_session(
-        request, session_service(request), outcome.session_claims, key, session_policy(request)
+        request,
+        session_service(request),
+        outcome.session_claims,
+        key,
+        session_policy(request),
+        proven_at=_proof_from(pending),
     )
     log.info("admin.login", actor=outcome.principal.subject, roles=role_keys(outcome.principal))
     return RedirectResponse(safe_next(pending.get("next")), status_code=303)
@@ -879,7 +922,22 @@ def register_admin(app: FastAPI) -> None:
         target = quote(safe_next(next_path), safe="/")
         return RedirectResponse(f"/admin/login?next={target}", status_code=303)
 
+    async def proof_required(request: Request, exc: Exception) -> Response:
+        # ADR 0158: the session has ended, but this request still knows the provider it came from.
+        locale = resolve_locale(request)
+        own = await _session_provider(request)
+        key, provider = own if own is not None else (PLATFORM, _identity_provider(request))
+        if provider is None:
+            return _message(
+                request, locale, 503, "admin.not_configured.title", "admin.not_configured.text"
+            )
+        asked, target = _clock(request).now(), return_path(request)
+        return await _go_to_provider(
+            request, locale, key, provider, target, fresh=True, proof_from=asked
+        )
+
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {
+        LoginProofRequired: proof_required,
         LoginRequired: login_required,
         AccessDenied: access_denied,
         MaintenanceRefused: maintenance_refused,
@@ -924,6 +982,7 @@ def register_admin(app: FastAPI) -> None:
         agenda_routes.router,
         planner_routes.router,
         proposal_routes.router,
+        new_booking_routes.router,
         request_queue_routes.router,
         queue_routes.router,
         check_routes.router,

@@ -22,6 +22,9 @@ widget endpoints; they are public and limited by rate limits and an origin allow
 **Flow.** `GET /admin/login` starts an authorisation request at the IdP (PingFederate in
 production, Keycloak in development; a registered provider per organisation, ADR 0083):
 `state`, `nonce` and a PKCE S256 verifier are generated and kept in the signed cookie.
+The answer is a page that moves on to the provider by itself, never a redirect: a form may have led
+to the login (a saved change with an expired login), and browsers apply `form-action 'self'` to
+every redirect that follows a form.
 `GET /admin/callback` checks `state` in constant time, exchanges the code, verifies the ID
 token and starts the session. Only `httpx` and `PyJWT` are used; no login bypass and no role
 switcher exist (CLAUDE.md).
@@ -45,7 +48,11 @@ live on the server. Every request looks the row up and accepts it while it is no
 `admin_session_hours` (8 h) and active within `admin_idle_minutes` (60 min). Every login, a re-login
 included, creates a new session and ends the one the browser brought; at most
 `admin_max_sessions_per_person` (5) run at once. Changes need a login younger than
-`admin_reauth_minutes` (60 min, ADR 0015).
+`admin_reauth_minutes` (60 min, ADR 0015), and so does showing a participant's name,
+email address and phone number on the booking page
+(ADR 0156 step 2). Above
+`contact_reveals_login_limit` requests the person's sessions end and only a real login counts: the
+provider gets `prompt=login` and `max_age=0` and must send a fresh `auth_time` (ADR 0158).
 
 **How strong.** OpenPlanner does not run the authentication factor; the strength is that of the
 IdP's own policy. It can require proof of a second factor: with the second-factor requirement on

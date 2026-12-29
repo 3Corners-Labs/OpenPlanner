@@ -1484,7 +1484,8 @@ class ApiClientRow(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     client_id: Mapped[str] = mapped_column(String(80), unique=True)
     name: Mapped[str] = mapped_column(String(80))
-    organisation_id: Mapped[int] = mapped_column(
+    # NULL for the operations client, which belongs to no organisation (ADR 0159).
+    organisation_id: Mapped[int | None] = mapped_column(
         ForeignKey("organisations.id", ondelete="RESTRICT"), index=True
     )
     scopes: Mapped[str] = mapped_column(String(255))
@@ -1840,6 +1841,7 @@ class AdminSessionRow(Base):
     last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime())
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     end_reason: Mapped[str | None] = mapped_column(String(16))
+    proven_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class ParticipantLinkSessionRow(Base):

@@ -249,6 +249,10 @@ def entitlement_value(
     return f"{prefix}:{role}:{place}"
 
 
+NOT_PROVEN = "login_not_proven"
+"""Reason of a login that had to be a real one, while the provider does not report that it was."""
+
+
 @dataclass(frozen=True)
 class LoginClaims:
     """What the ID token said about an admin, before the directory gives it meaning.

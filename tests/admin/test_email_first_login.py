@@ -14,7 +14,7 @@ import pytest
 from app.config import Settings
 from app.domain.entitlements import LoginClaims
 from tests.fakes.identity import FakeIdentityProvider
-from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, running_site
+from tests.support.admin_site import SAME_ORIGIN, SUPER, Site, goes_to_provider, running_site
 from tests.support.organisation_login import route_domain
 
 P = "openplanner"
@@ -160,7 +160,7 @@ async def test_without_the_host_switch_the_login_goes_straight_to_the_platform(
 
     start = await site.client.get("/admin/login")
 
-    assert start.status_code == 303
+    assert goes_to_provider(start)
 
 
 async def test_a_fresh_login_and_the_logout_go_to_the_session_s_own_provider(
@@ -173,7 +173,7 @@ async def test_a_fresh_login_and_the_logout_go_to_the_session_s_own_provider(
     fresh = await routed.client.get("/admin/login", params={"next": "/admin/"})
     logout = await routed.client.post("/admin/logout", headers=SAME_ORIGIN)
 
-    assert fresh.status_code == 303
+    assert goes_to_provider(fresh)
     assert adapter.login_hints == [ADDRESS, None]
     assert "https://idp.test/logout" in logout.text
     assert (adapter.logouts, routed.idp.logouts) == (1, 0)

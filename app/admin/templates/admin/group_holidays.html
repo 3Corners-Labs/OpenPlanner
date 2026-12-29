@@ -10,7 +10,7 @@
     <p class="card__lead">{{ _("admin.holidays.upcoming_lead") }}</p>
   </div>
   {% if upcoming %}
-  <div class="table-scroll">
+  <div class="table-scroll" role="region" aria-label="{{ _("admin.holidays.upcoming") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.holidays.upcoming") }}</caption>
     <thead>

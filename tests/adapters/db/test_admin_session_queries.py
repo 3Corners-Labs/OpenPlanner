@@ -1,5 +1,6 @@
 """SQL queries of the admin session register: only the hash is stored (ADR 0098)."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -36,13 +37,14 @@ def uow(engine: AsyncEngine) -> SqlUnitOfWork:
 
 async def test_a_session_round_trips_with_its_claims(uow: SqlUnitOfWork) -> None:
     async with uow.locked() as tx:
-        await tx.add_admin_session(_session("a" * 64))
+        await tx.add_admin_session(replace(_session("a" * 64), proven_at=NOW))
 
     async with uow.read() as tx:
         found = await tx.get_admin_session("a" * 64)
         missing = await tx.get_admin_session("b" * 64)
     assert found is not None
     assert found.claims == CLAIMS
+    assert found.proven_at == NOW
     assert (found.login_at, found.ended_at, found.end_reason) == (NOW, None, None)
     assert missing is None
 

@@ -24,12 +24,12 @@ that burst would raise nothing. A refused attempt is not a success, so it never 
 The warning carries the actor's subject identifier and a count, never a participant's data. It
 sits at the organisation and group of the event that crossed the threshold, so whoever may read
 that group's audit log sees it, and it is shipped with the other system events (ADR 0034). The
-count covers every scope the person works in. It is not an alert of ``app.domain.alerts``: that
-is a lasting condition with a start and an end.
+count covers every scope the person works in. The warning on contact details is also a signal of
+``app.domain.alerts`` (ADR 0156), so it reaches a person; the one on changes stays in the log.
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Permission
@@ -55,6 +55,12 @@ class ActivityAlert:
     reason: str
     counted: str
 
+    async def count(self, tx: Transaction, actor: str, since: datetime) -> int:
+        """Return how many of these events ``actor`` caused since then."""
+        return await tx.count_audit_events(
+            self.permission.value, since, actor=actor, outcome=Outcome.SUCCESS
+        )
+
     async def check(self, tx: Transaction, event: AuditEvent, threshold: int) -> None:
         """Warn when ``event``, just recorded, takes its actor one above ``threshold``.
 
@@ -62,9 +68,7 @@ class ActivityAlert:
         ``event.at``, ``event`` included.
         """
         since = event.at - WINDOW
-        count = await tx.count_audit_events(
-            self.permission.value, since, actor=event.actor, outcome=Outcome.SUCCESS
-        )
+        count = await self.count(tx, event.actor, since)
         if count != threshold + 1:
             return
         await tx.add_audit_event(

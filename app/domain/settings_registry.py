@@ -421,6 +421,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "keep working. Empty outside a rotation (ADR 0094).",
     ),
     S(
+        "operations_client_secret",
+        K.SECRET,
+        None,
+        _A,
+        T.BOOTSTRAP,
+        "Secret of the operations client, the machine account of who runs the installation "
+        "(`ops_` and at least 43 characters); without it there is no such client (ADR 0159).",
+    ),
+    S(
         "session_secret",
         K.SECRET,
         None,
@@ -877,6 +886,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Machine API for contact-center bots; off means the routes do not exist (ADR 0023).",
     ),
     S(
+        "operations_client_networks",
+        K.STRING,
+        "",
+        _B,
+        T.HOST,
+        "Networks (CIDR, comma separated) the operations client may work from; required with its "
+        "secret, and never every address (ADR 0159).",
+    ),
+    S(
         "rate_limit_enabled",
         K.BOOL,
         True,
@@ -1238,6 +1256,40 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "hours; reports in between are counted, not sent (ADR 0082).",
         minimum=1,
         maximum=168,
+    ),
+    S(
+        "signal_open_hours",
+        K.INT,
+        24,
+        _C,
+        T.OPERATIONS,
+        "A security signal (many contact details opened, a refused read of another organisation's "
+        "data, an attack burst) stays an open alert this many hours after it last happened "
+        "(ADR 0156).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
+        "alert_events_read",
+        K.INT,
+        200,
+        _C,
+        T.OPERATIONS,
+        "How many of the newest events per kind the open alerts are worked out from; raise it "
+        "when many teams have warnings at the same time (ADR 0158).",
+        minimum=50,
+        maximum=2000,
+    ),
+    S(
+        "api_misuse_alert_minutes",
+        K.INT,
+        60,
+        _C,
+        T.OPERATIONS,
+        "At most one signal, and one revocation of its tokens, per API client per this many "
+        "minutes when its secret or token is used from a network that is not allowed (ADR 0158).",
+        minimum=5,
+        maximum=1440,
     ),
     S(
         "integration_probe_timeout_seconds",
@@ -2066,7 +2118,7 @@ REGISTRY: tuple[SettingSpec, ...] = (
         60,
         _C,
         T.ADMIN_SESSION,
-        "Maximum login age for a change (ADR 0015).",
+        "Maximum login age for a change (ADR 0015) and for showing contact details (ADR 0156).",
         minimum=5,
         maximum=60,
     ),
@@ -2632,6 +2684,27 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=500,
     ),
     S(
+        "contact_reveals_login_limit",
+        K.INT,
+        50,
+        _C,
+        T.PLANNER,
+        "Requests for participants' contact details by one person that one real login allows; "
+        "above it their sessions end and the login provider asks them to log in anew (ADR 0158).",
+        minimum=10,
+        maximum=1000,
+    ),
+    S(
+        "contact_reveals_login_hours",
+        K.INT,
+        24,
+        _C,
+        T.PLANNER,
+        "The hours over which contact_reveals_login_limit counts (ADR 0158).",
+        minimum=1,
+        maximum=168,
+    ),
+    S(
         "queue_refresh_seconds",
         K.INT,
         10,
@@ -2705,6 +2778,29 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "threshold (ADR 0061 OV-7).",
         minimum=1,
         maximum=60,
+    ),
+    S(
+        "booking_wave_minimum",
+        K.INT,
+        20,
+        _D,
+        T.PLANNER,
+        "New bookings of one service in 24 hours that never raise the alert on a wave of "
+        "bookings, whatever is usual; keeps a small or new service quiet (ADR 0160).",
+        minimum=5,
+        maximum=200,
+    ),
+    S(
+        "booking_wave_factor",
+        K.INT,
+        3,
+        _D,
+        T.PLANNER,
+        "How many times the usual number of new bookings in a day a service may get before the "
+        "alert on a wave of bookings is raised; usual is the median of the 28 days before "
+        "(ADR 0160).",
+        minimum=2,
+        maximum=10,
     ),
     S(
         "meeting_status_refresh_seconds",

@@ -236,6 +236,23 @@ class JobCounts:
     overdue: int = 0
 
 
+@dataclass(frozen=True)
+class QueueCounts:
+    """How the job queue of the whole installation stands (ADR 0159): counts only.
+
+    Attributes:
+        pending: Jobs waiting for their moment, overdue ones included.
+        overdue: Of those, the ones planned longer ago than the overdue threshold.
+        running: Jobs the worker is carrying out.
+        failed: Jobs that failed after their last attempt.
+    """
+
+    pending: int = 0
+    overdue: int = 0
+    running: int = 0
+    failed: int = 0
+
+
 RETRYABLE_JOBS = frozenset({JobType.CREATE_VIDEO_ROOM, JobType.DISPATCH_CONTACT_CENTER_TASK})
 """Jobs an admin may plan again from the booking page (ADR 0068): the ones that create
 something at a platform. Messages are not among them: the participant must not be mailed twice."""

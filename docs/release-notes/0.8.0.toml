@@ -1,0 +1,26 @@
+version = "0.8.0"
+released = 2026-12-26
+
+[[note]]
+kind = "improved"
+nl = "Het portaal, de deelnemerspagina's, de favicons en de e-mails tonen het nieuwe logo: het open vak in het raster is nu het hoekige kader met de schuine snede."
+en = "The portal, the participant pages, the favicons and the emails show the new logo: the open tile in the grid is now the square frame with the cut corner."
+pr = 1240
+since = "0.8.0-rc.1"
+date = 2026-12-23
+
+[[note]]
+kind = "security"
+nl = "De meegeleverde TLS-proxy bevat de JOSE-bibliotheek v3 niet meer, waarvoor geen herstelde versie bestaat; zijn certificaatonderdelen gebruiken nu de herstelde v4."
+en = "The bundled TLS proxy no longer contains version 3 of the JOSE library, for which no fixed release exists; its certificate parts now use the fixed version 4."
+pr = 1246
+since = "0.8.0-rc.6"
+date = 2026-12-25
+
+[[note]]
+kind = "improved"
+nl = "De proxy bevat zlib 1.4, zodat beveiligingsscanners geen kritieke melding meer geven over de oudere versie. De gemelde code zat niet in de bibliotheek die de proxy gebruikt."
+en = "The proxy carries zlib 1.4, so security scanners no longer report a critical finding for the older version. The reported code was not in the library the proxy uses."
+pr = 1249
+since = "0.8.0-rc.8"
+date = 2026-12-25

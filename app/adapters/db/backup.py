@@ -282,3 +282,15 @@ def database_backup(database_url: str) -> DatabaseBackup:
         if dialect(database_url) == POSTGRESQL:
             reason += ": a PostgreSQL database is backed up by its database service (ADR 0143)"
         raise ValueError(reason) from None
+
+
+def update_backups(database_url: str) -> BackupAge | None:
+    """Return the count and age of the update back-ups, for a page or answer that shows them.
+
+    ``None`` when there are none, for a kind of database the application does not back up, and
+    when the directory cannot be read.
+    """
+    try:
+        return database_backup(database_url).oldest()
+    except (OSError, ValueError):
+        return None

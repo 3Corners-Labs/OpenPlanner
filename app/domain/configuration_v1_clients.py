@@ -14,7 +14,12 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import cast
 
-from app.domain.api_clients import MAX_NAME_LENGTH, ClientDraft, is_client_id
+from app.domain.api_clients import (
+    MAX_NAME_LENGTH,
+    OPERATIONS_CLIENT_ID,
+    ClientDraft,
+    is_client_id,
+)
 from app.domain.authorization import Permission
 from app.domain.configuration_changes import (
     ChangeAction,
@@ -71,9 +76,11 @@ def _check_client(
     """Check a whole client as the client screen does; return it normalised.
 
     A new client must carry its sealed secret hash and when it expires: a secret is issued
-    once by the portal, never by a document.
+    once by the portal, never by a document. The operations client is the host's (ADR 0159), so
+    a document cannot name it.
     """
-    if not is_client_id(str(view["client_id"])):
+    client_id = str(view["client_id"])
+    if not is_client_id(client_id) or client_id == OPERATIONS_CLIENT_ID:
         raise invalid("client_id")
     if current is None:
         for name in ("secret_hash", "secret_expires_at"):

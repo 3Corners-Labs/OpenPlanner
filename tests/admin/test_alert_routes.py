@@ -11,10 +11,12 @@ from app.admin import alerts
 from app.admin.address_view import FINDING_LABELS as ADDRESS_FINDING_LABELS
 from app.admin.audit_routes import REASON_LABELS
 from app.config import Settings
-from app.domain.alerts import QUEUE_WAIT_EVENT
+from app.domain.activity_alert import REVEALS_ALERT
+from app.domain.alerts import BOOKING_WAVE_EVENT, QUEUE_WAIT_EVENT
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.calls import CallStatus
 from app.domain.integration_check import CHECK_EVENT
+from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import STORAGE_EVENT
 from app.i18n.formatting import placeholders
 from app.web.security_policy import HTML_CSP, SCRIPT_CSP
@@ -208,6 +210,31 @@ async def test_an_agent_sees_the_wait_alert_of_their_queue_with_a_link_to_it(sit
         assert "Wachtrij van demo" not in text, principal.display_name
 
 
+async def test_a_planner_sees_a_wave_of_bookings_with_a_link_to_the_new_bookings(
+    site: Site,
+) -> None:
+    await _condition(
+        site,
+        BOOKING_WAVE_EVENT,
+        Outcome.FAILURE,
+        "far_above_usual",
+        organisation="demo",
+        group="demo",
+        detail="count:90,usual:12",
+    )
+    await site.login_as(ORG_ADMIN)
+    text = (await site.client.get("/admin/overview/w/alerts")).text
+
+    assert "Boekingen bij demo" in text
+    assert "90 in 24 uur" in text
+    assert "gewoonlijk 12 per dag" in text
+    assert 'href="/admin/groups/demo/agenda/new-bookings"' in text
+    for principal in (AGENT, OUTSIDER):  # no bookings.manage on the group: not in reach
+        await site.login_as(principal)
+        text = (await site.client.get("/admin/overview/w/alerts")).text
+        assert "Boekingen bij demo" not in text, principal.display_name
+
+
 async def test_a_live_widget_answers_204_while_nothing_changed(site: Site) -> None:
     await site.login_as(SUPER)
     first = (await site.client.get("/admin/overview/w/alerts")).text
@@ -326,3 +353,38 @@ async def test_a_failing_group_check_shows_as_an_alert_not_a_server_error(
     assert widget.status_code == 200
     assert f"({code})" in widget.text
     assert "Koppeling controleren" in widget.text
+
+
+async def test_a_signal_shows_on_the_overview_without_naming_the_staff_member(site: Site) -> None:
+    await _condition(
+        site,
+        REVEALS_ALERT.action,
+        Outcome.FAILURE,
+        REVEALS_ALERT.reason,
+        organisation="demo",
+        group="demo",
+        detail="actor:person-7,reveals:21",
+    )
+    await _condition(site, TENANT_BOUNDARY, Outcome.DENIED, "tenant_boundary")
+    await _condition(site, WAF_BURST, Outcome.DENIED, "many_findings")
+    await site.login_as(SUPER)
+
+    text = (await site.client.get("/admin/")).text
+
+    assert "Veel contactgegevens bekeken bij demo" in text
+    assert "Toegang tot gegevens van een andere organisatie geweigerd" in text
+    assert "Veel aanvalspogingen van één afzender" in text
+    assert "person-7" not in text
+    assert BANNER not in text  # a warning, not an outage
+
+
+async def test_a_signal_closes_after_the_hours_the_platform_set(
+    settings: Settings, admin_db: str
+) -> None:
+    chosen = settings.model_copy(update={"signal_open_hours": 2})
+    async with running_site(chosen, admin_db) as site:
+        await _condition(site, WAF_BURST, Outcome.DENIED, "many_findings", minutes=-119)
+        await site.login_as(SUPER)
+        assert "Veel aanvalspogingen" in (await site.client.get("/admin/")).text
+        site.clock.advance(timedelta(minutes=1))
+        assert "Veel aanvalspogingen" not in (await site.client.get("/admin/")).text

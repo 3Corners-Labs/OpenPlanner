@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import timedelta
 
+import httpx
 import pytest
 
 from app.adapters.db.jobs import SqlJobQueue
@@ -22,14 +23,16 @@ from app.domain.admin import AdminService
 from app.domain.authorization import Principal
 from app.domain.booking import MeetingRef
 from app.domain.calls import EventKind
+from app.domain.entitlements import LoginClaims
 from app.domain.event_context import bind_booking, bind_level, trace_scope
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobType
-from app.domain.participant_contact import CONTACT_VIEWED
+from app.domain.participant_contact import CONTACT_VIEWED, PROOF_EVENT
 from app.domain.ports import RequestRecord
 from app.domain.request_log import RequestEvents
 from app.domain.scheduling import DispatchFallback, DispatchKind
 from app.domain.services import BookingService, ContactInput
+from tests.fakes.identity import FakeIdentityProvider
 from tests.support.admin_site import (
     AUDITOR,
     GROUP_ADMIN,
@@ -39,12 +42,14 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_log,
+    goes_to_provider,
     post_form,
     running_site,
     set_settings,
     site_uow,
 )
 from tests.support.domain import ADA, FRIDAY_0900, TEST_TOKEN_KEY, book_confirmed
+from tests.support.organisation_login import route_domain
 
 
 async def _book_quietly(site: Site, slug: str, contact: ContactInput = ADA) -> int:
@@ -572,16 +577,152 @@ async def test_the_contact_details_show_only_on_request_and_each_request_is_audi
     shown = (await site.client.get(f"{page}?contact=show", headers=_from(page))).text
     english = (await site.client.get(f"{page}?lang=en")).text
 
-    assert '<form method="get" action="#contact">' in plain
-    assert '<input type="hidden" name="contact" value="show">' in plain
-    assert ">Contactgegevens tonen</button>" in plain
+    # A link, not a form: the CSP blocks a form's redirect to an identity provider elsewhere.
+    assert '<a class="button button--secondary" href="?contact=show#contact">' in plain
+    assert ">Contactgegevens tonen</a>" in plain
     assert [v for v in ("Lovelace", "ada@example.org", "+31612345678") if v in plain] == []
     assert "<dt>Naam</dt><dd>Ada Lovelace</dd>" in shown
     assert '<a href="mailto:ada@example.org">ada@example.org</a>' in shown
     assert '<a href="tel:+31612345678">+31612345678</a>' in shown
     assert f'<a href="{page}#contact">Contactgegevens verbergen</a>' in shown
-    assert ">Show contact details</button>" in english
+    assert ">Show contact details</a>" in english
     assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def test_the_contact_details_need_a_recent_login(site: Site) -> None:
+    """ADR 0156 step 2: an older login goes past the identity provider first, as for a change."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    await site.age_login(page)
+
+    plain = await site.client.get(page)
+    refused = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert plain.status_code == 200
+    assert (refused.status_code, refused.headers["location"]) == (303, f"/admin/login?next={page}")
+    assert "ada@example.org" not in refused.text
+    assert await _contact_views(site) == []
+
+    await site.login_as(GROUP_ADMIN)
+    shown = await site.client.get(f"{page}?contact=show", headers=_from(page))
+
+    assert "ada@example.org" in shown.text
+    assert await _contact_views(site) == [(GROUP_ADMIN.subject, booking_id)]
+
+
+async def _real_login(
+    site: Site, age: timedelta | None, idp: FakeIdentityProvider | None = None
+) -> httpx.Response:
+    """Come back from the provider with a login made ``age`` ago; ``None``: it does not say."""
+    (idp or site.idp).authenticated_at = None if age is None else site.clock.now() - age
+    return await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
+
+
+async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again(
+    settings: Settings, admin_db: str
+) -> None:
+    """ADR 0158: the sessions end, single sign-on is refused, a real login goes on."""
+    limited = settings.model_copy(update={"contact_reveals_login_limit": 2})
+    async with running_site(limited, admin_db) as site:
+        booking_id = await _book(site, "demo")
+        await site.login_as(GROUP_ADMIN)
+        page = f"/admin/groups/demo/bookings/{booking_id}"
+        show = f"{page}?contact=show"
+        for _ in range(2):
+            assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+        stolen = dict(site.client.cookies)
+        site.clock.advance(timedelta(minutes=1))
+
+        over = await site.client.get(show, headers=_from(page))
+
+        assert goes_to_provider(over)
+        assert site.idp.fresh[-1] is True
+        assert (await site.client.get(page)).status_code == 303  # the session has ended
+
+        for age in (timedelta(hours=2), None):
+            silent = await _real_login(site, age)
+            assert silent.status_code == 401
+            assert "echt opnieuw inloggen" in silent.text
+            assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
+            await site.login_as(GROUP_ADMIN)  # an ordinary login still opens the page
+            again = await site.client.get(show, headers=_from(page))
+            assert goes_to_provider(again)
+
+        site.clock.advance(timedelta(minutes=1))
+        await site.client.get(show, headers=_from(page))
+        asked = httpx.Cookies(site.client.cookies)
+        site.clock.advance(timedelta(minutes=1))
+        for answer in range(2):  # the same question answered twice starts one count, not two
+            site.client.cookies = httpx.Cookies(asked)
+            back = await _real_login(site, timedelta())
+            assert (back.status_code, back.headers["location"]) == (303, page)
+            text = (await site.client.get(show, headers=_from(page))).text
+            assert "ada@example.org" in text, answer
+        assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
+
+        site.client.cookies.clear()
+        site.client.cookies.update(stolen)
+        assert (await site.client.get(page)).status_code == 303
+        log = await audit_log(site)
+        signals = [e for e in log if e.action == PROOF_EVENT]
+
+    assert len(signals) == 2  # the first time, and when the real login was used up
+    assert {(e.group, e.reason) for e in signals} == {("demo", "contact_limit_reached")}
+    unproven = {e.actor for e in log if e.reason == "login_not_proven"}
+    assert unproven == {GROUP_ADMIN.subject}
+
+
+async def test_a_real_login_is_also_checked_at_an_organisation_s_own_provider(
+    settings: Settings, admin_db: str
+) -> None:
+    """ADR 0158: the login goes to the provider of the session, which must report it."""
+    limited = settings.model_copy(
+        update={"contact_reveals_login_limit": 1, "organisation_idps_enabled": True}
+    )
+    async with running_site(limited, admin_db) as site:
+        booking_id = await _book(site, "demo")
+        await route_domain(site)
+        idp = site.providers.adapters["org-a"] = FakeIdentityProvider()
+        idp.next_claims = LoginClaims(
+            "idp:org-a:1", "Jan", entitlements=frozenset({"openplanner:org_admin:demo"})
+        )
+        idp.email = "jan@acme-a.nl"
+        await site.client.post("/admin/login", data={"identifier": idp.email}, headers=SAME_ORIGIN)
+        assert (await _real_login(site, None, idp)).status_code == 303  # an ordinary login
+        page = f"/admin/groups/demo/bookings/{booking_id}"
+        show = f"{page}?contact=show"
+        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+
+        for age in (timedelta(hours=2), None):
+            await site.client.get(show, headers=_from(page))
+            assert idp.fresh[-1] is True
+            assert (await _real_login(site, age, idp)).status_code == 401
+            await site.client.post(
+                "/admin/login", data={"identifier": idp.email}, headers=SAME_ORIGIN
+            )
+            await _real_login(site, None, idp)
+        site.clock.advance(timedelta(minutes=1))
+        await site.client.get(show, headers=_from(page))
+        assert (await _real_login(site, timedelta(), idp)).status_code == 303
+
+        assert "ada@example.org" in (await site.client.get(show, headers=_from(page))).text
+
+
+async def test_a_shared_address_never_starts_a_new_login(site: Site) -> None:
+    """Only the button asks for the login; a planted link just opens the page."""
+    booking_id = await _book(site, "demo")
+    await site.login_as(GROUP_ADMIN)
+    page = f"/admin/groups/demo/bookings/{booking_id}"
+    await site.age_login(page)
+
+    response = await site.client.get(f"{page}?contact=show", headers={"sec-fetch-site": "none"})
+
+    assert response.status_code == 200
+    assert "ada@example.org" not in response.text
+    assert await _contact_views(site) == []
+    # Without the anchor: to the address it is on, a link with one only scrolls.
+    assert 'href="?contact=show">' in response.text
 
 
 async def test_the_alert_on_many_requests_follows_the_platform_setting(
@@ -645,7 +786,7 @@ async def test_only_the_button_on_the_page_shows_the_contact_details(
 
     assert response.status_code == 200
     assert "ada@example.org" not in response.text
-    assert ">Contactgegevens tonen</button>" in response.text
+    assert ">Contactgegevens tonen</a>" in response.text
     assert await _contact_views(site) == []
 
 

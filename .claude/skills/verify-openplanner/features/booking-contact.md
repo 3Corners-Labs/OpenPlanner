@@ -8,9 +8,9 @@ themselves (ADR 0044 §2, the product owner's choice of 2026-11-08).
 
 ## Sub-features
 
-- `contact-hidden-by-default`: the booking page has a card "Contactgegevens" with the button
+- `contact-hidden-by-default`: the booking page has a card "Contactgegevens" with the link
   `Contactgegevens tonen` and none of the participant's values.
-- `contact-shown`: after the button, the address carries `?contact=show` and the card shows the
+- `contact-shown`: after the link, the address carries `?contact=show` and the card shows the
   full name, the email address as a `mailto:` link and the phone number as a `tel:` link, or
   "Niet opgegeven" when the participant gave none.
 - `contact-hide`: the link `Contactgegevens verbergen` opens the page without `?contact=` and
@@ -21,8 +21,8 @@ themselves (ADR 0044 §2, the product owner's choice of 2026-11-08).
 ## How to get to it (user POV)
 
 - Admin portal, Groepen, "Demo: videogesprek", tab `Agenda`, the link `Details` in the row of a
-  booking; then the button `Contactgegevens tonen` in the card "Contactgegevens".
-- The address `/admin/groups/demo/bookings/<id>`; the button leads to `?contact=show`, but that
+  booking; then the link `Contactgegevens tonen` in the card "Contactgegevens".
+- The address `/admin/groups/demo/bookings/<id>`; the link leads to `?contact=show`, but that
   address opened any other way (typed, bookmarked, shared, from another site) shows the page
   without the details.
 
@@ -37,9 +37,9 @@ Preconditions:
 
 - **Open the booking page.** Sign in as `groupadmin` on the agenda day of the booking, find its
   row as in `admin-agenda.md`, and follow the row's link `Details`. The `region`
-  "Contactgegevens" shows the button `Contactgegevens tonen`, and neither the address nor the
+  "Contactgegevens" shows the link `Contactgegevens tonen`, and neither the address nor the
   last name is on the page. Evidence `contact/01-booking-page`.
-- **Ask for the contact details.** Press the button. The address gets `?contact=show`; the card
+- **Ask for the contact details.** Follow the link. The address gets `?contact=show`; the card
   has the link named with the participant's address (`mailto:`), the text `<first> <last>`, and
   "Niet opgegeven", since the booking journey gives no phone number. `02-contact-shown`.
 - **Hide them again.** Follow `Contactgegevens verbergen`. The address has no `?contact=` and

@@ -51,6 +51,8 @@ env:
 
 # A Secret you create (docs/kubernetes.md) with these keys. Each is mounted read-only as a file
 # and handed over as <KEY>_FILE (ADR 0042 section 9), so no secret sits in the pod's environment.
+# Add OPERATIONS_CLIENT_SECRET for the operations client (ADR 0159), with AGENT_API_ENABLED and
+# OPERATIONS_CLIENT_NETWORKS in env.
 existingSecret: ""
 secretKeys:
   - SETTINGS_ENCRYPTION_KEY

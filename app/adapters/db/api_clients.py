@@ -64,9 +64,10 @@ class ApiClientQueries:
         """Return the API clients of the organisations inside ``scope``, ordered by name.
 
         API clients belong to an organisation, not to a group, so only the organisation part
-        of the scope (or ``everything``) matches them.
+        of the scope (or ``everything``) matches them. The operations client belongs to none
+        (ADR 0159), so only ``everything`` lists it.
         """
-        query = select(ApiClientRow, OrganisationRow.slug).join(
+        query = select(ApiClientRow, OrganisationRow.slug).outerjoin(
             OrganisationRow, OrganisationRow.id == ApiClientRow.organisation_id
         )
         if not scope.everything:
@@ -79,7 +80,7 @@ class ApiClientQueries:
         found = (
             await self._session.execute(
                 select(ApiClientRow, OrganisationRow.slug)
-                .join(OrganisationRow, OrganisationRow.id == ApiClientRow.organisation_id)
+                .outerjoin(OrganisationRow, OrganisationRow.id == ApiClientRow.organisation_id)
                 .where(ApiClientRow.client_id == client_id)
             )
         ).one_or_none()
@@ -87,11 +88,13 @@ class ApiClientQueries:
 
     async def add_api_client(self, client: ApiClient) -> ApiClient:
         """Store a new API client with its groups and return it with its id."""
-        organisation_id = await self._session.scalar(
-            select(OrganisationRow.id).where(OrganisationRow.slug == client.organisation)
-        )
-        if organisation_id is None:
-            raise LookupError("unknown organisation")
+        organisation_id = None
+        if client.organisation is not None:
+            organisation_id = await self._session.scalar(
+                select(OrganisationRow.id).where(OrganisationRow.slug == client.organisation)
+            )
+            if organisation_id is None:
+                raise LookupError("unknown organisation")
         row = ApiClientRow(
             client_id=client.client_id,
             name=client.name,
@@ -208,7 +211,7 @@ class ApiClientQueries:
         self._session.add_all(ApiClientGroupRow(client_pk=client_pk, group_id=i) for i in ids)
         await self._session.flush()
 
-    async def _client(self, row: ApiClientRow, organisation: str) -> ApiClient:
+    async def _client(self, row: ApiClientRow, organisation: str | None) -> ApiClient:
         """Map a client row, with its group slugs, to the domain."""
         groups = await self._session.scalars(
             select(GroupRow.slug)

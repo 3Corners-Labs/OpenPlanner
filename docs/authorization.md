@@ -113,7 +113,9 @@ dispatch lead), cancelling at the start.
 
 Contact-center bots never get a role (ADR 0023). The superuser registers each one as
 an API client of one organisation, optionally narrowed to some of its groups, with
-the scopes below. There is no superuser equivalent for machines.
+the scopes below. There is no superuser equivalent for machines. The last two scopes
+belong to the operations client alone (ADR 0159): the host declares it, and it has no
+organisation and reaches no group.
 
 | Scope | Level |
 |---|---|
@@ -122,3 +124,5 @@ the scopes below. There is no superuser equivalent for machines.
 | Read whether a group can take video appointments (`readiness:read`) | Service |
 | Export and import the configuration package (whole installation) (`configuration:transfer`) | Portal |
 | Ask to cancel or move (with phone number and appointment code; the participant confirms) (`bookings:request_change`) | Service |
+| Read the status of the installation (operations client only) (`installation:status`) | Portal |
+| Create organisations and invite their first administrator (operations client only) (`organisations:manage`) | Portal |

@@ -7,6 +7,7 @@
 import { type Locator, type Page } from '@playwright/test';
 
 import { type StaffAccount } from './env';
+import { asksForAddress } from '../keycloak';
 import { FIRST_NAME, typeSecret } from './fixtures';
 import { escapeRe, NL, T, until } from './shared';
 import { base32Decode, oneTimeCode, PERIOD_SECONDS } from '../totp';
@@ -42,7 +43,7 @@ const adminMenu = (page: Page): Locator => page.getByRole('navigation', { name: 
  */
 export async function signIn(page: Page, account: StaffAccount, path = '/admin/'): Promise<void> {
   await page.goto(path);
-  if (new URL(page.url()).pathname === '/admin/login') {
+  if (await asksForAddress(page)) {
     await page.locator('#identifier').fill(account.username);
     await page.locator('#identifier').press('Enter');
   }

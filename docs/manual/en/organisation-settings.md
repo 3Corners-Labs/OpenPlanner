@@ -44,6 +44,10 @@ page* at the top jumps to a topic; one *Save* button saves all topics together.
   overview says whether the longest wait stays within the target; when it goes above the limit,
   those who work the queue get one alert, which goes when the wait is back under the limit. The
   target may not be above the limit.
+- **Never an alert up to** (5 to 200 new bookings per day, default 20) and **Alert above** (2 to 10
+  times the usual number, default 3): when a group gets so many new bookings that an alert is
+  raised, because a bot may be filling the places. Both limits must be passed. Usual is a normal
+  day in the four weeks before.
 - **Wait before flagging the trial call** (1 to 30 minutes, default 3): how long after the
   participant followed the trial call's link the booking says that nobody entered the call. See
   *Timeline* on the booking.

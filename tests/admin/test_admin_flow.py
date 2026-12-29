@@ -14,6 +14,7 @@ from tests.support.admin_site import (
     SUPER,
     Site,
     audit_events,
+    goes_to_provider,
 )
 from tests.support.app_client import app_client
 from tests.support.principals import legacy_claims
@@ -41,14 +42,32 @@ async def _login_through(site: Site, page: str) -> tuple[str, str]:
 async def test_login_redirects_to_the_identity_provider(site: Site) -> None:
     response = await site.client.get("/admin/login", params={"next": "/admin/rights"})
 
-    assert response.status_code == 303
-    assert response.headers["location"] == "https://idp.test/authorize?x=1"
+    assert goes_to_provider(response)
     assert site.idp.redirect_uris == ["http://127.0.0.1:8000/admin/callback"]
     cookie = response.headers["set-cookie"].lower()
     assert "op_admin=" in cookie
     assert "path=/admin" in cookie
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+async def test_a_form_sent_with_an_expired_login_reaches_the_provider(
+    site: Site, method: str
+) -> None:
+    """Browsers block a redirect after a form that leaves the site (CSP ``form-action``)."""
+    page = "/admin/groups/demo/settings"
+    await site.login_as(GROUP_ADMIN)
+    site.clock.advance(timedelta(hours=12))
+
+    hop = await site.client.request(method, page, headers=SAME_ORIGIN)
+    for _ in range(3):
+        if hop.status_code != 303:
+            break
+        assert hop.headers["location"].startswith("/admin/")
+        hop = await site.client.get(hop.headers["location"])
+
+    assert goes_to_provider(hop)
 
 
 async def test_successful_login_starts_a_fresh_session_and_is_audited(site: Site) -> None:

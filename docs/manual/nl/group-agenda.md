@@ -111,6 +111,13 @@ het nummer of het adres belt of mailt u vanuit uw eigen programma.
   contactgegevens door één persoon*, met wie het was en hoe vaak. Ook dezelfde afspraak opnieuw
   telt mee. Het tonen gaat gewoon door; de superuser stelt de grens in (zie
   [Geavanceerde instellingen](advanced-settings.md)).
+- Er is een recente login voor nodig, net als voor een wijziging (standaard hooguit 60 minuten
+  oud). Is die van u ouder, dan gaat u eerst langs de inlogpagina en komt u terug op deze
+  pagina; kies dan opnieuw **Contactgegevens tonen**. Houdt uw organisatie u ingelogd, dan merkt
+  u daar weinig van.
+- Na veel verzoeken (standaard 50 binnen 24 uur) logt het platform u op elk apparaat uit en vraagt
+  het om echt in te loggen, met uw wachtwoord of tweede factor. Daarna gaat u verder met een
+  nieuwe telling. Uw beheerder krijgt een melding. Sla open werk op andere apparaten op tijd op.
 - Met **Contactgegevens verbergen** haalt u ze weer van het scherm, bijvoorbeeld voordat u een
   schermafdruk maakt voor Webex-support.
 - Alleen de knop op de pagina zelf toont ze. Opent u de pagina via een gedeelde link (in een
@@ -189,6 +196,32 @@ Kies een van de vaste redenen: **Te weinig medewerkers**, **Technische storing**
 **Onvoorziene omstandigheden**. De deelnemer leest de bijbehorende tekst in het bericht. U kunt
 zelf geen tekst typen; de organisatie past de woorden aan bij **Berichtteksten**, onder
 **Redenen bij wijzigingen door een planner**.
+
+### Veel nieuwe afspraken nakijken
+
+Een bot kan een groep vol boeken met afspraken van mensen die niet bestaan. U krijgt dan de
+melding *Veel meer boekingen dan gebruikelijk*. De titel van die melding opent **Nieuwe afspraken
+nakijken**; u vindt het scherm ook als link in het dagoverzicht, met hetzelfde recht als
+verplaatsen en annuleren.
+
+1. Kies de periode waarin de afspraken zijn gemaakt: 24 uur, 3, 7 of 28 dagen.
+2. Kijk bij **Wat deze afspraken gemeen hebben**. U ziet wat drie of meer afspraken delen: nooit
+   bevestigd via de e-mail, gemaakt in dezelfde tien minuten of hetzelfde maildomein (het deel na
+   de @). Met **Alleen deze tonen** ziet u alleen die afspraken; met **Tonen en aanvinken** staan
+   ze ook meteen aangevinkt.
+3. Vink aan wat weg moet en haal het vinkje weg bij wat echt lijkt. U ziet er 100
+   tegelijk; met **Oudere afspraken** gaat u verder. Vinkjes gelden alleen voor wat u ziet.
+4. Kies **Aangevinkte afspraken nakijken**. U ziet de gekozen afspraken nog één keer. Kies een
+   reden en klik op **Annuleer deze afspraken**. Terugdraaien kan niet.
+
+Elke deelnemer krijgt het gewone annuleringsbericht met de gekozen reden. Is een afspraak
+intussen gewijzigd of alsnog bevestigd sinds u de lijst opende, of begint hij te
+snel, dan slaat OpenPlanner die over en meldt dat.
+
+Wat afspraken delen, is een aanwijzing en geen bewijs. Veel echte deelnemers gebruiken dezelfde
+grote maildienst, en na een nieuwsbrief boeken er veel in dezelfde minuten. Twijfelt u, kijk dan
+bij **Details** of bel de deelnemer. De melding verdwijnt niet door het annuleren: hij telt
+gemaakte afspraken en eindigt vanzelf als er minder bijkomen.
 
 ### Om een nieuwe tijd vragen
 

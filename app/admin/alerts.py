@@ -32,7 +32,9 @@ from app.admin.pages import admin_moment
 from app.admin.return_to import safe_next
 from app.admin.session import close_alert, session_alert_prefs, session_closed_alerts
 from app.admin.top_bar import COUNTS_ATTRIBUTE
+from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
     FALLBACK_EVENT,
     QUEUE_WAIT_EVENT,
     RECOVERY_EVENT,
@@ -42,14 +44,18 @@ from app.domain.alerts import (
     AlertService,
     banner_alerts,
 )
+from app.domain.api_access import MISUSE_EVENT
 from app.domain.authorization import Permission, Principal, scope_for
 from app.domain.connection_health import HEALTH_EVENT as CONNECTION_HEALTH
 from app.domain.connection_health import WEBHOOKS_MISSING
 from app.domain.flow_check import FLOW_EVENT
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
+from app.domain.participant_contact import PROOF_EVENT
 from app.domain.public_address import EVENT as ADDRESS_EVENT
+from app.domain.request_log import request_fields
 from app.domain.retention_sweep import HELD_TWICE, SWEPT
+from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from app.web.alert_text import alert_path
@@ -83,6 +89,12 @@ SOURCE_LABELS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.source.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.source.fallback",
     RECOVERY_EVENT: "admin.alerts.source.recovery",
+    BOOKING_WAVE_EVENT: "admin.alerts.source.booking_wave",
+    REVEALS_ALERT.action: "admin.alerts.source.contact_reveals",
+    TENANT_BOUNDARY: "admin.alerts.source.tenant_boundary",
+    WAF_BURST: "admin.alerts.source.waf_burst",
+    PROOF_EVENT: "admin.alerts.source.contact_proof",
+    MISUSE_EVENT: "admin.alerts.source.api_misuse",
 }
 """What an alert is about, per action; the group-level ones name the group."""
 
@@ -105,6 +117,12 @@ OWN_TEXTS: dict[str, str] = {
     WEBHOOKS_MISSING: "admin.alerts.text.webhooks_missing",
     FALLBACK_EVENT: "admin.alerts.text.fallback",
     RECOVERY_EVENT: "admin.alerts.text.recovery",
+    BOOKING_WAVE_EVENT: "admin.alerts.text.booking_wave",
+    REVEALS_ALERT.action: "admin.alerts.text.contact_reveals",
+    TENANT_BOUNDARY: "admin.alerts.text.tenant_boundary",
+    WAF_BURST: "admin.alerts.text.waf_burst",
+    PROOF_EVENT: "admin.alerts.text.contact_proof",
+    MISUSE_EVENT: "admin.alerts.text.api_misuse",
 }
 """Actions whose sentence is the alert's own rather than the reason's label."""
 
@@ -155,16 +173,12 @@ def _reason_key(alert: Alert) -> str | None:
     return labels.get(alert.reason)
 
 
-def _minutes(detail: str) -> int:
-    """Return the ``minutes:N`` count of a wait alert's detail (0 when absent)."""
-    for part in detail.split(","):
-        name, _sep, value = part.partition(":")
-        if name == "minutes" and value.isdigit():
-            return int(value)
-    return 0
+def _number(value: str) -> int:
+    """Return a count from an alert's detail (0 when absent or no number)."""
+    return int(value) if value.isdigit() else 0
 
 
-ALERT_PARAMS = frozenset({"minutes", "time", "code"})
+ALERT_PARAMS = frozenset({"minutes", "count", "usual", "time", "code", "client"})
 """The placeholders an alert text may use: a text with another one would fail the whole page.
 
 A group check alert once named the failing finding's own text, which needs the finding's
@@ -176,10 +190,14 @@ code (docker01, 2026-11-03).
 
 def _params(request: Request, locale: RequestLocale, alert: Alert) -> dict[str, object]:
     """Return the values every alert text may name (``ALERT_PARAMS``)."""
+    fields = request_fields(alert.detail)
     return {
-        "minutes": _minutes(alert.detail),
+        "minutes": _number(fields.get("minutes", "")),
+        "count": _number(fields.get("count", "")),
+        "usual": _number(fields.get("usual", "")),
         "time": admin_moment(request, locale, alert.latest),
         "code": alert.reason or "-",
+        "client": alert.subject,
     }
 
 

@@ -39,6 +39,7 @@ ALL_SLOTS = {
     "db/uow.py:find_bookings_by_phone": "lookup by phone; every booking of the number",
     "db/uow.py:list_bookings": "the admin list is the group's, a gate is the group's (ADR 0122 F4)",
     "db/uow.py:list_suspended_bookings": "closures keep pool places: all suspended bookings",
+    "db/uow.py:list_new_bookings": "a wave of bookings takes pool places too",
     "db/uow.py:latest_suspended_end": "when the last suspended booking ends, pool ones included",
     "db/uow.py:count_future_bookings": "a group's future bookings gate its removal, any slot",
     "db/uow.py:count_meetings_elsewhere": "meetings of every booking, a pool booking's too",
@@ -47,6 +48,7 @@ ALL_SLOTS = {
     "db/uow.py:count_active_bookings": "places taken in one slot by id",
     "db/uow.py:_slot_row": "one slot row by id",
     "db/agenda_queries.py:count_confirmed_bookings": "today's total counts pool bookings too",
+    "db/agenda_queries.py:count_new_bookings": "a wave of bookings counts pool bookings too",
     "db/uow.py:add_slot": "writes the slot with its pool columns",
     "db/uow.py:delete_group": "erases every slot of the group",
     # Retention and purge are keyed on the slot's end, for every booking.

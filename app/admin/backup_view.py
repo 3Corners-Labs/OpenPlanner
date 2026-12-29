@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
-from app.adapters.db.backup import database_backup
+from app.adapters.db.backup import update_backups
 from app.admin.pages import admin_moment
 from app.config import Settings
 from app.domain.backup_age import BACKUP_GRACE, BACKUP_LIFETIME, BackupGrade, backup_grade
@@ -34,10 +34,7 @@ def backup_view(request: Request, locale: RequestLocale, settings: Settings) -> 
     """Describe the back-ups on the data volume; an unreadable directory counts as none."""
     _ = locale.gettext
     now = request.app.state.clock.now()
-    try:
-        found = database_backup(settings.database_url).oldest()
-    except (OSError, ValueError):
-        found = None
+    found = update_backups(settings.database_url)
     if found is None:
         return BackupView(0, "", "")
     hours = int((now - found.oldest_since).total_seconds() // _SECONDS_PER_HOUR)

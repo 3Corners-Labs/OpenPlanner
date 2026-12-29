@@ -874,6 +874,25 @@ _OPERATIONS = (
         "None; the alert is on the overview.",
     ),
     _e(
+        "booking.wave_watch_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The check for a wave of bookings did not run: {error}.",
+        "The worker could not compare the services' new bookings with what is usual (ADR 0160).",
+        _CHECK_HOST,
+    ),
+    _e(
+        "booking.wave_changed",
+        _OPS,
+        "info",
+        "groups",
+        "{groups} services started or stopped having a wave of bookings.",
+        "A service got far more new bookings than usual, or no longer; each change is a "
+        "`booking.wave` system event.",
+        "None; the alert is on the overview.",
+    ),
+    _e(
         "requests.recovery_watch_failed",
         _OPS,
         "warning",
@@ -1150,6 +1169,17 @@ _OPERATIONS = (
         "{host} could not be reached for the certificate check: {error}.",
         "The certificate check got no connection.",
         "Check the address and the proxy.",
+    ),
+    _e(
+        "process.task_failed",
+        _OPS,
+        "warning",
+        "task error",
+        "The background task {task} had ended with {error}.",
+        "Seen when the web or worker process stops a task (settings_reload, log_shipping,"
+        " load_flush or flow_check) that had ended with an error, earlier or while it stopped;"
+        " work of a task that ended earlier was not done from then on.",
+        "Look for the cause around the time the task ended; a restart starts it again.",
     ),
     _e(
         "proxy.document.written",
@@ -1460,6 +1490,16 @@ _OPERATIONS = (
         "error",
         "The running version could not be noted: {error}.",
         "At start-up the version change was not written to the audit log.",
+        _CHECK_HOST,
+    ),
+    _e(
+        "api.operations_client_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The operations client could not be registered: {error}.",
+        "At start-up the client of `OPERATIONS_CLIENT_SECRET` was not stored or updated "
+        "(ADR 0159); the previous one, if any, stays as it was.",
         _CHECK_HOST,
     ),
     _e(
@@ -2020,6 +2060,29 @@ _AUDIT = (
         "the actor and the count; nothing was refused.",
         "Ask the person whether the requests were theirs; if not, use *End all sessions* on their "
         "page under Staff, which also lists what they did.",
+    ),
+    _e(
+        "booking.contact_proof_required",
+        _SYS,
+        "outcome",
+        "",
+        "One person's sessions were ended after many requests for contact details.",
+        "One person made `contact_reveals_login_limit` requests for participants' contact details "
+        "within `contact_reveals_login_hours` hours without a real login in between (ADR 0158). "
+        "The actor is that person and the detail counts the ended sessions; contact details show "
+        "again after a new login that the provider reports.",
+        "Ask the person whether the requests were theirs; if not, suspend them under Staff.",
+    ),
+    _e(
+        "api.credential_misused",
+        _SYS,
+        "outcome",
+        "",
+        "A valid API secret or token was used from a network that is not allowed.",
+        "The caller proved a client's secret or token from outside the client's allowed networks "
+        "(ADR 0158). The call was refused, as is each next one; the client's tokens are revoked "
+        "with this event, at most once per client per `api_misuse_alert_minutes`.",
+        "Replace the client's secret under the API page, or change its networks if it moved.",
     ),
     _e(
         "webhook.refusal_alert",
@@ -2682,6 +2745,17 @@ _AUDIT = (
         "pool (failure, the alert), or none is left (success) (ADR 0121 step 5e).",
         "On failure: a supervisor of the queue completes the work listed under *Work in "
         "recovery* on the service's queue.",
+    ),
+    _e(
+        "booking.wave",
+        _SYS,
+        "outcome",
+        "count usual",
+        "Wave of bookings: {outcome} ({reason}); {count} new in 24 hours, usual {usual}.",
+        "A service got far more new bookings in 24 hours than usual (failure, the alert), or "
+        "it is over (success) (ADR 0160).",
+        "On failure: look at the service's agenda; a campaign explains it, or a bot books. See "
+        "*Far more bookings than usual* in the runbook.",
     ),
     _e(
         "queue.wait",

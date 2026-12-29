@@ -20,6 +20,8 @@ copy the checklist into the release PR's conversation or an issue titled `Releas
 - [ ] An administrator's own audit (`guardrail_audit --full`) does not mention
       `actions_policies`: the hourly audit app cannot read the Actions event policies
       (ADR 0120; runbook, *Guardrail drift*).
+- [ ] Issue *Accessibility watch*: no new edition waits, and `docs/accessibility/conformance.md`
+      says what the release notes and the website say (ADR 0161).
 - [ ] Latest release candidate on `main` is green, runs on the test host (docker01), and the
       walk-through of `docs/runbook.md` (booking, confirm, join, cancel, closure, update) was done
       on it, by a person.

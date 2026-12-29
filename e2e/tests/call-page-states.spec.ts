@@ -16,6 +16,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { control, CONNECTING, FAILED, granted, heading, IN_CALL, join, open, stubToken, WAITING, type Plan, leaveYes } from '../call-sdk';
 import { expectNoAxeViolations } from '../helpers';
+import { layoutProblems } from '../layout.mjs';
 
 test.use({ locale: 'en-US' });
 
@@ -131,11 +132,10 @@ async function focusedStop(page: Page): Promise<string> {
 
 for (const reach of STATES) {
   test.describe(`call page, ${reach.name}`, () => {
-    test('320 px: no sideways scroll and no violations', async ({ page }) => {
+    test('320 px: the layout holds and no violations', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 800 });
       await reachState(page, reach);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await layoutProblems(page)).toEqual([]);
       await expectNoAxeViolations(page);
     });
 

@@ -25,6 +25,7 @@ import structlog
 from sqlalchemy import (
     ColumnElement,
     Select,
+    and_,
     case,
     delete,
     func,
@@ -36,6 +37,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.adapters.crypto import SecretBox
 from app.adapters.db import tenant_lock  # noqa: F401 - installs the second lock (ADR 0138)
@@ -226,9 +228,11 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    QueueCounts,
     stored_job_values,
 )
 from app.domain.languages import Language
+from app.domain.new_bookings import NewBooking
 from app.domain.participant_links import new_public_ref
 from app.domain.ports import EventSink
 from app.domain.privacy import PURGED_FIELDS, REQUEST_DERIVED_FIELDS
@@ -2263,6 +2267,20 @@ class SqlTransaction(
         )
         return JobCounts(int(failed or 0), int(overdue or 0))
 
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        """Count the jobs of the whole installation by status, in one read (ADR 0159)."""
+        overdue = and_(JobRow.status == _PENDING, JobRow.run_at < overdue_before)
+        states = (JobRow.status == _PENDING, overdue, JobRow.status == _RUNNING)
+        row = (
+            await self._session.execute(
+                select(
+                    *(func.count(case((state, 1))) for state in states),
+                    func.count(case((JobRow.status == JobStatus.FAILED.value, 1))),
+                )
+            )
+        ).one()
+        return QueueCounts(*(int(count) for count in row))
+
     async def get_shortfall_acceptances(
         self, group_id: int, lower: datetime, upper: datetime
     ) -> list[ShortfallAcceptance]:
@@ -2455,6 +2473,34 @@ class SqlTransaction(
             .order_by(SlotRow.start, BookingRow.id)
         )
         return [_booking(booking, slot) for booking, slot in rows]
+
+    async def list_new_bookings(
+        self, scope: Scope, group_id: int, since: datetime, now: datetime
+    ) -> list[NewBooking]:
+        """Return the group's coming bookings made in [since, now), newest first, in ``scope``."""
+        first = aliased(BookingRow)
+        made = func.coalesce(first.created_at, BookingRow.created_at)
+        rows = await self._session.execute(
+            select(BookingRow, SlotRow, first.created_at)
+            .join(SlotRow, SlotRow.id == BookingRow.slot_id)
+            .join(GroupRow, GroupRow.id == BookingRow.group_id)
+            .join(OrganisationRow, OrganisationRow.id == GroupRow.organisation_id)
+            .outerjoin(first, first.id == BookingRow.calendar_origin_id)
+            .where(
+                BookingRow.group_id == group_id,
+                BookingRow.status.in_([status.value for status in IN_AGENDA]),
+                SlotRow.kind == BookingKind.SCHEDULED.value,
+                SlotRow.start > now,
+                made >= since,
+                made < now,
+                scope_filter(scope, OrganisationRow.slug, GroupRow.slug),
+            )
+            .order_by(made.desc(), BookingRow.id.desc())
+        )
+        return [
+            NewBooking(_booking(booking, slot), made_first or booking.created_at)
+            for booking, slot, made_first in rows
+        ]
 
     async def latest_suspended_end(self, closure_id: int) -> datetime | None:
         """Return the latest slot end of the bookings still on hold in the closure."""

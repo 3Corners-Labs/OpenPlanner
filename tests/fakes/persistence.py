@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
+from itertools import pairwise
 
 from app.domain import holidays as holiday_model
 from app.domain.admin_sessions import AdminSession, EndReason
@@ -78,6 +79,7 @@ from app.domain.job_plan import (
     JobSummary,
     JobType,
     PlannedJob,
+    QueueCounts,
 )
 from app.domain.languages import Language
 from app.domain.log_destinations import DestinationStatus, LogDestination
@@ -85,6 +87,7 @@ from app.domain.login_domains import DomainClaim, RetiredSuffix
 from app.domain.mail_domain import MailDomainCheck
 from app.domain.maintenance import OFF as MAINTENANCE_OFF
 from app.domain.maintenance import MaintenanceState
+from app.domain.new_bookings import NewBooking
 from app.domain.own_certificate import OwnCertificate
 from app.domain.participant_links import new_public_ref
 from app.domain.public_address import AddressCheck, AddressKind
@@ -346,6 +349,16 @@ class InMemoryTransaction(ServiceRequestStore):
 
     async def active_admin_sessions_of(self, subject: str) -> list[AdminSession]:
         return [s for s in self.state.admin_sessions if s.subject == subject and s.ended_at is None]
+
+    async def get_admin_session(self, id_hash: str) -> AdminSession | None:
+        return next((s for s in self.state.admin_sessions if s.id_hash == id_hash), None)
+
+    async def end_admin_session(self, id_hash: str, reason: EndReason, at: datetime) -> bool:
+        for i, session in enumerate(self.state.admin_sessions):
+            if session.id_hash == id_hash and session.ended_at is None:
+                self.state.admin_sessions[i] = replace(session, ended_at=at, end_reason=reason)
+                return True
+        return False
 
     async def end_admin_sessions_of(
         self, subject: str, reason: EndReason, at: datetime, keep: str | None = None
@@ -1660,6 +1673,14 @@ class InMemoryTransaction(ServiceRequestStore):
         )
         return JobCounts(failed, overdue)
 
+    async def count_jobs(self, overdue_before: datetime) -> QueueCounts:
+        planned = [j for jobs in self.state.jobs.values() for j in jobs]
+        return QueueCounts(
+            pending=len(planned),
+            overdue=sum(j.run_at < overdue_before for j in planned),
+            failed=sum(len(jobs) for jobs in self.state.failed_jobs.values()),
+        )
+
     async def get_shortfall_acceptances(
         self, group_id: int, lower: datetime, upper: datetime
     ) -> list[ShortfallAcceptance]:
@@ -1806,6 +1827,20 @@ class InMemoryTransaction(ServiceRequestStore):
             for group_id, (lower, upper) in windows.items()
         }
 
+    async def count_new_bookings(self, edges: Sequence[datetime]) -> dict[int, list[int]]:
+        counts: dict[int, list[int]] = {}
+        for b in self.state.bookings.values():
+            if (
+                b.kind != "scheduled"
+                or b.status not in APPOINTMENTS
+                or b.rescheduled_from_id is not None
+            ):
+                continue
+            for period, (lower, upper) in enumerate(pairwise(edges)):
+                if lower <= b.created_at < upper:
+                    counts.setdefault(b.group_id, [0] * (len(edges) - 1))[period] += 1
+        return counts
+
     async def find_agenda_bookings(
         self, group_id: int, lower: datetime, upper: datetime
     ) -> list[Booking]:
@@ -1852,6 +1887,22 @@ class InMemoryTransaction(ServiceRequestStore):
             b for b in self.state.bookings.values() if b.group_id == group_id and b.status is status
         ]
         return sorted(found, key=lambda b: (b.start, b.id or 0))
+
+    async def list_new_bookings(
+        self, scope: Scope, group_id: int, since: datetime, now: datetime
+    ) -> list[NewBooking]:
+        if not self._in_scope(scope, group_id):
+            return []
+        found = [
+            NewBooking(b, self.state.bookings.get(b.calendar_key, b).created_at)
+            for b in self.state.bookings.values()
+            if b.group_id == group_id
+            and b.status in IN_AGENDA
+            and b.kind == "scheduled"
+            and b.start > now
+        ]
+        inside = [n for n in found if since <= n.made_at < now]
+        return sorted(inside, key=lambda n: (n.made_at, n.id), reverse=True)
 
     async def latest_suspended_end(self, closure_id: int) -> datetime | None:
         ends = [

@@ -470,6 +470,11 @@ four hours by default); in between OpenPlanner only counts, and the next message
 When sending fails, OpenPlanner tries again after 1, 5 and 15 minutes. A message holds only codes,
 the organisation, the group, the time and a link into the portal: never participants' data.
 
+When one staff member views many participants' contact details within an hour, that is a warning
+too. It is sent again only when it happens again. When no address here takes warnings, or
+sending keeps failing, it goes to the addresses of the whole platform. That last part also holds
+for the alert that a group gets far more bookings than usual.
+
 **Email** goes through the mail channel above (or the platform's fallback).
 
 **Webex space**: create a bot in the Webex developer portal (only the right

@@ -1,6 +1,6 @@
 ---
 name: pre-pr-review
-description: Run before opening any PR in this repo. Runs the repo skills `security-review` and `code-quality-review` in parallel subagents and a correctness pass with the built-in `/code-review`, checks and deduplicates their findings, and writes the review sections of the PR description. Use before any `gh pr create`, or when asked to "review this branch" or "review before the PR".
+description: Run before opening any PR in this repo. Runs the repo skills `security-review`, `code-quality-review` and, for a change of the interface, `page-review` in parallel subagents and a correctness pass with the built-in `/code-review`, checks and deduplicates their findings, and writes the review sections of the PR description. Use before any `gh pr create`, or when asked to "review this branch" or "review before the PR".
 ---
 
 # Pre-PR review (repo skill)
@@ -10,8 +10,8 @@ this one fixes the scope, runs them, and merges what they find.
 
 ## 1. Scope and the read-only rule
 
-This is the one definition of both. `security-review` and `code-quality-review` use it when they
-run on their own.
+This is the one definition of both. `security-review`, `code-quality-review` and
+`page-review` use it when they run on their own.
 
 - **Read-only.** The review changes no file, no commit or branch, and no staged content.
   `git fetch` is allowed; check the tree with `git --no-optional-locks status`, which leaves the
@@ -31,22 +31,26 @@ run on their own.
 
 ## 2. Run the reviewers
 
-In one message, start two background subagents (`Agent` with
-`subagent_type: "general-purpose"`). Give both the same scope and the read-only rule.
+In one message, start the background subagents (`Agent` with
+`subagent_type: "general-purpose"`). Give each the same scope and the read-only rule.
 
 - **Security:** "Read `.claude/skills/security-review/SKILL.md` and follow it for this scope.
   Reply with its Output section only."
 - **Code quality:** "Read `.claude/skills/code-quality-review/SKILL.md` and follow it for this
   scope. Reply with its Output section only."
+- **Page**, only when the scope touches a template, a style sheet, a script the browser
+  runs, the widget, an email layout, catalogue text or the website: "Read
+  `.claude/skills/page-review/SKILL.md` and follow it for this scope. Reply with its
+  Output section only."
 
-Tell both that the Graphify MCP is available: `graphify_impact` (`include_risk=true`),
+Tell them that the Graphify MCP is available: `graphify_impact` (`include_risk=true`),
 `graphify_callers` and `graphify_tests_for` give the callers and the linked tests of a changed
 symbol faster than grep. The graph describes the indexed commit, so anything changed in this
 scope is read from the file, and a graph answer is never a finding on its own.
 
 Before the reviewers start, run `make deadcode` and list the new public functions, classes and
 constants of the scope with, for each, the nearest existing symbol found by `graphify_find` or
-`query_graph` that does a similar job (ADR 0127). Give both reviewers that list. A routine the
+`query_graph` that does a similar job (ADR 0127). Give the reviewers that list. A routine the
 change leaves without a caller (`graphify_callers`, then a text search for registration by name)
 is deleted in this change, not left for later.
 
@@ -57,7 +61,7 @@ available, write "Correctness: not run" instead of using a reviewer that edits f
 
 ## 3. Merge
 
-When all three are back:
+When all are back:
 
 1. Check every finding before you keep it: open its file:line and confirm the claim.
 2. A finding you drop stays in its reviewer's section, marked `dropped: <reason>`, so the reader
@@ -85,8 +89,9 @@ When all three are back:
 ## Output
 
 `security-review`'s two blocks, after section 3, fill the template's `## Review questions` and
-`## Security review` (`.github/pull_request_template.md`). The other three sections go right
-after `## Security review`:
+`## Security review` (`.github/pull_request_template.md`). `page-review`'s
+output fills the template's `## Page review` ("No interface change" when it did not run).
+The other sections go right after it:
 
 ```
 ## Code quality review
@@ -96,7 +101,7 @@ after `## Security review`:
 **Verdict:** ... and its findings, after section 3: numbered, severity, file:line
 
 ## Before merge
-**Reviewed:** <base>...<head> by all three; fixes <old>..<new> by <reviewers>
-What stays open from all three, combined and numbered, each with its reviewer(s) and its fix or
+**Reviewed:** <base>...<head> by all; fixes <old>..<new> by <reviewers>
+What stays open from all, combined and numbered, each with its reviewer(s) and its fix or
 reason; or "nothing open".
 ```

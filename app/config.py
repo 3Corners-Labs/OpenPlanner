@@ -33,6 +33,7 @@ from app.domain.connection_health import HealthPolicy
 from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
 from app.domain.login_mapping import LOGIN_KEYS
+from app.domain.operations_client import Declaration, declaration_of
 from app.domain.privacy_statement import valid_privacy_url
 from app.domain.proxy_settings import MAX_NETWORKS, valid_networks
 from app.domain.settings_registry import PHONE_REGIONS, REGISTRY, SettingClass
@@ -404,6 +405,10 @@ class Settings(BaseSettings):
     # ADR 0044 §2: requests for participants' contact details by one person per hour above
     # which a system event warns (never blocks). Class C platform.
     contact_reveals_alert_per_hour: int = Field(default=20, ge=5, le=500)
+    # ADR 0158: requests one real login allows, over how many hours; above it every session of
+    # the person ends and a new login at the provider follows. Class C platform.
+    contact_reveals_login_limit: int = Field(default=50, ge=10, le=1000)
+    contact_reveals_login_hours: int = Field(default=24, ge=1, le=168)
     # ADR 0072 (announced in ADR 0043): how often the own queue, a claimed booking and the
     # participant's waiting page ask the server for a change. Class C platform.
     queue_refresh_seconds: int = Field(default=10, ge=5, le=60)
@@ -420,6 +425,10 @@ class Settings(BaseSettings):
     # and the target the queue widget compares against. Class D organisation.
     queue_wait_warning_minutes: int = Field(default=8, ge=1, le=120)
     queue_wait_target_minutes: int = Field(default=5, ge=1, le=120)
+    # ADR 0160: when the new bookings of 24 hours are a wave: above this many, and above this
+    # many times the usual number of a day. Class D organisation.
+    booking_wave_minimum: int = Field(default=20, ge=5, le=200)
+    booking_wave_factor: int = Field(default=3, ge=2, le=10)
     # ADR 0010: how old a meeting status may be before the agenda asks the video provider, and
     # how often the agenda's live region asks the server. Class C platform.
     meeting_status_refresh_seconds: int = Field(default=30, ge=10, le=300)
@@ -701,6 +710,10 @@ class Settings(BaseSettings):
     # Machine API for contact-center bots (ADR 0023). Off: the routes do not exist. On: the
     # superuser still switches it on in the admin portal and registers each client there.
     agent_api_enabled: bool = False
+    # ADR 0159: the operations client of who runs the installation, registered at start-up. The
+    # secret is class A (also as OPERATIONS_CLIENT_SECRET_FILE), its networks class B.
+    operations_client_secret: SecretStr | None = None
+    operations_client_networks: str = ""
     rate_limit_agent_tokens: str = "10/minute"
     rate_limit_agent_calls: str = "120/minute"
     # ADR 0023 step 2: change requests by a bot, named by phone number and appointment code.
@@ -863,6 +876,12 @@ class Settings(BaseSettings):
     integration_recovery_minutes: int = Field(default=10, ge=1, le=120)
     # Class C (ADR 0082 point 9): a lasting alert is sent to its targets again at this interval.
     alert_repeat_hours: int = Field(default=4, ge=1, le=168)
+    # Class C (ADR 0156): how long a signal, which has no end of its own, stays an open alert.
+    signal_open_hours: int = Field(default=24, ge=1, le=168)
+    # ADR 0158: how many of the newest events per kind the alerts are worked out from.
+    alert_events_read: int = Field(default=200, ge=50, le=2000)
+    # ADR 0158: one signal per machine client per this many minutes for a leaked credential.
+    api_misuse_alert_minutes: int = Field(default=60, ge=5, le=1440)
 
     @property
     def takes_change_requests(self) -> bool:
@@ -920,7 +939,31 @@ class Settings(BaseSettings):
             return "SMTP_USERNAME needs SMTP_STARTTLS or SMTP_TLS"
         if self.environment == "prod" and self.call_page_held:
             return CALL_PAGE_HELD
+        return self._operations_client_problem()
+
+    def _operations_client_problem(self) -> str | None:
+        """Return why the operations client cannot be registered as declared (ADR 0159)."""
+        try:
+            _ = self.operations_client
+        except ValueError as problem:
+            return str(problem)
         return None
+
+    @property
+    def operations_client(self) -> Declaration | None:
+        """The operations client this host declares, if any (ADR 0159).
+
+        With ``AGENT_API_ENABLED`` off it is declared but nothing can reach it: that switch is an
+        emergency stop, so it must never keep the installation from starting.
+
+        Raises:
+            ValueError: When it is declared wrongly; ``Settings`` refuses that at start-up.
+        """
+        if self.operations_client_secret is None:
+            return None
+        return declaration_of(
+            self.operations_client_secret.get_secret_value(), self.operations_client_networks
+        )
 
     @field_validator("rate_limit_storage_uri")
     @classmethod

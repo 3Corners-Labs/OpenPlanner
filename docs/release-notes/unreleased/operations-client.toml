@@ -1,0 +1,4 @@
+[[note]]
+kind = "new"
+nl = "Wie een installatie beheert, kan dat nu via de API doen. De server legt daarvoor een eigen beheerclient vast. Die leest de status van de installatie, maakt organisaties aan en nodigt de eerste beheerder uit. De client leest geen deelnemersgegevens."
+en = "Whoever runs an installation can now do so through the API. The server declares an operations client for it. It reads the status of the installation, creates organisations and invites the first administrator. The client reads no participant data."

@@ -1031,8 +1031,9 @@
           }
         ],
         "open": [
-          "The manual screen-reader passes (NVDA with Firefox, VoiceOver with Safari on macOS and iOS) have not been done. There are checklists for the chat beside the call and the interactive parts of the portal; not yet for booking, the widget and an appointment's management page. The results are still empty.",
-          "Automated tests do not find every problem. There is no assessment by an accessibility expert yet."
+          "The manual screen-reader passes (NVDA with Firefox, VoiceOver with Safari on macOS and iOS) have not been done. The checklist for every part is there; the results are still empty.",
+          "Automated tests do not find every problem. There is no assessment by an accessibility expert yet.",
+          "The call in our own page has no real-time text (reading along letter by letter), which the European standard EN 301 549 asks for with two-way voice. Dutch live captions have not been tested in a real call yet."
         ],
         "sources": [
           {

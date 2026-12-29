@@ -284,7 +284,9 @@ mode (`off`, `detect`, `block`; default `detect`); the portal's `proxy_waf_mode`
 - *`waf.burst` in the audit log*: one caller pseudonym had `waf_burst_findings` findings within
   `waf_burst_minutes`. To tie it to an address from the edge's own logs, run
   `docker compose exec web python -m app.cli client-pseudonym ADDRESS` and compare. Block the
-  address at the edge or raise the mode to `block`.
+  address at the edge or raise the mode to `block`. The burst is also an alert in the portal and
+  at the platform's alert targets, at most one message per `alert_repeat_hours` (ADR 0156); raise
+  `waf_burst_findings` when scanners make it too frequent.
 - Reading findings: one request gives several. Each matching rule is a finding with action
   `warned`, also in block mode; the anomaly evaluation (rule 949110) adds them up and, in block
   mode, is the one with action `blocked`, its phase and score. So `waf_burst_findings` counts
@@ -874,8 +876,7 @@ address in the test mailbox's domain only.
 
 What the test group must be: not a production contact-center group (a confirmed booking makes a
 real meeting and, for a contact-center group, a real dispatch), a group of a test organisation
-(the run counts in usage reports), without a bot challenge (Turnstile makes `book` fail with
-`http_4xx` and the alert stay open), and with a short confirm-by time (a booking whose mail never
+(the run counts in usage reports), and with a short confirm-by time (a booking whose mail never
 came stays pending until then). Run one at a time: the worker and the CLI share the test address
 and the mailbox, and one run clears the other's mail. A run you start by hand writes no event, so
 an open alert closes at the worker's next run, not at yours.
@@ -2599,6 +2600,17 @@ features, enterprise) and correct the site in a PR before the release PR merges.
 Do **not** use "Draft a new release" on GitHub: `main.yml` creates the release itself after
 the image is signed, and a hand-made release would make that step fail.
 
+If the publish job stops at *deny list (SBOM and Go build information of the pushed digest)*,
+the proxy image holds a module of `scripts/sbom_denylist.json`. The image was pushed by digest
+only: it has no tag and no signature. `:latest` still names the previous release, the new
+version tag does not exist, and the GitHub release is not created, so no installation is
+offered the version. The application image of the same run may already be tagged and signed;
+an updater pointed at that version by hand on a host with the proxy finds no proxy image and
+stops with `image_not_found` before it changes anything. Fix the build in
+a PR and tag again with the next patch number; never remove the entry from the deny list to get
+the release through. The untagged digest can be deleted in the package's settings on GitHub
+(*Package settings*, *Manage versions*), but it does no harm where it is.
+
 ### Laptop fallback
 
 When the forge cannot run the workflow, the same scripts work in a checkout on `main`:
@@ -2938,6 +2950,40 @@ wait for a superuser's click again, then `docker compose --env-file .env.update 
 Release on the day the fix is merged (ADR 0052 §6): run the same steps; `make release-plan`
 gives a PATCH when only fixes are waiting, otherwise a MINOR that also carries the features on
 `main`. Keep the release notes free of exploit details until installations have updated.
+
+### The vulnerability watch (ADR 0155)
+
+Every day `vulnerability-watch.yml` scans the published images and keeps the issue
+`Vulnerability watch <date>` with every finding from P0 to P2; it closes the issue when there
+are none. A red run means a P0 (the issue says which) or a feed it could not read (the run's
+log says which; run it again by hand once CISA or FIRST answers).
+
+| Priority | Means | What to do |
+|---|---|---|
+| P0 | On CISA's list of exploited vulnerabilities | The same day: the fix as a patch release (above), and a word to the operators so they contain their installation until it is updated. Containment is the operator's own action, with the switch of the component: in the portal the call page (`EMBEDDED_CALL_ENABLED` off) or the WAF (`PROXY_WAF_MODE` to block); on the host the machine API (`AGENT_API_ENABLED=false`) or `MAINTENANCE_MODE=true`. The maintainers switch nothing in an installation |
+| P1 | EPSS ≥ 0.10, critical, or severe without a fix | Within 7 days, as a patch. Without a fix: raise past it, replace or remove the dependency, and put it on `scripts/sbom_denylist.json` |
+| P2 | High, with a fix | Within 30 days, with the next release; usually a Renovate PR is already open |
+| P3 | Medium, low, unknown | Nothing beyond the Renovate updates |
+
+Never add a scanner exclusion to make the issue close (ADR 0051).
+
+CVE-2026-154739 and CVE-2026-154740 (SQLite's full-text search, which the application does not use)
+stay in the issue on purpose: they wait for SQLite's fix (ADR 0157). Look every week whether Alpine
+has it (the column *Fixed in*); then raise `sqlite-libs` in the `Dockerfile` and ship it as a P1. The
+wait also ends when either becomes P0 or can be reached without running SQL, and on 2027-03-26,
+when the product owner decides again. Any other P1 without a fix is answered as the table says.
+
+Renovate follows the digest of the app image's base (`python:3.12-alpine3.25`), not the next Alpine
+release. Raise the tag in the `Dockerfile` by hand within a month after the official Python image
+offers the next one, and drop or raise the pinned packages below it: an Alpine release the
+official image no longer builds gets no updates.
+
+### The accessibility watch (ADR 0161)
+
+Every Wednesday `accessibility-watch.yml` compares `docs/accessibility/criteria.toml` with what W3C
+and ETSI publish and keeps the issue `Accessibility watch <date>` with what a person has to do. What
+each line asks is in `docs/accessibility/README.md`. A red run means that a source could not be read:
+open the address in the workflow file; when W3C or ETSI moved it, correct it there.
 
 ## Build steps as issues and the ADR drift report (ADR 0078)
 
@@ -3614,6 +3660,14 @@ Secret and takes both deployments together (`docs/kubernetes.md`, *Secrets from 
 manager*). The manager must never rotate `SETTINGS_ENCRYPTION_KEY` by itself on a schedule: the
 stored secrets stay sealed under the old value until `rekey` has run.
 
+**Rotating `OPERATIONS_CLIENT_SECRET` (ADR 0159)** works at once: put the new value in the
+environment and in the operator's vault and restart `web`. The old secret and its tokens then
+stop, unless the log of `web` shows `api.operations_client_failed`: the database did not take the
+change and the old secret still works, so restart again. Do it before `client_secret_expires_at` of `GET /installation`, and at once when it leaked;
+until the restart the superuser can switch the client off under *API clients*. Afterwards look in
+the audit log at what `opc_installation-operations` did, above all new organisations and
+invitations.
+
 **Rotating a webhook secret (ADR 0124 point 8)** keeps the old secret verifying for
 `webhook_secret_overlap_minutes` (class C, default 60, 0 to 1440, *Advanced settings*), so no event
 is refused while the platform takes up the new one.
@@ -4098,11 +4152,33 @@ caller by pseudonym (`client:<16 hex>`), never by IP address:
 | Entry | Means | What to do |
 |---|---|---|
 | *Te veel verzoeken*, `too_many_requests` (`surface:web`, `surface:widget`, `surface:agent` or `surface:links`) | one caller went over a rate limit | many from one caller: a scanner or bot, block it at the proxy or firewall; from `many` callers: a distributed attack |
-| *Verzoek geweigerd*, `honeypot` | a bot filled in the hidden field of the booking form | nothing for one; a stream: consider Turnstile (feature flag) |
+| *Verzoek geweigerd*, `honeypot` | a bot filled in the hidden field of the booking form | nothing for one; a stream: look whether *Far more bookings than usual* is open too, and block the callers at the proxy or firewall |
 | *Verzoek geweigerd*, `cross_site` / `origin_mismatch` | a form post from another site (CSRF attempt), or a proxy that rewrites `Origin` | check the proxy if it comes from all callers |
 | *Inloggen*, outcome denied, `invalid_state` / `invalid_token` / `nonce_mismatch` | a failed admin login | one: an expired login tab; many from one caller: an attack on the login |
 | *Onbekende sleutel of link*, `unknown_token` | a bearer token on the machine API that matches nothing | many: token guessing; check the API clients |
 | *Onbekende sleutel of link*, `unknown_management_link` | a `/b/...` link that matches no booking | one per caller is normal (purged or mistyped link); a stream from one caller is link guessing |
+
+**Far more bookings than usual** (`booking.wave`, ADR 0160). A service got more new bookings in
+24 hours than `booking_wave_factor` times its usual day (the median of the 28 days before) and
+more than `booking_wave_minimum`. The event names both numbers. What to do:
+
+1. Ask the team whether a campaign or a letter to participants explains it. Then it is no attack,
+   and the alert ends by itself. The alert also ends when an attack lasts so long that it became
+   the usual number (about two weeks, or four days for a new or quiet service), so an ended alert
+   does not prove that it stopped.
+2. If not, open *Review new bookings* (*Nieuwe afspraken nakijken*): the alert leads there, and the
+   service's agenda links to it. It lists the bookings by the moment they were made, with what three
+   or more share: never confirmed, made in the same ten minutes, the same mail domain.
+3. Bookings that nobody confirms lapse by themselves. While it lasts, lower
+   `booking_confirm_window_hours` for the organisation: new bookings then lapse sooner. It does
+   not change the bookings already made.
+4. Tick the false ones there and cancel them together, at most 100 at a time. Look before you
+   cancel: a real participant can be among them, and a cancellation cannot be undone. Each
+   participant gets the usual message, so many go out at once. More than
+   `planner_changes_alert_per_hour` in an hour also records *Many planner changes* in the log;
+   here that is expected. The alert itself stays until fewer new bookings come in.
+5. Look in the log for `too_many_requests` and `waf.burst` in the same hours, and block those
+   callers at the proxy or firewall. An attack from many addresses shows neither.
 
 To check whether an IP address from a firewall or proxy log is the caller in an event, run
 `docker compose exec web python -m app.cli client-pseudonym 203.0.113.7` and compare. There

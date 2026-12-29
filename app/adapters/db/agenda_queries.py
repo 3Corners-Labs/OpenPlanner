@@ -9,12 +9,12 @@ join that would multiply the rows of one table by those of another.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime
-from itertools import batched
+from itertools import batched, pairwise
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.adapters.db.closure_rows import closure_from_row
@@ -38,11 +38,12 @@ from app.adapters.db.proposals import open_proposal
 from app.adapters.db.schedule_rules import override_from_row, rule_from_row
 from app.domain.agenda import ShortfallAcceptance
 from app.domain.agenda_records import AgendaInputs, AgendaRange, AgendaRecords
-from app.domain.booking import IN_AGENDA, BookingKind, BookingStatus
+from app.domain.booking import APPOINTMENTS, IN_AGENDA, BookingKind, BookingStatus
 from app.domain.closure import Closure
 from app.domain.holidays import GroupHolidays, HolidaySource
 
 _IN_AGENDA = sorted(status.value for status in IN_AGENDA)
+_APPOINTMENTS = sorted(status.value for status in APPOINTMENTS)
 _PENDING = BookingStatus.PENDING_CONFIRMATION.value
 
 IN_LIST_SIZE = 500
@@ -82,6 +83,30 @@ class AgendaQueries:
                 )
                 counts.update({group_id: count for group_id, count in rows})
         return counts
+
+    async def count_new_bookings(self, edges: Sequence[datetime]) -> dict[int, list[int]]:
+        """Return per group id the bookings made in each period between ``edges``.
+
+        One statement that reads the table once, whatever the number of periods and groups.
+        """
+        made = BookingRow.created_at
+        periods = [
+            func.sum(case((and_(made >= lower, made < upper), 1), else_=0))
+            for lower, upper in pairwise(edges)
+        ]
+        rows = await self._session.execute(
+            select(BookingRow.group_id, *periods)
+            .join(SlotRow, SlotRow.id == BookingRow.slot_id)
+            .where(
+                made >= edges[0],
+                made < edges[-1],
+                BookingRow.status.in_(_APPOINTMENTS),
+                BookingRow.rescheduled_from_id.is_(None),
+                SlotRow.kind == BookingKind.SCHEDULED.value,
+            )
+            .group_by(BookingRow.group_id)
+        )
+        return {group_id: [int(count) for count in counts] for group_id, *counts in rows}
 
     async def get_agenda_records(
         self, spans: Mapping[int, AgendaRange], now: datetime

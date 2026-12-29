@@ -373,6 +373,7 @@ same commit and rollback behaviour as the SQL one.
 | The call page (ADR 0123): which service uses it, the guest token, the staff member's screen name, the chat beside the call, the trial call on the page | `app/domain/call_client.py`, `call_page.py`, `call_token_service.py`, `guest_access.py`, `screen_name.py`, `staff_screen_names.py`, `call_chat.py`, `call_chat_service.py`, `app/api/call_pages.py`, `call_chat_pages.py`, `app/adapters/wxcc_chat.py`, `app/web/security_policy.py`, `app/web/static/call-*.js`, `app/web/static/vendor/webex/` |
 | Agenda per slot with agents and shortfalls, day and week view (ADR 0044) | `app/domain/agenda.py`, `app/domain/agenda_service.py`, `app/admin/agenda_routes.py`, `app/admin/shortfalls.py` |
 | A planner's changes: move, cancel with a fixed reason, accept a shortfall (ADR 0044) | `app/domain/planner_service.py`, `app/admin/planner_routes.py` |
+| Review the bookings of a wave by what they share, and cancel the chosen ones together (ADR 0160 step 2) | `app/domain/new_bookings.py`, `app/admin/new_booking_routes.py` |
 | A participant's contact details on the booking page, on request and audited (ADR 0044 §2) | `app/domain/participant_contact.py`, `app/admin/call_routes.py` |
 | A warning when one person does an audited thing unusually often within an hour: many changes, many requests for contact details (ADR 0044) | `app/domain/activity_alert.py` |
 | Cancelling on the participant's behalf, shared by closure and planner; the planner's limits; asking to rebook and its lapse (ADR 0044) | `app/domain/booking_changes.py`, `app/jobs/runner.py` (`lapse_rebook`) |
@@ -652,7 +653,7 @@ sequenceDiagram
 
     A->>W: GET /admin/groups/demo (no session)
     W-->>A: 303 /admin/login?next=…
-    W-->>A: 302 to the provider (state, nonce, PKCE S256)
+    W-->>A: page that moves on to the provider (state, nonce, PKCE S256)
     A->>P: sign in
     P-->>A: 302 /admin/callback?code&state
     A->>W: callback
@@ -689,7 +690,7 @@ sequenceDiagram
     A->>W: POST /admin/login (address)
     W->>R: login_provider(address): reserved suffix? routing domain? longest wins
     alt domain of an organisation provider
-        W-->>A: 302 to O (state, nonce, PKCE, login_hint)
+        W-->>A: page that moves on to O (state, nonce, PKCE, login_hint)
         A->>O: sign in
         O-->>A: 302 /admin/callback?code&state&iss
         A->>W: callback (pending login bound to O)
@@ -698,7 +699,7 @@ sequenceDiagram
         W->>R: identity_refusal(email, email_verified): on O's own verified domain?
         W->>W: resolve entitlements confined to O's organisation
     else platform suffix, unknown domain or a user name
-        W-->>A: 302 to P (login_hint), the ordinary login
+        W-->>A: page that moves on to P (login_hint), the ordinary login
     end
     W-->>A: session recording its provider
     Note over W,R: every request: the session's provider still on and allowed, else the session ends
@@ -870,9 +871,9 @@ flowchart LR
     job["dispatch job failed for good"] --> fbq["FallbackService:<br/>booking to the own queue"]
     fb -->|"dispatch.fallback on, off"| events
     other["failed jobs, worker heartbeat,<br/>certificates, storage, ..."] --> events
-    events --> rules{"ALERT_RULES:<br/>open alerts"}
+    events --> rules{"ALERT_RULES and SIGNAL_RULES:<br/>open alerts"}
     rules --> portal["portal: banner, pop-ups,<br/>overview (ADR 0061)"]
-    rules --> notifier["AlertNotifier (worker)<br/>once per streak, again after<br/>alert_repeat_hours"]
+    rules --> notifier["AlertNotifier (worker)<br/>once per streak, again after<br/>alert_repeat_hours; a signal only<br/>when it happened again"]
     notifier --> senders{{"AlertSenders: one AlertSender<br/>per target"}}
     senders -->|email| mail["EmailAlertSender<br/>organisation's mail channel"]
     senders -->|webex_space| bot["WebexSpaceSender<br/>bot token, POST /v1/messages"]
@@ -880,6 +881,13 @@ flowchart LR
     fb --> poster["BotSpacePoster: team space<br/>group in fallback, queue link"]
     fbq --> poster2["BotSpacePoster: one line<br/>start time, first name, queue link<br/>(never the host join link)"]
 ```
+
+A *signal* (ADR 0156) is an event without an end: many contact details by one person, a refused
+read of another organisation's data, an attack burst. It stays an open alert for
+`signal_open_hours` after it last happened, and goes to the platform's targets when no target of
+its organisation takes it or can deliver it. A wave of bookings (ADR 0160,
+`app/domain/booking_wave.py`) is a lasting condition with an end of its own, and takes the same
+way to the platform's targets.
 
 The health is derived only from requests OpenPlanner made itself and from its own checks, never
 from an inbound webhook, so a crafted webhook cannot start or end a fallback. An alert carries

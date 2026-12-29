@@ -26,6 +26,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `MANAGEMENT_TOKEN_KEY` | secret | — | Derives management tokens (ADR 0011); required in production. |
 | `SETTINGS_ENCRYPTION_KEY_PREVIOUS` | secret | — | The key before a rotation (at least 32 bytes); sealed values under it stay readable until `rekey` has run. Empty outside a rotation (ADR 0094). |
 | `MANAGEMENT_TOKEN_KEY_PREVIOUS` | secret | — | The token key before a rotation (at least 32 bytes); links of bookings made under it keep working. Empty outside a rotation (ADR 0094). |
+| `OPERATIONS_CLIENT_SECRET` | secret | — | Secret of the operations client, the machine account of who runs the installation (`ops_` and at least 43 characters); without it there is no such client (ADR 0159). |
 | `SESSION_SECRET` | secret | — | Signs admin sessions; required in production. |
 | `OIDC_DISCOVERY_URL` | url | — | IdP discovery document; without it the admin portal is disabled. |
 | `OIDC_CLIENT_ID` | string | `openplanner-admin` | OIDC client of the portal. |
@@ -89,6 +90,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `HOSTING_COUNTRY` | string | — | ISO 3166-1 alpha-2 code of the country the installation runs in; `shared` needs a member state of the European Union (ADR 0138). |
 | `EVALUATION_SIGNUP_ENABLED` | bool | `false` | Public sign-up of evaluation organisations on a demo installation; refused in production (ADR 0137). |
 | `AGENT_API_ENABLED` | bool | `false` | Machine API for contact-center bots; off means the routes do not exist (ADR 0023). |
+| `OPERATIONS_CLIENT_NETWORKS` | string | `""` | Networks (CIDR, comma separated) the operations client may work from; required with its secret, and never every address (ADR 0159). |
 | `RATE_LIMIT_ENABLED` | bool | `true` | Off switch for every rate limit; never in the portal. |
 | `RATE_LIMIT_STORAGE_URI` | secret | — | Where the rate-limit counters live: empty or `memory://` (this process) or a shared store of the limits library, once more than one `web` process runs (ADR 0036). Tied to the host; its address may carry credentials, so it is a secret. |
 | `LOG_SHIPPING_ENABLED` | bool | `true` | Kill switch of the log destinations (ADR 0085); off stops every one, never in the portal. |
@@ -139,6 +141,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `INTEGRATION_DOWN_FAILURE_PERCENT` | int | `75` | 1–100 | `settings.platform.manage` | Share of failed requests above which a connection is down, an outage; at least the degraded share (ADR 0082). |
 | `INTEGRATION_RECOVERY_MINUTES` | int | `10` | 1–120 | `settings.platform.manage` | A failing connection is healthy this long, without a failed request, before it counts as ok again (ADR 0082). |
 | `ALERT_REPEAT_HOURS` | int | `4` | 1–168 | `settings.platform.manage` | A lasting alert is sent to its email addresses and Webex spaces again after this many hours; reports in between are counted, not sent (ADR 0082). |
+| `SIGNAL_OPEN_HOURS` | int | `24` | 1–168 | `settings.platform.manage` | A security signal (many contact details opened, a refused read of another organisation's data, an attack burst) stays an open alert this many hours after it last happened (ADR 0156). |
+| `ALERT_EVENTS_READ` | int | `200` | 50–2000 | `settings.platform.manage` | How many of the newest events per kind the open alerts are worked out from; raise it when many teams have warnings at the same time (ADR 0158). |
+| `API_MISUSE_ALERT_MINUTES` | int | `60` | 5–1440 | `settings.platform.manage` | At most one signal, and one revocation of its tokens, per API client per this many minutes when its secret or token is used from a network that is not allowed (ADR 0158). |
 | `INTEGRATION_PROBE_TIMEOUT_SECONDS` | int | `60` | 10–300 | `settings.platform.manage` | How long a group check waits for the task:new and task:ended events of its probe work item before it reports the webhook path broken (ADR 0082). |
 | `CONTACT_CENTER_CHECK_SESSION_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | How many days of staff sessions the group check of a conversation task looks at: it warns when none of the queue's team was logged in to the messaging channel in that time (ADR 0123 step 7d). |
 | `JOB_OVERDUE_MINUTES` | int | `10` | 1–1440 | `settings.platform.manage` | A pending job this many minutes past its planned time counts as overdue in a group's integration check (ADR 0068). |
@@ -199,7 +204,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `AGENT_CHANGE_REQUESTS_PER_HOUR` | int | `20` | 1–120 | `settings.platform.manage` | Change requests per API client per hour, next to the machine API's call limit (ADR 0023 step 2); the off switch stays RATE_LIMIT_ENABLED. |
 | `AGENT_CHANGE_REQUEST_RETENTION_DAYS` | int | `30` | 1–365 | `settings.platform.manage` | Days after expiry that a bot's change request is kept, matched or not; then it is deleted and its status no longer found (ADR 0023 step 2b). |
 | `ADMIN_SESSION_HOURS` | int | `8` | 1–8 | `settings.platform.manage` | Lifetime of an admin session. |
-| `ADMIN_REAUTH_MINUTES` | int | `60` | 5–60 | `settings.platform.manage` | Maximum login age for a change (ADR 0015). |
+| `ADMIN_REAUTH_MINUTES` | int | `60` | 5–60 | `settings.platform.manage` | Maximum login age for a change (ADR 0015) and for showing contact details (ADR 0156). |
 | `ADMIN_IDLE_MINUTES` | int | `60` | 15–120 | `settings.platform.manage` | Idle time after which an admin session ends (ADR 0098). |
 | `ADMIN_MAX_SESSIONS_PER_PERSON` | int | `5` | 1–20 | `settings.platform.manage` | Admin sessions one person may hold at once; the one idle longest lapses (ADR 0098). |
 | `OIDC_ROLE_CLAIM` | string | `roles` | — | `settings.login.manage` | Claim holding the roles. |
@@ -246,6 +251,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `DATA_MIGRATION_RETRY_MINUTES` | int | `15` | 1–1440 | `settings.platform.manage` | Minutes a failed data migration waits before the worker tries its next batch again (ADR 0116 point 8). |
 | `PLANNER_CHANGES_ALERT_PER_HOUR` | int | `50` | 5–1000 | `settings.platform.manage` | Changes by one planner per hour above which a system event warns (ADR 0044). |
 | `CONTACT_REVEALS_ALERT_PER_HOUR` | int | `20` | 5–500 | `settings.platform.manage` | Requests for participants' contact details by one person per hour above which a system event warns (ADR 0044 §2). |
+| `CONTACT_REVEALS_LOGIN_LIMIT` | int | `50` | 10–1000 | `settings.platform.manage` | Requests for participants' contact details by one person that one real login allows; above it their sessions end and the login provider asks them to log in anew (ADR 0158). |
+| `CONTACT_REVEALS_LOGIN_HOURS` | int | `24` | 1–168 | `settings.platform.manage` | The hours over which contact_reveals_login_limit counts (ADR 0158). |
 | `QUEUE_REFRESH_SECONDS` | int | `10` | 5–60 | `settings.platform.manage` | Seconds between two refreshes of the own queue, a claimed booking and the participant's waiting page (ADR 0072). |
 | `OVERVIEW_LIVE_ENABLED` | bool | `true` | — | `settings.platform.manage` | Lets the overview's widgets refresh themselves and pop up new alerts; off, the page shows what it loaded with and a Refresh link (ADR 0061 §3, §4). |
 | `OVERVIEW_POLL_SECONDS` | int | `10` | 5–60 | `settings.platform.manage` | Seconds between two refreshes of a live widget on the overview (ADR 0061 §4). |
@@ -307,6 +314,8 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `TRIAL_ENTRY_WAIT_MINUTES` | int | `3` | 1–30 | `settings.organisation.manage` | Minutes after a participant followed the link of the trial call before the booking page flags that nobody entered the meeting, usually a guest in the lobby or on an app question (ADR 0076 step 2). |
 | `QUEUE_WAIT_WARNING_MINUTES` | int | `8` | 2–60 | `settings.organisation.manage` | Longest wait in an own queue, in minutes, above which a warning alert is raised; one alert per crossing, ended when the wait is back under it (ADR 0061 OV-7). |
 | `QUEUE_WAIT_TARGET_MINUTES` | int | `5` | 1–60 | `settings.organisation.manage` | Target for the longest wait, shown in the queue widget; not above the warning threshold (ADR 0061 OV-7). |
+| `BOOKING_WAVE_MINIMUM` | int | `20` | 5–200 | `settings.organisation.manage` | New bookings of one service in 24 hours that never raise the alert on a wave of bookings, whatever is usual; keeps a small or new service quiet (ADR 0160). |
+| `BOOKING_WAVE_FACTOR` | int | `3` | 2–10 | `settings.organisation.manage` | How many times the usual number of new bookings in a day a service may get before the alert on a wave of bookings is raised; usual is the median of the 28 days before (ADR 0160). |
 | `PLANNER_REBOOK_DAYS` | int | `14` | 1–30 | `settings.organisation.manage` | Days after the original start after which an unanswered request to rebook lapses. |
 | `PLANNER_REBOOK_REMINDER_DAYS` | int | `3` | 1–29 | `settings.organisation.manage` | Days before the lapse at which the one reminder to rebook goes (below the lapse). |
 | `RESCHEDULE_PROPOSAL_CONFIRM_HOURS` | int | `48` | 4–168 | `settings.organisation.manage` | Hours a proposed new time is held for the participant to confirm; never beyond the proposed slot's change deadline (ADR 0057). |

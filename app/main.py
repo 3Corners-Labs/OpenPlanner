@@ -5,7 +5,7 @@ Run with ``uvicorn app.main:create_app --factory``.
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack, asynccontextmanager, suppress
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import timedelta
 from functools import partial
 
@@ -17,13 +17,16 @@ from starlette.middleware.sessions import SessionMiddleware
 from app import service_wiring as wiring
 from app.adapters import internal_ca
 from app.adapters.alert_senders import BotSpacePoster, ConfiguredAlertSenders, alert_bots
+from app.adapters.background_tasks import cancelled, run_until_closed
 from app.adapters.certificate_pem import CryptographyPemReader
 from app.adapters.certificate_volume import FileCertificateVolume
 from app.adapters.clock import SystemClock
 from app.adapters.configuration_context import document_service
+from app.adapters.db.backup import update_backups
 from app.adapters.db.engine import engine_for, set_database_limits, set_slow_query_ms
 from app.adapters.db.identity_providers import ProviderCredentialStore
 from app.adapters.db.log_destinations import LogDestinationCredentialStore
+from app.adapters.db.maintenance import graded_storage
 from app.adapters.db.probes import ProbeReports
 from app.adapters.db.reports import ReportStore
 from app.adapters.db.text_overrides import CachedTextOverrides
@@ -45,7 +48,13 @@ from app.adapters.integrations import (
 from app.adapters.keycloak_directory import DirectoryAddresses, directory_from_settings
 from app.adapters.live_settings import LiveSettings, keep_current
 from app.adapters.log_senders import build_sender
-from app.adapters.log_shipping import LogShipper, LogTester, SenderFactory, ship_settings
+from app.adapters.log_shipping import (
+    LogShipper,
+    LogTester,
+    SenderFactory,
+    ship_lines,
+    ship_settings,
+)
 from app.adapters.mail_dns import DnsTxtResolver
 from app.adapters.oidc import Guard, OidcConfig, OidcIdentityProvider, claim_mapping
 from app.adapters.outbound import provider_client
@@ -118,6 +127,7 @@ from app.domain.global_text_service import GlobalTextService
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
+from app.domain.installation_status import InstallationStatusService, Measurements
 from app.domain.instruction_service import InstructionService
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService
@@ -131,10 +141,11 @@ from app.domain.maintenance_service import MaintenanceService
 from app.domain.meeting_status_service import MeetingStatusService
 from app.domain.messaging_service import MessagingService
 from app.domain.mfa import MfaPolicy
+from app.domain.operations_client import OperationsClient
 from app.domain.organisation_text_service import OrganisationTextService
 from app.domain.organisations import OrganisationService
 from app.domain.overview_layout import OverviewLayoutService
-from app.domain.participant_contact import ParticipantContactService
+from app.domain.participant_contact import ContactLimit, ParticipantContactService
 from app.domain.participant_link_service import ParticipantLinkService
 from app.domain.planning import PlanningService
 from app.domain.platform_settings import PlatformSettingsStore
@@ -192,7 +203,7 @@ from app.keys import (
     management_token_key_previous,
     session_secret,
 )
-from app.logging import configure_logging, set_line_tap, set_log_level, warn_loose_secret_files
+from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_services, request_work
 from app.web.alert_text import alert_composer
 from app.web.authz_labels import ROLE_LABELS
@@ -213,6 +224,39 @@ def _public_host(public_base_url: str) -> str | None:
     """Return the host an own certificate must cover: that of an ``https`` public address."""
     address = public_address(public_base_url)
     return address.host if address else None
+
+
+async def _wire_operations_client(
+    app: FastAPI,
+    settings: Settings,
+    uow: SqlUnitOfWork,
+    clock: Clock,
+    live: Callable[[], Settings],
+) -> None:
+    """Register the machine account of who runs the installation, and what it reads (ADR 0159).
+
+    The stored client follows the environment at every start, also when the environment no
+    longer declares one. The status service reads the same facts as *System status* and
+    *Updates*.
+    """
+    try:
+        await OperationsClient(uow, clock).declare(settings.operations_client)
+    except Exception as exc:  # an old schema must not stop the start; the client then waits
+        structlog.get_logger().warning("api.operations_client_failed", error=type(exc).__name__)
+    app.state.installation_status_service = InstallationStatusService(
+        uow,
+        clock,
+        lambda: app.state.update_service,
+        app.state.maintenance_service,
+        Measurements(
+            storage=lambda: graded_storage(live()),
+            backups=lambda: update_backups(settings.database_url),
+            overdue_after=lambda: timedelta(minutes=live().job_overdue_minutes),
+            heartbeat_max_age=lambda: timedelta(seconds=live().worker_heartbeat_max_age_seconds),
+        ),
+        version=settings.app_version,
+        commit=settings.app_commit,
+    )
 
 
 def _wire_bundled_proxy(
@@ -387,7 +431,7 @@ def create_app(
     agent_api = create_agent_api() if settings.agent_api_enabled else None
 
     @asynccontextmanager
-    async def serving(app: FastAPI) -> AsyncIterator[None]:
+    async def serving(app: FastAPI, closing: AsyncExitStack) -> AsyncIterator[None]:
         set_service("web")
         configure_logging(settings.log_level, envelope=settings.event_envelope)
         warn_loose_secret_files(loose_secret_files(environment()))
@@ -505,6 +549,9 @@ def create_app(
         )
         await app.state.live_settings.refresh()
         reloader = asyncio.create_task(keep_current(app.state.live_settings))
+        # Each background task is stopped by ``closing`` from the moment it runs, so a start
+        # that fails further down stops it too and no database connection is left in use.
+        closing.push_async_callback(cancelled, reloader, "settings_reload")
         # ADR 0085: copies of the log lines go to the destinations the superuser configured.
         shipper = LogShipper(
             LogDestinationCredentialStore(app.state.engine, secret_box(settings)),
@@ -516,13 +563,11 @@ def create_app(
             enabled=lambda: live().log_shipping_enabled,
             window=lambda: timedelta(minutes=live().security_event_window_minutes),
         )
-        shipping_stop = asyncio.Event()
-        shipping = asyncio.create_task(shipper.run(shipping_stop))
+        ship_lines(closing, shipper)
         # ADR 0036 point 4: this process's write-lock measurements into the hourly table.
         app.state.load_service = LoadService(
             uow, clock, "web", lambda: timedelta(days=live().load_retention_days)
         )
-        set_line_tap(shipper.offer)
         app.state.security_log = SecurityLog(
             uow,
             clock,
@@ -809,7 +854,13 @@ def create_app(
         app.state.call_retry_service = CallRetryService(uow, clock, app.state.admin_service)
         # ADR 0044 §2: the participant's contact details on the booking page, on request.
         app.state.participant_contact_service = ParticipantContactService(
-            uow, clock, app.state.admin_service
+            uow,
+            clock,
+            app.state.admin_service,
+            lambda: ContactLimit(
+                live().contact_reveals_login_limit,
+                timedelta(hours=live().contact_reveals_login_hours),
+            ),
         )
         app.state.branding_service = BrandingService(uow, clock, app.state.admin_service)
         app.state.instruction_service = InstructionService(
@@ -859,6 +910,8 @@ def create_app(
             clock,
             lambda: read_heartbeat(live().worker_heartbeat_path),
             lambda: timedelta(seconds=live().worker_heartbeat_max_age_seconds),
+            lambda: timedelta(hours=live().signal_open_hours),
+            lambda: live().alert_events_read,
         )
         app.state.diagnostics_service = DiagnosticsService(
             uow,
@@ -1039,7 +1092,11 @@ def create_app(
             ),
         )
         app.state.api_access = ApiAccessService(
-            uow, clock, app.state.admin_service, available=settings.agent_api_enabled
+            uow,
+            clock,
+            app.state.admin_service,
+            available=settings.agent_api_enabled,
+            misuse_quiet=lambda: timedelta(minutes=live().api_misuse_alert_minutes),
         )
         # ADR 0139 point 6: reads the call and check services through functions, for they are
         # rebuilt with the integrations.
@@ -1061,6 +1118,7 @@ def create_app(
         )
         # ADR 0029: the web process only reads checks and stores requests; no release lookup.
         app.state.update_service = update_service(live(), uow, clock, http, lookup=False)
+        await _wire_operations_client(app, settings, uow, clock, live)
         # ADR 0067: a version change nobody requested in the portal still leaves a trace.
         try:
             await app.state.update_service.note_running(settings.app_version, settings.app_commit)
@@ -1086,6 +1144,9 @@ def create_app(
                 "usage_api_service",  # ADR 0117 point 13: the hourly figures, scoped to the client
                 "chain_readiness_service",  # ADR 0139 point 6
                 "change_request_service",  # ADR 0023 step 2
+                "installation_status_service",  # ADR 0159: the operations client's three
+                "organisation_service",
+                "staff_directory_service",
             ):
                 setattr(agent_api.state, name, getattr(app.state, name))
             agent_api.state.settings = app.state.settings
@@ -1099,28 +1160,18 @@ def create_app(
             app.state.integration_service,
             enabled=settings.simulator_enabled and settings.lab,
         )
-        # Started last, so a failing start-up above never leaves it running.
-        load_stop = asyncio.Event()
-        load_flushing = asyncio.create_task(
-            app.state.load_service.run(
-                load_stop,
+        # Its stop is registered last, so it runs first: the measurements are flushed early.
+        run_until_closed(
+            closing,
+            "load_flush",
+            lambda stop: app.state.load_service.run(
+                stop,
                 lambda exc: structlog.get_logger().warning(
                     "db_load.flush_failed", error=type(exc).__name__
                 ),
-            )
+            ),
         )
-        try:
-            yield
-        finally:
-            set_line_tap(None)
-            shipping_stop.set()
-            await shipping
-            load_stop.set()
-            with suppress(Exception):  # measurements never keep the rest from closing
-                await load_flushing
-            reloader.cancel()
-            with suppress(asyncio.CancelledError):
-                await reloader
+        yield
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -1136,7 +1187,7 @@ def create_app(
             closing.push_async_callback(http.aclose)
             closing.push_async_callback(provider_http.aclose)
             closing.push_async_callback(dispose_engine)
-            async with serving(app):
+            async with serving(app, closing):
                 yield
 
     # Swagger UI and ReDoc load scripts from a CDN; only the JSON spec is served.

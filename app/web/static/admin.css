@@ -36,8 +36,26 @@
   --adm-warning-stripe: light-dark(#fbe7c2, #45330f);
   --adm-focus: light-dark(#1b1f24, #ffffff);
   --adm-focus-halo: #ffbf47;
+  /* The scale of every distance (docs/styling.md): take the nearest step, never a size of your own. */
+  --adm-space-3xs: 0.125rem;
+  --adm-space-2xs: 0.25rem;
+  --adm-space-xs: 0.375rem;
+  --adm-space-s: 0.5rem;
+  --adm-space-m: 0.75rem;
+  --adm-space-l: 1rem;
+  --adm-space-xl: 1.25rem;
+  --adm-space-2xl: 1.5rem;
+  --adm-space-3xl: 2rem;
+  --adm-space-4xl: 3rem;
+  /* The height of what a person clicks: the least a target may be (WCAG 2.5.8), a small button or
+     a link of a menu, a button and every control of one line, and a target for a thumb. */
+  --adm-target: 1.5rem;
+  --adm-control-s: 2rem;
+  --adm-control: 2.5rem;
+  --adm-control-l: 2.75rem;
   --adm-radius: 10px;
   --adm-radius-s: 6px;
+  --adm-radius-round: 1.25rem; /* Round ends on one line; a rounded box on several. */
   --adm-shadow: light-dark(
     0 1px 2px rgb(16 24 40 / 6%),
     0 1px 2px rgb(0 0 0 / 40%)
@@ -105,6 +123,14 @@ body.admin[data-theme="dark"] {
   color-scheme: dark;
 }
 
+/* With colours forced by the person's system, their palette also decides light or dark: a drawing
+   that takes a token directly would keep the chosen theme's colour on their canvas. */
+@media (forced-colors: active) {
+  body.admin[data-theme] {
+    color-scheme: light dark;
+  }
+}
+
 /* The preview shows the participant page, which is always light. */
 .admin .brand-preview {
   color-scheme: light;
@@ -128,14 +154,14 @@ body.admin {
 }
 
 .admin h1 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--adm-space-2xs);
   font-size: 1.75rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
 
 .admin h2 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--adm-space-m);
   font-size: 1.15rem;
   line-height: 1.3;
 }
@@ -180,7 +206,7 @@ body.admin {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   height: 3.5rem;
   padding: 0 var(--adm-topbar-pad);
   border-bottom: 1px solid var(--adm-border);
@@ -196,8 +222,8 @@ html {
 .admin-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: 24px;
+  gap: var(--adm-space-m);
+  min-height: var(--adm-target);
   color: var(--adm-text);
   font-weight: 700;
   font-size: 1.05rem;
@@ -220,16 +246,16 @@ html {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--adm-space-s) var(--adm-space-l);
   margin-left: auto;
 }
 
 .admin-topbar__link {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  min-height: 32px;
-  padding: 0.25rem 0.5rem;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-control-s);
+  padding: var(--adm-space-2xs) var(--adm-space-s);
   border-radius: var(--adm-radius-s);
   font-size: 0.95rem;
   text-decoration: none;
@@ -253,16 +279,16 @@ html {
 .admin-scope {
   position: relative;
   min-width: 0;
-  margin-left: 0.5rem;
+  margin-left: var(--adm-space-s);
 }
 
 .admin-scope summary {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  min-height: 32px;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-control-s);
   max-width: 22rem;
-  padding: 0.25rem 0.5rem;
+  padding: var(--adm-space-2xs) var(--adm-space-s);
   border-radius: var(--adm-radius-s);
   color: var(--adm-text-muted);
   font-size: 0.95rem;
@@ -270,10 +296,13 @@ html {
   list-style: none;
 }
 
+/* Two lines fit in the bar, also with the text spacing of WCAG 1.4.12; the panel has the full names. */
 .admin-scope summary > span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
 }
 
 .admin-scope summary:hover {
@@ -306,13 +335,13 @@ html {
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--adm-space-m);
   width: max-content;
   min-width: 18rem;
   max-width: min(24rem, calc(100vw - 2rem));
   max-height: calc(100vh - 5rem);
   overflow-y: auto;
-  padding: 1rem;
+  padding: var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
@@ -322,7 +351,7 @@ html {
 .admin-scope__panel form {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   margin: 0;
 }
 
@@ -333,7 +362,7 @@ html {
 .admin-scope__crumbs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  gap: var(--adm-space-2xs) var(--adm-space-s);
   margin: 0;
   padding: 0;
   font-weight: 600;
@@ -341,7 +370,7 @@ html {
 }
 
 .admin-scope__crumbs li + li::before {
-  margin-right: 0.5rem;
+  margin-right: var(--adm-space-s);
   color: var(--adm-text-muted);
   content: "›";
 }
@@ -354,7 +383,7 @@ html {
 .admin-scope__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
 }
 
 /* Profile: a disclosure, so it opens without JavaScript. */
@@ -365,10 +394,10 @@ html {
 .admin-profile summary {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 32px;
-  padding: 0.125rem 0.5rem 0.125rem 0.125rem;
-  border-radius: 999px;
+  gap: var(--adm-space-s);
+  min-height: var(--adm-control-s);
+  padding: var(--adm-space-3xs) var(--adm-space-s) var(--adm-space-3xs) var(--adm-space-3xs);
+  border-radius: var(--adm-radius-round);
   cursor: pointer;
   list-style: none;
 }
@@ -405,13 +434,13 @@ html {
   right: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--adm-space-m);
   width: max-content;
   min-width: 16rem;
   max-width: min(22rem, calc(100vw - 2rem));
   max-height: calc(100vh - 5rem);
   overflow-y: auto;
-  padding: 1rem;
+  padding: var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
@@ -433,13 +462,13 @@ html {
 }
 
 .admin-profile__role {
-  margin-top: 0.15rem;
+  margin-top: var(--adm-space-3xs);
   color: var(--adm-text-muted);
   font-size: 0.9rem;
 }
 
 .admin-profile__panel .admin-profile__label {
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--adm-space-xs);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -454,13 +483,13 @@ html {
 .admin-profile__choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: var(--adm-space-xs);
 }
 
 .admin-profile__alerts fieldset {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--adm-space-m);
   margin: 0;
   padding: 0;
   border: 0;
@@ -468,7 +497,7 @@ html {
 
 .admin-profile__alerts legend {
   padding: 0;
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--adm-space-xs);
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -476,8 +505,8 @@ html {
 .admin-profile__check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 24px;
+  gap: var(--adm-space-s);
+  min-height: var(--adm-target);
 }
 
 .admin-profile__alerts button {
@@ -501,7 +530,7 @@ html {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding: 1rem 0;
-  padding: 1rem 0.75rem 2rem;
+  padding: var(--adm-space-l) var(--adm-space-m) var(--adm-space-3xl);
   border-right: 1px solid var(--adm-border);
   background: var(--adm-surface);
 }
@@ -512,13 +541,13 @@ html {
 }
 
 .admin-nav__section + .admin-nav__section {
-  margin-top: 1.25rem;
+  margin-top: var(--adm-space-xl);
 }
 
 .admin-nav__heading {
   display: block;
-  margin: 0 0 0.375rem;
-  padding: 0 0.75rem;
+  margin: 0 0 var(--adm-space-xs);
+  padding: 0 var(--adm-space-m);
   color: var(--adm-text-muted);
   font-size: 0.8rem;
   font-weight: 600;
@@ -528,7 +557,7 @@ html {
 :is(.admin-nav, .admin-bottombar__panel) ul {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--adm-space-3xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -537,9 +566,9 @@ html {
 :is(.admin-nav, .admin-bottombar__panel) a {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  min-height: 36px;
-  padding: 0.375rem 0.75rem;
+  gap: var(--adm-space-m);
+  min-height: var(--adm-control);
+  padding: var(--adm-space-xs) var(--adm-space-m);
   border-radius: var(--adm-radius-s);
   color: var(--adm-text);
   font-size: 0.95rem;
@@ -568,7 +597,7 @@ html {
   width: 100%;
   max-width: var(--adm-width-standard);
   margin: 0;
-  padding: 0 2rem 4rem;
+  padding: 0 var(--adm-space-3xl) var(--adm-space-4xl);
   --adm-main-pad: 2rem;
 }
 
@@ -590,7 +619,7 @@ html {
 
 /* Pages without a header band keep their distance to the top bar. */
 .admin-main > :first-child:not(.breadcrumbs, .page-header) {
-  margin-top: 2rem;
+  margin-top: var(--adm-space-3xl);
 }
 
 /* --- The icon rail (SH-1): the side navigation at 3.75 rem shows icons only. Labels stay in
@@ -610,7 +639,7 @@ html {
   }
 
   .admin-shell--nav-collapsed .admin-nav {
-    padding: 0.75rem 0.5rem 2rem;
+    padding: var(--adm-space-m) var(--adm-space-s) var(--adm-space-3xl);
   }
 }
 
@@ -620,7 +649,7 @@ html {
   }
 
   .admin-shell:not(.admin-shell--nav-expanded) .admin-nav {
-    padding: 0.75rem 0.5rem 2rem;
+    padding: var(--adm-space-m) var(--adm-space-s) var(--adm-space-3xl);
   }
 
   .admin-topbar {
@@ -628,15 +657,15 @@ html {
   }
 
   .admin-main {
-    padding: 0 1.5rem 3rem;
+    padding: 0 var(--adm-space-2xl) var(--adm-space-4xl);
     --adm-main-pad: 1.5rem;
   }
 }
 
 @container (max-width: 6rem) {
   .admin-nav__section + .admin-nav__section {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
+    margin-top: var(--adm-space-s);
+    padding-top: var(--adm-space-s);
     border-top: 1px solid var(--adm-border);
   }
 
@@ -654,8 +683,8 @@ html {
   .admin-nav a {
     position: relative;
     justify-content: center;
-    min-height: 44px;
-    padding: 0.5rem;
+    min-height: var(--adm-control-l);
+    padding: var(--adm-space-s);
   }
 
   .admin-nav a:is(:hover, :focus-visible) > span {
@@ -664,7 +693,7 @@ html {
     z-index: 20;
     width: max-content;
     height: auto;
-    padding: 0.35rem 0.65rem;
+    padding: var(--adm-space-xs) var(--adm-space-m);
     border: 1px solid var(--adm-border);
     border-radius: var(--adm-radius-s);
     background: var(--adm-surface);
@@ -695,8 +724,8 @@ html {
   align-items: center;
   justify-content: center;
   min-width: 2.5rem;
-  min-height: 2.5rem;
-  padding: 0.25rem;
+  min-height: var(--adm-control);
+  padding: var(--adm-space-2xs);
   border: 1px solid transparent;
   border-radius: var(--adm-radius-s);
   background: transparent;
@@ -769,9 +798,9 @@ html {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: var(--adm-space-3xs);
     min-height: 3.5rem;
-    padding: 0.375rem 0.25rem;
+    padding: var(--adm-space-xs) var(--adm-space-2xs);
     border-top: 3px solid transparent;
     color: var(--adm-text);
     font-size: 0.72rem;
@@ -819,7 +848,7 @@ html {
     bottom: calc(100% + 0.5rem);
     left: 0.5rem;
     max-height: calc(100vh - 8rem);
-    padding: 0.5rem;
+    padding: var(--adm-space-s);
     overflow: auto;
     border: 1px solid var(--adm-border);
     border-radius: var(--adm-radius);
@@ -828,15 +857,15 @@ html {
   }
 
   .admin-bottombar__panel .admin-nav__section + .admin-nav__section {
-    margin-top: 0.75rem;
+    margin-top: var(--adm-space-m);
   }
 
   .admin-bottombar__panel .admin-nav__heading {
-    padding-top: 0.25rem;
+    padding-top: var(--adm-space-2xs);
   }
 
   .admin-bottombar__panel a {
-    min-height: 44px;
+    min-height: var(--adm-control-l);
   }
 
   .admin-topbar {
@@ -844,7 +873,7 @@ html {
   }
 
   .admin-topbar__end {
-    gap: 0.25rem 0.5rem;
+    gap: var(--adm-space-2xs) var(--adm-space-s);
   }
 
   /* The scope panel spans the bar, whatever the icons before it take. */
@@ -881,12 +910,12 @@ html {
 
   .admin-main {
     /* Room for the bottom bar, so the last control of a page stays reachable. */
-    padding: 0 1rem calc(4.5rem + env(safe-area-inset-bottom));
+    padding: 0 var(--adm-space-l) calc(4.5rem + env(safe-area-inset-bottom));
     --adm-main-pad: 1rem;
   }
 
   .admin-main > :first-child:not(.breadcrumbs, .page-header) {
-    margin-top: 1.25rem;
+    margin-top: var(--adm-space-xl);
   }
 }
 
@@ -896,8 +925,13 @@ html {
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--adm-space-l);
+  margin-bottom: var(--adm-space-2xl);
+}
+
+/* A title of one long word breaks instead of widening the page (WCAG 1.4.10). */
+.page-header > * {
+  min-width: 0;
 }
 
 .page-header__lead {
@@ -908,14 +942,14 @@ html {
 .page-header__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
 }
 
 .breadcrumbs ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0 0 0.75rem;
+  gap: var(--adm-space-xs);
+  margin: 0 0 var(--adm-space-m);
   padding: 0;
   color: var(--adm-text-muted);
   font-size: 0.9rem;
@@ -924,17 +958,17 @@ html {
 
 .breadcrumbs li + li::before {
   content: "/";
-  margin-right: 0.35rem;
+  margin-right: var(--adm-space-xs);
   color: var(--adm-border-strong);
 }
 
 .breadcrumbs a {
   display: inline-block;
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 .tabs {
-  margin: 0 0 1.5rem;
+  margin: 0 0 var(--adm-space-2xl);
   border-bottom: 1px solid var(--adm-border);
 }
 
@@ -948,7 +982,7 @@ html {
 }
 
 .admin-main > .breadcrumbs {
-  padding-top: 1.25rem;
+  padding-top: var(--adm-space-xl);
 }
 
 .admin-main > .breadcrumbs ol {
@@ -957,17 +991,17 @@ html {
 
 .admin-main > .page-header {
   margin: 0;
-  padding: 0.75rem 0 1.25rem;
+  padding: var(--adm-space-m) 0 var(--adm-space-xl);
 }
 
 .admin-main > .page-header:first-child {
-  padding-top: 1.5rem;
+  padding-top: var(--adm-space-2xl);
 }
 
 /* The last part of the band draws the band's bottom line, one pixel below it. */
 .admin-main > .page-header:not(:has(+ .tabs)),
 .admin-main > .tabs {
-  margin-bottom: 1.75rem;
+  margin-bottom: var(--adm-space-2xl);
   border-bottom: 0;
   box-shadow:
     0 0 0 100vmax var(--adm-surface),
@@ -976,13 +1010,13 @@ html {
 }
 
 .admin-main > .tabs a {
-  min-height: 40px;
+  min-height: var(--adm-control);
 }
 
 .tabs ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.25rem;
+  gap: 0 var(--adm-space-2xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -991,9 +1025,9 @@ html {
 .tabs a {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  min-height: 44px;
-  padding: 0.5rem 0.9rem;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-control-l);
+  padding: var(--adm-space-s) var(--adm-space-m);
   border-bottom: 3px solid transparent;
   color: var(--adm-text-muted);
   font-weight: 600;
@@ -1010,9 +1044,34 @@ html {
   color: var(--adm-accent-strong);
 }
 
+/* --- Rhythm ------------------------------------------------------------------------------- */
+/* The one distance between blocks that stand under each other (docs/styling.md): each of the
+   blocks below keeps it to what stands above and under it, on every page and at any depth. Not
+   after a heading or a legend, which has its own. The rule weighs one class, so a component
+   further on can choose another step. Never add a margin for one page. */
+.admin :where(.field, .choice, .facts, .card__lead) {
+  margin: 0;
+}
+
+.admin :where(.admin-main, .admin-main :is(.card, .font-slot, fieldset, div:not([class]), form:not([class]), section:not([class])))
+  > :where(:not(h1, h2, h3, h4, legend, input, .card__header, .visually-hidden))
+  + :where(.field, .choice, .form-grid, .inline-forms, .table-scroll, .facts, .alert, .view-links, op-report-chart, form),
+.admin :where(.admin-main, .admin-main :is(.card, .font-slot, fieldset, div:not([class]), form:not([class]), section:not([class])))
+  > :where(.field, .choice, .form-grid, .inline-forms, .table-scroll, .facts, .view-links, .flow-editor, op-report-chart, form)
+  + :where(:not(.visually-hidden)) {
+  margin-top: var(--adm-space-l);
+}
+
+/* A heading under a block starts something new: twice the room. */
+.admin :where(.admin-main, .admin-main :is(.card, div:not([class]), section:not([class])))
+  > :where(.card, .card-grid, .form-grid, .table-scroll, .facts, .alert, op-report-chart, form)
+  + :is(h2, h3) {
+  margin-top: var(--adm-space-3xl);
+}
+
 /* --- Cards, grids, chips ------------------------------------------------------------------ */
 .card {
-  padding: 1.5rem;
+  padding: var(--adm-space-2xl);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
@@ -1022,7 +1081,7 @@ html {
 .card + .card,
 .card + .stack,
 .stack + .card {
-  margin-top: 1.25rem;
+  margin-top: var(--adm-space-xl);
 }
 
 .card-grid > .card,
@@ -1033,7 +1092,7 @@ html {
 /* A form of several cards (the message editor): each block of fields is a fieldset card. */
 .card + form,
 form > .card {
-  margin-top: 1.25rem;
+  margin-top: var(--adm-space-xl);
 }
 
 fieldset.card {
@@ -1044,7 +1103,7 @@ fieldset.card {
 .card__legend {
   float: left;
   width: 100%;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--adm-space-l);
   padding: 0;
   font-size: 1.25rem;
   font-weight: 700;
@@ -1060,7 +1119,7 @@ fieldset.card {
 
 /* "On this page" (ADR 0101): links to the headings of one long page, in columns as room allows. */
 .page-toc h2 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--adm-space-s);
   font-size: 1rem;
 }
 
@@ -1069,13 +1128,13 @@ fieldset.card {
   padding: 0;
   list-style: none;
   columns: 16rem;
-  column-gap: 2rem;
+  column-gap: var(--adm-space-3xl);
 }
 
 .page-toc a {
   display: inline-block;
-  min-height: 24px;
-  padding: 0.15rem 0;
+  min-height: var(--adm-target);
+  padding: var(--adm-space-3xs) 0;
 }
 
 .card__header {
@@ -1083,8 +1142,8 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+  gap: var(--adm-space-s) var(--adm-space-l);
+  margin-bottom: var(--adm-space-l);
 }
 
 .card__header h2 {
@@ -1092,7 +1151,6 @@ fieldset.card {
 }
 
 .card__lead {
-  margin: 0;
   color: var(--adm-text-muted);
   font-size: 0.95rem;
 }
@@ -1102,13 +1160,13 @@ fieldset.card {
 }
 
 .card--message h1 {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--adm-space-m);
 }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--adm-space-l);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1117,7 +1175,7 @@ fieldset.card {
 .group-card {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   height: 100%;
 }
 
@@ -1139,14 +1197,10 @@ fieldset.card {
 .group-card__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--adm-space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.section-title {
-  margin-top: 2rem;
 }
 
 .group-card__footer {
@@ -1154,9 +1208,9 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin-top: auto;
-  padding-top: 0.75rem;
+  padding-top: var(--adm-space-m);
   border-top: 1px solid var(--adm-border);
   font-size: 0.95rem;
 }
@@ -1164,10 +1218,11 @@ fieldset.card {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.1rem 0.6rem;
+  gap: var(--adm-space-2xs);
+  padding: var(--adm-space-3xs) var(--adm-space-s);
   border: 1px solid var(--adm-border);
-  border-radius: 999px;
+  /* Round ends on one line; a label of several lines is a rounded box, not a circle. */
+  border-radius: var(--adm-radius-round);
   background: var(--adm-surface-muted);
   color: var(--adm-text);
   font-size: 0.85rem;
@@ -1175,7 +1230,13 @@ fieldset.card {
   /* A long label wraps instead of widening the page (WCAG 1.4.10, ADR 0118 step 2). */
   max-width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+/* In a table the longest word of a label sets the width of its column, as other text does. */
+td .chip {
+  max-width: none;
+  overflow-wrap: normal;
 }
 
 .admin .nowrap {
@@ -1210,7 +1271,7 @@ fieldset.card {
 /* A chip with a label of several words: it wraps on a narrow screen instead of overflowing.
    1em is a pill on one line and a rounded corner on more. */
 .chip--wrap {
-  border-radius: 1em;
+  border-radius: var(--adm-radius-round);
   white-space: normal;
 }
 
@@ -1218,7 +1279,7 @@ fieldset.card {
    words in a chip, then the link to the tab that fixes it. */
 .checklist {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1227,10 +1288,15 @@ fieldset.card {
 .checklist__item {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 24px;
-  overflow-wrap: anywhere;
+  align-items: baseline;
+  gap: var(--adm-space-s);
+  min-height: var(--adm-target);
+}
+
+/* The text stays beside its label while its longest word fits there, whatever the font. */
+.checklist__item > :last-child {
+  flex: 1 1 8rem;
+  overflow-wrap: break-word;
 }
 
 /* The editor of a flow (ADR 0121 step 2d): the checklist stays in view beside the form where the
@@ -1244,7 +1310,7 @@ fieldset.card {
 .flow-editor__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: var(--adm-space-xl);
 }
 
 .flow-editor__grid > .flow-editor__main,
@@ -1284,7 +1350,7 @@ fieldset.card {
 /* The layout pages of the overview (ADR 0096): one row per widget, its buttons beside it. */
 .layout-list {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1295,8 +1361,8 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
+  gap: var(--adm-space-s);
+  padding: var(--adm-space-s) 0;
   border-bottom: 1px solid var(--adm-border);
 }
 
@@ -1304,18 +1370,18 @@ fieldset.card {
 .layout-list__item form {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: var(--adm-space-xs);
 }
 
 .link-with-icon {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 24px;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-target);
 }
 
 .empty-state {
-  padding: 2rem;
+  padding: var(--adm-space-3xl);
   border: 1px dashed var(--adm-border-strong);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
@@ -1327,8 +1393,8 @@ fieldset.card {
 .widget-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--adm-space-l);
+  margin-bottom: var(--adm-space-2xl);
 }
 
 .widget {
@@ -1342,7 +1408,7 @@ fieldset.card {
 }
 
 .widget__header {
-  padding: 1rem 1.25rem 0.75rem;
+  padding: var(--adm-space-l) var(--adm-space-xl) var(--adm-space-m);
   border-bottom: 1px solid var(--adm-border);
 }
 
@@ -1353,7 +1419,16 @@ fieldset.card {
 
 .widget__body {
   flex: 1;
-  padding: 1rem 1.25rem;
+  padding: var(--adm-space-l) var(--adm-space-xl);
+}
+
+/* The pause button lines up with the header above it and the body below. */
+.widget > .live-controls {
+  padding-inline: var(--adm-space-xl);
+}
+
+.widget .live-controls__pause {
+  margin-top: var(--adm-space-m);
 }
 
 /* A live widget's refreshed part (ADR 0061 §4): body and footer together. */
@@ -1367,8 +1442,8 @@ fieldset.card {
 .widget__filter ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  margin: 0.5rem 0 0;
+  gap: var(--adm-space-2xs);
+  margin: var(--adm-space-s) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1376,7 +1451,7 @@ fieldset.card {
 .widget__view {
   display: inline-block;
   min-width: 1.5rem;
-  padding: 0.15rem 0.6rem;
+  padding: var(--adm-space-3xs) var(--adm-space-m);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-s);
   font-size: 0.85rem;
@@ -1392,7 +1467,7 @@ fieldset.card {
 }
 
 .widget__filter ul {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--adm-space-m);
 }
 
 /* An alert in the widget (ADR 0061 §7): the level chip on the right, what and since on the left. */
@@ -1400,7 +1475,7 @@ fieldset.card {
   display: grid;
   grid-column: 1;
   grid-row: 1;
-  gap: 0.15rem;
+  gap: var(--adm-space-3xs);
   min-width: 0;
 }
 
@@ -1411,15 +1486,15 @@ fieldset.card {
   bottom: 1rem;
   z-index: 40;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   width: min(24rem, calc(100vw - 2rem));
 }
 
 .alert-popup {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.25rem 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: var(--adm-space-2xs) var(--adm-space-m);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-left-width: 4px;
   border-radius: var(--adm-radius-s);
@@ -1450,11 +1525,11 @@ fieldset.card {
 }
 
 .widget__body > .group-card__meta {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--adm-space-m);
 }
 
 .widget__footer {
-  padding: 0.75rem 1.25rem;
+  padding: var(--adm-space-m) var(--adm-space-xl);
   border-top: 1px solid var(--adm-border);
   font-size: 0.95rem;
 }
@@ -1473,9 +1548,9 @@ fieldset.card {
 .widget-list__item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  column-gap: 0.75rem;
+  column-gap: var(--adm-space-m);
   align-items: center;
-  padding: 0.5rem 0;
+  padding: var(--adm-space-s) 0;
   border-top: 1px solid var(--adm-border);
 }
 
@@ -1515,7 +1590,7 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.25rem 0.75rem;
+  gap: var(--adm-space-2xs) var(--adm-space-m);
 }
 
 /* A widget table in its scroll region (the queue widget): the widget is the card already. */
@@ -1534,7 +1609,7 @@ fieldset.card {
 
 .widget-table th,
 .widget-table td {
-  padding: 0.5rem 0.5rem 0.5rem 0;
+  padding: var(--adm-space-s) var(--adm-space-s) var(--adm-space-s) 0;
   border-top: 1px solid var(--adm-border);
   text-align: left;
   vertical-align: top;
@@ -1569,7 +1644,7 @@ fieldset.card {
 
 .widget-table .widget-table__number {
   padding-right: 0;
-  padding-left: 0.5rem;
+  padding-left: var(--adm-space-s);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -1590,7 +1665,7 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--adm-space-s) var(--adm-space-l);
 }
 
 .chart--pie .chart__svg {
@@ -1675,7 +1750,7 @@ fieldset.card {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 0.35rem 0.9rem;
+  gap: var(--adm-space-xs) var(--adm-space-m);
   min-width: 8rem;
   margin: 0;
   padding: 0;
@@ -1686,18 +1761,17 @@ fieldset.card {
 .chart-legend__item {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--adm-space-xs);
 }
 
 .chart-swatch {
   flex: none;
   width: 0.7rem;
   height: 0.7rem;
-  border-radius: 2px;
 }
 
 .chart-data {
-  margin-top: 0.75rem;
+  margin-top: var(--adm-space-m);
   font-size: 0.9rem;
 }
 
@@ -1706,7 +1780,7 @@ fieldset.card {
 }
 
 .chart-data[open] summary {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--adm-space-s);
 }
 
 /* --- Report charts (ADR 0117 point 10): inline SVG made by app/web/charts.py. Colours are the
@@ -1715,7 +1789,7 @@ fieldset.card {
    keeps its width (the frame scrolls) so its text stays readable at 320 px and 400 % zoom. ----- */
 .rchart {
   display: grid;
-  gap: 1rem;
+  gap: var(--adm-space-l);
   margin: 0;
 }
 
@@ -1825,7 +1899,8 @@ fieldset.card {
 }
 
 /* The busiest hours (metric C4): a table with a shade and the number in every cell, so the shade
-   is never the only signal. */
+   is never the only signal. The darkest shade keeps the number at 5:1 or more in every appearance,
+   dark with more contrast included (WCAG 1.4.3). */
 .heat-table td {
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1836,37 +1911,36 @@ fieldset.card {
 }
 
 .heat--2 {
-  background: color-mix(in srgb, var(--adm-accent) 22%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 20%, var(--adm-surface));
 }
 
 .heat--3 {
-  background: color-mix(in srgb, var(--adm-accent) 34%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 30%, var(--adm-surface));
 }
 
 .heat--4 {
-  background: color-mix(in srgb, var(--adm-accent) 46%, var(--adm-surface));
+  background: color-mix(in srgb, var(--adm-accent) 38%, var(--adm-surface));
   font-weight: 700;
 }
 
-/* The report views (volume, queue and calls, capacity, channels): a row of links to the same
-   page, the current one marked with a line and bold type as well as aria-current. */
-.report-views ul {
+/* The views of one thing (a report, a capacity pool): a row of links, the current one marked with a line and bold type as well as aria-current. */
+.view-links ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin: 0 0 1rem;
+  gap: var(--adm-space-2xs) var(--adm-space-xl);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.report-views a {
+.view-links a {
   display: inline-block;
-  min-height: 24px;
-  padding: 0.25rem 0;
+  min-height: var(--adm-target);
+  padding: var(--adm-space-2xs) 0;
   border-bottom: 3px solid transparent;
 }
 
-.report-views a[aria-current="page"] {
+.view-links a[aria-current="page"] {
   border-bottom-color: currentcolor;
   font-weight: 700;
   text-decoration: none;
@@ -1937,13 +2011,12 @@ fieldset.card {
 /* --- Definition lists ---------------------------------------------------------------------- */
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 1rem 1.5rem;
-  margin: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--adm-space-l) var(--adm-space-2xl);
 }
 
 .facts div {
-  padding: 0.75rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface-muted);
 }
@@ -1957,10 +2030,9 @@ fieldset.card {
 /* A value without spaces (an address, an issuer, a code) wraps inside its box instead of
    running over the next one. */
 .facts dd {
-  margin: 0.15rem 0 0;
+  margin: var(--adm-space-3xs) 0 0;
   font-size: 1.05rem;
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 /* --- Tables -------------------------------------------------------------------------------- */
@@ -1988,29 +2060,28 @@ fieldset.card {
 
 .admin .data-table th,
 .admin .data-table td {
-  padding: 0.7rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border-bottom: 1px solid var(--adm-border);
 }
 
-/* A grid of many narrow columns (the agenda's day and week, the rights matrix): half the room
-   between its columns, so it fits beside the full menu at 1280 px (ADR 0080). */
+/* A grid of many narrow columns (the agenda's day and week, the rights matrix, the flows): half
+   the room between its columns and codes as small as a chip, so it fits beside the full menu at
+   1280 px (ADR 0080). */
+.admin .data-table--grid code {
+  font-size: 0.85rem;
+}
+
 .admin .data-table--grid th,
 .admin .data-table--grid td {
-  padding-inline: 0.5rem;
+  padding-inline: var(--adm-space-xs);
 }
 
 .admin .data-table--grid :is(th, td):first-child {
-  padding-left: 1rem;
+  padding-left: var(--adm-space-l);
 }
 
 .admin .data-table--grid :is(th, td):last-child {
-  padding-right: 1rem;
-}
-
-/* An identifier in a cell (a code, an address, a list of role values) wraps instead of widening
-   its table past the page. */
-.admin .data-table code {
-  overflow-wrap: anywhere;
+  padding-right: var(--adm-space-l);
 }
 
 /* A long compound in a heading (CONTACTCENTERTAAK) breaks at a syllable where the browser
@@ -2038,7 +2109,7 @@ fieldset.card {
 .cell-no {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--adm-space-2xs);
   font-weight: 600;
 }
 
@@ -2050,8 +2121,8 @@ fieldset.card {
 .matrix-bounds {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
-  margin-top: 0.3rem;
+  gap: var(--adm-space-2xs);
+  margin-top: var(--adm-space-2xs);
   font-weight: 400;
 }
 
@@ -2064,9 +2135,9 @@ fieldset.card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  padding: 0.45rem 1rem;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-control);
+  padding: var(--adm-space-xs) var(--adm-space-l);
   border: 1px solid var(--adm-accent);
   border-radius: var(--adm-radius-s);
   background: var(--adm-accent);
@@ -2119,8 +2190,8 @@ fieldset.card {
 }
 
 .admin .button--quiet {
-  min-height: 28px;
-  padding: 0.15rem 0.45rem;
+  min-height: var(--adm-control-s);
+  padding: var(--adm-space-3xs) var(--adm-space-xs);
   border-color: transparent;
   background: transparent;
   color: var(--adm-danger);
@@ -2136,31 +2207,27 @@ fieldset.card {
 }
 
 .admin .button--small {
-  min-height: 32px;
-  padding: 0.25rem 0.7rem;
+  min-height: var(--adm-control-s);
+  padding: var(--adm-space-2xs) var(--adm-space-m);
   font-size: 0.9rem;
 }
 
 /* --- Forms --------------------------------------------------------------------------------- */
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--adm-space-l) var(--adm-space-2xl);
 }
 
 .form-grid--single {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.admin .field {
-  margin: 0;
-}
-
 .admin .field label,
 .admin .field .field__label,
 .admin .field legend {
   display: block;
-  margin-bottom: 0.3rem;
+  margin-bottom: var(--adm-space-2xs);
   font-size: 0.95rem;
   font-weight: 600;
 }
@@ -2170,13 +2237,18 @@ fieldset.card {
 .admin .field textarea {
   width: 100%;
   max-width: none;
-  min-height: 40px;
-  padding: 0.45rem 0.7rem;
+  min-height: var(--adm-control);
+  padding: var(--adm-space-xs) var(--adm-space-m);
   border: 1px solid var(--adm-border-strong);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface);
   color: var(--adm-text);
   font: inherit;
+}
+
+/* A browser gives a date, a list and a text each its own height; one row of them has one. */
+.admin .field :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"])) {
+  height: var(--adm-control);
 }
 
 .admin .field textarea {
@@ -2210,7 +2282,7 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: var(--adm-space-s) var(--adm-space-m);
 }
 
 .admin .field .field__sublabel {
@@ -2225,8 +2297,7 @@ fieldset.card {
 }
 
 .admin .hint {
-  overflow-wrap: anywhere;
-  margin: 0.25rem 0 0;
+  margin: var(--adm-space-2xs) 0 0;
   color: var(--adm-text-muted);
   font-size: 0.875rem;
 }
@@ -2243,16 +2314,20 @@ fieldset.card {
 }
 
 .admin .error-message {
-  margin: 0.25rem 0 0;
+  margin: var(--adm-space-2xs) 0 0;
   color: var(--adm-danger);
   font-size: 0.9rem;
 }
 
 .choice {
   min-width: 0;
-  margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* A hint belongs to the choice above it, so the next choice stands further off. */
+.choice .hint + .choice__option {
+  margin-top: var(--adm-space-s);
 }
 
 /* Any fieldset may shrink below the width of its longest word or hint. */
@@ -2268,8 +2343,8 @@ fieldset.card {
 .choice__option {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 32px;
+  gap: var(--adm-space-s);
+  min-height: var(--adm-control-s);
 }
 
 .admin .choice__option input {
@@ -2294,27 +2369,27 @@ fieldset.card {
 }
 
 .form-section {
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
+  margin-top: var(--adm-space-2xl);
+  padding-top: var(--adm-space-xl);
   border-top: 1px solid var(--adm-border);
 }
 
 .form-section h3 {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--adm-space-2xs);
   font-size: 1.05rem;
 }
 
 .form-section .card__lead {
-  margin-bottom: 1rem;
+  margin-bottom: var(--adm-space-l);
 }
 
 .form-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
+  gap: var(--adm-space-m);
+  margin-top: var(--adm-space-2xl);
+  padding-top: var(--adm-space-xl);
   border-top: 1px solid var(--adm-border);
 }
 
@@ -2329,7 +2404,7 @@ fieldset.card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.25rem;
+  gap: var(--adm-space-2xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2340,15 +2415,15 @@ fieldset.card {
   display: inline-flex;
   align-items: center;
   min-width: 24px;
-  min-height: 24px;
+  min-height: var(--adm-target);
 }
 
 /* --- Alerts -------------------------------------------------------------------------------- */
 .alert {
-  display: flex;
-  gap: 0.75rem;
-  margin: 0 0 1.5rem;
-  padding: 0.9rem 1.1rem;
+  display: grid;
+  gap: var(--adm-space-s);
+  margin-bottom: var(--adm-space-2xl);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-left-width: 4px;
   border-radius: var(--adm-radius-s);
@@ -2380,13 +2455,16 @@ fieldset.card {
 }
 
 /* Update banner (ADR 0029): colour follows the kind; the text always says it too. */
-.update-banner {
+.update-banner,
+.alert-banner {
+  display: flex;
+  gap: var(--adm-space-m);
   align-items: flex-start;
 }
 
 .update-banner svg {
   flex: none;
-  margin-top: 0.15rem;
+  margin-top: var(--adm-space-3xs);
 }
 
 .update-banner--available,
@@ -2407,14 +2485,14 @@ fieldset.card {
 
 .update-banner__body {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
 }
 
 .update-banner__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
 }
 
 .update-banner__actions form {
@@ -2423,20 +2501,19 @@ fieldset.card {
 
 /* Alert banner (ADR 0061 §7): open outages; the level chip says it in words too. */
 .alert-banner {
-  align-items: flex-start;
   border-color: var(--adm-danger);
   background: var(--adm-danger-soft);
 }
 
 .alert-banner > svg {
   flex: none;
-  margin-top: 0.15rem;
+  margin-top: var(--adm-space-3xs);
 }
 
 .alert-banner__body {
   display: grid;
   flex: 1;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   min-width: 0;
 }
 
@@ -2447,7 +2524,7 @@ fieldset.card {
 
 .alert-banner__list {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2458,7 +2535,7 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--adm-space-s) var(--adm-space-l);
 }
 
 .alert-banner__since {
@@ -2469,7 +2546,7 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
 }
 
 .alert-banner__actions form {
@@ -2480,7 +2557,7 @@ fieldset.card {
    the colour. Done is a filled dot, current a ring, pending a hollow dot. */
 .update-progress {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
 }
 
 .update-progress__status {
@@ -2490,7 +2567,7 @@ fieldset.card {
 
 .update-steps {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2500,7 +2577,7 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: var(--adm-space-s) var(--adm-space-m);
   color: var(--adm-text-muted);
 }
 
@@ -2552,7 +2629,7 @@ fieldset.card {
 .week {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2570,7 +2647,7 @@ fieldset.card {
   .day {
     display: grid;
     grid-template-columns: 7.5rem minmax(0, 1fr);
-    column-gap: 0.75rem;
+    column-gap: var(--adm-space-m);
     align-items: start;
   }
 
@@ -2593,14 +2670,14 @@ fieldset.card {
 }
 
 .day {
-  padding: 0.85rem;
+  padding: var(--adm-space-m);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
 }
 
 .day h3 {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--adm-space-m);
   font-size: 1rem;
 }
 
@@ -2610,15 +2687,15 @@ fieldset.card {
 
 .day__add {
   display: inline-block;
-  min-height: 24px;
-  margin-top: 0.6rem;
-  padding: 0.25rem 0;
+  min-height: var(--adm-target);
+  margin-top: var(--adm-space-m);
+  padding: var(--adm-space-2xs) 0;
 }
 
 .windows {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2629,8 +2706,8 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.5rem 0.65rem;
+  gap: var(--adm-space-xs);
+  padding: var(--adm-space-s) var(--adm-space-m);
   border-radius: var(--adm-radius-s);
   background: var(--adm-accent-soft);
 }
@@ -2656,14 +2733,14 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   margin-left: auto;
 }
 
 .window__actions a {
   display: inline-block;
-  min-height: 24px;
-  padding: 0.25rem 0;
+  min-height: var(--adm-target);
+  padding: var(--adm-space-2xs) 0;
 }
 
 .window__time {
@@ -2703,13 +2780,13 @@ fieldset.card {
 .day-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: var(--adm-space-2xs) var(--adm-space-l);
 }
 
 .day-nav a {
   display: inline-block;
-  min-height: 24px;
-  padding: 0.25rem 0;
+  min-height: var(--adm-target);
+  padding: var(--adm-space-2xs) 0;
 }
 
 /* Agenda (ADR 0044): a header row per slot; a shortfall also has text and an icon. */
@@ -2719,7 +2796,7 @@ fieldset.card {
 }
 
 .admin .agenda-slot > th > * + * {
-  margin-left: 0.75rem;
+  margin-left: var(--adm-space-m);
 }
 
 .admin .agenda-slot--short > th,
@@ -2729,14 +2806,14 @@ fieldset.card {
 
 .timeline {
   margin: 0;
-  padding: 0 0 0 1.25rem;
+  padding: 0 0 0 var(--adm-space-xl);
   border-left: 2px solid var(--adm-border);
   list-style: none;
 }
 
 .timeline li {
   position: relative;
-  padding: 0.35rem 0 0.35rem 0.5rem;
+  padding: var(--adm-space-xs) 0 var(--adm-space-xs) var(--adm-space-s);
 }
 
 .timeline li::before {
@@ -2762,7 +2839,7 @@ fieldset.card {
 
 .timeline__hint {
   max-width: 70ch;
-  margin: 0.25rem 0 0;
+  margin: var(--adm-space-2xs) 0 0;
   color: var(--adm-text-muted);
 }
 
@@ -2773,15 +2850,15 @@ fieldset.card {
 /* --- Preview of the participant's slots ---------------------------------------------------------- */
 .preview-days {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--adm-space-m);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .preview-days li {
-  padding: 0.75rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface);
@@ -2797,7 +2874,7 @@ fieldset.card {
   flex-direction: column;
   align-items: center;
   min-height: 100vh;
-  padding: 1.5rem 1rem;
+  padding: var(--adm-space-2xl) var(--adm-space-l);
 }
 
 .admin-public__header {
@@ -2805,10 +2882,10 @@ fieldset.card {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--adm-space-l);
   width: 100%;
   max-width: 32rem;
-  margin: 8vh 0 1.25rem;
+  margin: 8vh 0 var(--adm-space-xl);
 }
 
 .admin-public__card {
@@ -2818,7 +2895,7 @@ fieldset.card {
 }
 
 .admin-public__card h1 {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--adm-space-m);
 }
 
 /* --- Branding (WP3b): list and preview with the organisation's theme ---------------------- */
@@ -2834,19 +2911,19 @@ fieldset.card {
 
 .link-list a {
   display: block;
-  padding: 0.75rem 0;
+  padding: var(--adm-space-m) 0;
   font-weight: 600;
 }
 
 .admin .field input[type="color"] {
   width: 6rem;
-  min-height: 2.75rem;
-  padding: 0.25rem;
+  min-height: var(--adm-control-l);
+  padding: var(--adm-space-2xs);
   cursor: pointer;
 }
 
 .admin .field input[type="file"] {
-  padding: 0.5rem;
+  padding: var(--adm-space-s);
 }
 
 /* The preview reads --booking-color-accent from the organisation's theme stylesheet. */
@@ -2862,8 +2939,8 @@ fieldset.card {
 .brand-preview__header {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  gap: var(--adm-space-m);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border-bottom: var(--booking-header-line-width) solid var(--booking-color-accent);
   background: var(--booking-color-background);
   font-family: var(--booking-font-family-heading);
@@ -2914,8 +2991,8 @@ fieldset.card {
 }
 
 .brand-preview__page {
-  margin: 1rem;
-  padding: 1rem;
+  margin: var(--adm-space-l);
+  padding: var(--adm-space-l);
   border: 1px solid var(--booking-color-border);
   border-radius: var(--booking-radius);
   background: var(--booking-color-surface);
@@ -2923,7 +3000,7 @@ fieldset.card {
 }
 
 .brand-preview__heading {
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--adm-space-2xs);
   font-family: var(--booking-font-family-heading);
   color: var(--booking-color-heading, var(--booking-color-text));
   font-size: 1.25rem;
@@ -2931,7 +3008,7 @@ fieldset.card {
 }
 
 .brand-preview__muted {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--adm-space-l);
   color: var(--booking-color-text-muted);
 }
 
@@ -2939,11 +3016,11 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
+  gap: var(--adm-space-l);
 }
 
 .brand-preview__button {
-  padding: 0.5rem 1.25rem;
+  padding: var(--adm-space-s) var(--adm-space-xl);
   border-radius: var(--booking-radius-small);
   background: var(--booking-color-accent);
   color: var(--booking-color-on-accent);
@@ -2967,8 +3044,8 @@ fieldset.card {
 }
 
 .font-slot + .font-slot {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
+  margin-top: var(--adm-space-2xl);
+  padding-top: var(--adm-space-2xl);
   border-top: 1px solid var(--adm-border);
 }
 
@@ -2985,14 +3062,14 @@ fieldset.card {
 .admin .closure-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   align-items: center;
 }
 
 /* Machine API (ADR 0023): a new secret, shown once, selectable as one word. */
 .secret-value {
   display: block;
-  padding: 0.75rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 2px dashed var(--adm-border-strong);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface-muted);
@@ -3005,7 +3082,7 @@ fieldset.card {
 .inline-forms {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   align-items: flex-end;
 }
 
@@ -3014,13 +3091,13 @@ fieldset.card {
 .admin .secret__replace summary {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  min-height: 24px;
+  gap: var(--adm-space-xs);
+  min-height: var(--adm-target);
   color: var(--adm-accent-strong);
 }
 
 .more {
-  margin: 0.25rem 0 0.5rem;
+  margin: var(--adm-space-2xs) 0 var(--adm-space-s);
   max-width: 40rem;
 }
 
@@ -3032,8 +3109,8 @@ fieldset.card {
 }
 
 .more__body {
-  margin-top: 0.5rem;
-  padding: 0.75rem 1rem;
+  margin-top: var(--adm-space-s);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border-left: 4px solid var(--adm-accent);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface-muted);
@@ -3052,11 +3129,11 @@ fieldset.card {
 }
 
 .manual h2 {
-  margin-top: 2rem;
+  margin-top: var(--adm-space-3xl);
 }
 
 .manual h3 {
-  margin-top: 1.5rem;
+  margin-top: var(--adm-space-2xl);
   scroll-margin-top: 1rem;
 }
 
@@ -3071,7 +3148,7 @@ fieldset.card {
 
 .manual th,
 .manual td {
-  padding: 0.375rem 0.75rem;
+  padding: var(--adm-space-xs) var(--adm-space-m);
   border: 1px solid var(--adm-border);
   text-align: left;
   vertical-align: top;
@@ -3079,16 +3156,16 @@ fieldset.card {
 
 .help-topics {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-left: var(--adm-space-xl);
 }
 
 /* --- "Koppeling controleren": the latest check of a group --------------------------------- */
 .check-summary {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--adm-space-l);
 }
 
 .check-area {
-  margin: 1.25rem 0 0.5rem;
+  margin: var(--adm-space-xl) 0 var(--adm-space-s);
   font-size: 1rem;
 }
 
@@ -3098,12 +3175,16 @@ fieldset.card {
   list-style: none;
 }
 
+.check-list > li + li {
+  margin-top: var(--adm-space-xs);
+}
+
 .check-list__item {
   display: grid;
   grid-template-columns: 7.5rem 1fr;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   align-items: start;
-  padding: 0.5rem 0;
+  padding: var(--adm-space-s) 0;
   border-top: 1px solid var(--adm-border);
 }
 
@@ -3114,7 +3195,7 @@ fieldset.card {
 @media (max-width: 40rem) {
   .check-list__item {
     grid-template-columns: 1fr;
-    gap: 0.25rem;
+    gap: var(--adm-space-2xs);
   }
 }
 
@@ -3128,8 +3209,8 @@ fieldset.card {
 .simulator-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  gap: var(--adm-space-s);
+  margin-top: var(--adm-space-m);
 }
 
 /* --- Environment bar (dev/test only): unmistakable, text not colour alone ------------------ */
@@ -3137,8 +3218,8 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  padding: 0.5rem 1rem;
+  gap: var(--adm-space-2xs) var(--adm-space-m);
+  padding: var(--adm-space-s) var(--adm-space-l);
   border-bottom: 2px solid var(--adm-warning);
   background: repeating-linear-gradient(
     -45deg,
@@ -3165,9 +3246,9 @@ fieldset.card {
 }
 
 .env-bar__tag {
-  padding: 0.1rem 0.5rem;
+  padding: var(--adm-space-3xs) var(--adm-space-s);
   border: 1px solid var(--adm-warning);
-  border-radius: 999px;
+  border-radius: var(--adm-radius-round);
   background: var(--adm-surface);
   font-size: 0.85rem;
   font-weight: 600;
@@ -3176,7 +3257,7 @@ fieldset.card {
 /* Contact block: the same markup as on participant pages (ADR 0037), here as preview. */
 .contact-block__list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -3184,8 +3265,8 @@ fieldset.card {
 
 .contact-block__item {
   display: grid;
-  gap: 0.25rem;
-  padding-left: 0.75rem;
+  gap: var(--adm-space-2xs);
+  padding-left: var(--adm-space-m);
   border-left: 3px solid var(--adm-accent);
 }
 
@@ -3195,8 +3276,8 @@ fieldset.card {
 
 .contact-block__link {
   display: inline-block;
-  min-height: 24px;
-  padding-block: 2px;
+  min-height: var(--adm-target);
+  padding-block: var(--adm-space-3xs);
   overflow-wrap: anywhere;
 }
 
@@ -3209,21 +3290,21 @@ fieldset.card {
 }
 
 .contact-row {
-  margin: 1.25rem 0 0;
-  padding: 1rem;
+  margin: var(--adm-space-xl) 0 0;
+  padding: var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-s);
 }
 
 .contact-row legend {
-  padding: 0 0.375rem;
+  padding: 0 var(--adm-space-xs);
   font-weight: 600;
 }
 
 /* The embed code a host copies (ADR 0035): wraps instead of scrolling sideways. */
 .code-block {
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 1px solid var(--adm-border-strong);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface-muted);
@@ -3238,8 +3319,8 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.5rem;
-  margin: 0 0 0.35rem;
+  gap: var(--adm-space-xs) var(--adm-space-s);
+  margin: 0 0 var(--adm-space-xs);
 }
 
 .admin .setting-form label {
@@ -3262,13 +3343,13 @@ fieldset.card {
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
-  gap: 0.5rem 1.5rem;
-  padding: 0.85rem 1rem;
+  gap: var(--adm-space-s) var(--adm-space-2xl);
+  padding: var(--adm-space-m) var(--adm-space-l);
 }
 
 .settings-list__head {
-  padding-top: 0.6rem;
-  padding-bottom: 0.6rem;
+  padding-top: var(--adm-space-m);
+  padding-bottom: var(--adm-space-m);
   border-radius: var(--adm-radius) var(--adm-radius) 0 0;
   background: var(--adm-surface-muted);
   color: var(--adm-text-muted);
@@ -3296,10 +3377,9 @@ fieldset.card {
 
 .setting__name code {
   display: block;
-  margin-top: 0.15rem;
+  margin-top: var(--adm-space-3xs);
   color: var(--adm-text-muted);
   font-size: 0.85rem;
-  overflow-wrap: anywhere;
 }
 
 .admin .setting__value input,
@@ -3309,7 +3389,7 @@ fieldset.card {
 
 .setting__current {
   display: block;
-  padding-top: 0.5rem;
+  padding-top: var(--adm-space-s);
   overflow-wrap: anywhere;
 }
 
@@ -3317,16 +3397,16 @@ fieldset.card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.75rem;
-  margin-top: 0.5rem;
+  gap: var(--adm-space-xs) var(--adm-space-m);
+  margin-top: var(--adm-space-s);
 }
 
 .setting__state {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
+  gap: var(--adm-space-s);
+  padding-top: var(--adm-space-s);
   font-size: 0.9rem;
 }
 
@@ -3337,8 +3417,8 @@ fieldset.card {
 .setting__facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.25rem 0.75rem;
-  margin: 0.5rem 0 0;
+  gap: var(--adm-space-2xs) var(--adm-space-m);
+  margin: var(--adm-space-s) 0 0;
 }
 
 .setting__facts dt {
@@ -3347,7 +3427,6 @@ fieldset.card {
 
 .setting__facts dd {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 47.99rem) {
@@ -3371,22 +3450,22 @@ fieldset.card {
 /* The loading mark on the page that moves on to the identity provider. */
 .logging-in__mark {
   display: block;
-  margin-bottom: 1rem;
+  margin-bottom: var(--adm-space-l);
 }
 
 /* --- Report figure tiles (ADR 0117 step 6b) ------------------------------------------------- */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 1rem;
-  margin: 0 0 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--adm-space-l);
+  margin: 0 0 var(--adm-space-l);
 }
 
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.85rem 1rem;
+  gap: var(--adm-space-3xs);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius);
   background: var(--adm-surface);
@@ -3421,7 +3500,7 @@ op-report-chart {
 .rchart__toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
 }
 
 .rchart__button[aria-pressed="false"] {
@@ -3437,7 +3516,7 @@ op-report-chart {
   position: absolute;
   z-index: 2;
   max-width: 22rem;
-  padding: 0.4rem 0.6rem;
+  padding: var(--adm-space-xs) var(--adm-space-m);
   border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-s);
   background: var(--adm-surface);
@@ -3481,9 +3560,9 @@ op-report-chart {
 }
 .wb {
   display: grid;
-  gap: 1rem;
-  padding: 1.25rem;
-  border-radius: var(--radius, 8px);
+  gap: var(--adm-space-l);
+  padding: var(--adm-space-xl);
+  border-radius: var(--adm-radius);
   background: var(--wb-bg);
   color: var(--wb-text);
 }
@@ -3496,7 +3575,7 @@ op-report-chart {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--adm-space-s) var(--adm-space-l);
 }
 .wb__title {
   margin: 0;
@@ -3512,14 +3591,14 @@ op-report-chart {
 .wb__controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--adm-space-s);
 }
 .wb__banner {
   display: none;
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 3px solid var(--wb-bad);
-  border-radius: 12px;
+  border-radius: var(--adm-radius);
   color: var(--wb-bad);
   font-size: clamp(1.1rem, 1.6vw, 1.8rem);
   font-weight: 700;
@@ -3545,17 +3624,17 @@ op-report-chart {
 .wb__tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .wb__tile {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.9rem 1.1rem;
+  gap: var(--adm-space-2xs);
+  padding: var(--adm-space-m) var(--adm-space-l);
   border: 2px solid var(--wb-line);
-  border-radius: 12px;
+  border-radius: var(--adm-radius);
   background: var(--wb-tile);
 }
 .wb__tile--alert {
@@ -3584,7 +3663,7 @@ op-report-chart {
   text-decoration-thickness: 3px;
 }
 .wb__strip {
-  margin: 0;
+  margin: var(--adm-space-m) 0 0;
 }
 .wb__strip figcaption {
   color: var(--wb-muted);
@@ -3615,9 +3694,9 @@ op-report-chart {
 }
 .wb-screen {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--adm-space-m);
   min-height: 100vh;
-  padding: 1rem;
+  padding: var(--adm-space-l);
   background: var(--wb-bg);
 }
 .wb-screen .wb {
@@ -3675,10 +3754,10 @@ op-report-chart {
 
 /* A write-only secret (ADR 0135 point 1): its state in words, the input behind "Replace". */
 .admin .secret__state {
-  margin: 0 0 0.4rem;
+  margin: 0 0 var(--adm-space-xs);
 }
 
 .admin .secret__replace .secret__label {
-  margin-top: 0.5rem;
+  margin-top: var(--adm-space-s);
   font-weight: 400;
 }

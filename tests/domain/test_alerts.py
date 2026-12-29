@@ -4,25 +4,30 @@ from datetime import timedelta
 
 import pytest
 
+from app.domain.activity_alert import REVEALS_ALERT
 from app.domain.alerts import (
     ALERT_RULES,
     MAX_DISMISSED,
     QUEUE_WAIT_EVENT,
+    SIGNAL_RULES,
     WORKER_ALERT,
     AlertLevel,
     AlertService,
     at_least,
     banner_alerts,
+    condition_alerts,
     lowest_popup,
-    open_alerts,
     open_conditions,
     remember_dismissal,
+    signal_alerts,
     worker_alert,
 )
+from app.domain.api_access import MISUSE_EVENT
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
 from app.domain.authorization import Role
 from app.domain.integration_check import CHECK_EVENT
 from app.domain.log_destinations import HEALTH_EVENT
+from app.domain.security_log import TENANT_BOUNDARY, WAF_BURST
 from app.domain.storage import STORAGE_EVENT
 from app.domain.tls import EVENT as CERTIFICATE_EVENT
 from tests.fakes.clock import FixedClock
@@ -31,6 +36,7 @@ from tests.support.domain import DEMO_ORG_ADMIN, DEMO_SUPERUSER, NOW
 from tests.support.principals import principal
 
 MINUTE = timedelta(minutes=1)
+STAYS = timedelta(hours=24)
 
 
 def event(
@@ -63,8 +69,8 @@ def test_a_failure_opens_an_alert_and_a_success_ends_it() -> None:
         event(STORAGE_EVENT, Outcome.SUCCESS, 5),
     ]
 
-    assert open_alerts(events) == []
-    assert len(open_alerts(events[:1])) == 1
+    assert condition_alerts(events) == []
+    assert len(condition_alerts(events[:1])) == 1
 
 
 def test_the_streak_starts_at_its_first_failure_and_takes_the_latest_level() -> None:
@@ -75,7 +81,7 @@ def test_the_streak_starts_at_its_first_failure_and_takes_the_latest_level() -> 
         event(STORAGE_EVENT, Outcome.FAILURE, 3, "free_space_critical", detail="free_percent:4"),
     ]
 
-    [alert] = open_alerts(reversed(events))  # the order of reading does not matter
+    [alert] = condition_alerts(reversed(events))  # the order of reading does not matter
 
     assert (alert.since, alert.latest) == (NOW + 2 * MINUTE, NOW + 3 * MINUTE)
     assert (alert.level, alert.reason, alert.detail) == (
@@ -93,7 +99,7 @@ def test_retries_skips_and_other_actions_change_nothing() -> None:
         event("job.send_reminder", Outcome.FAILURE, 3),
     ]
 
-    assert [a.action for a in open_alerts(events)] == [STORAGE_EVENT]
+    assert [a.action for a in condition_alerts(events)] == [STORAGE_EVENT]
 
 
 def test_each_group_and_subject_is_its_own_condition() -> None:
@@ -106,7 +112,7 @@ def test_each_group_and_subject_is_its_own_condition() -> None:
         event(HEALTH_EVENT, Outcome.SUCCESS, 5, detail="change:recovered,destination:1"),
     ]
 
-    found = {(a.action, a.group, a.subject) for a in open_alerts(events)}
+    found = {(a.action, a.group, a.subject) for a in condition_alerts(events)}
 
     assert found == {(CHECK_EVENT, "b", ""), (HEALTH_EVENT, None, "2")}
 
@@ -124,7 +130,7 @@ def test_each_group_and_subject_is_its_own_condition() -> None:
     ],
 )
 def test_the_reason_decides_the_level(action: str, reason: str, level: AlertLevel) -> None:
-    [alert] = open_alerts([event(action, Outcome.FAILURE, 0, reason)])
+    [alert] = condition_alerts([event(action, Outcome.FAILURE, 0, reason)])
 
     assert alert.level is level
 
@@ -138,7 +144,7 @@ def test_outages_come_first_then_the_most_recent() -> None:
         ),
     ]
 
-    assert [a.action for a in open_alerts(events)] == [
+    assert [a.action for a in condition_alerts(events)] == [
         STORAGE_EVENT,
         QUEUE_WAIT_EVENT,
         CERTIFICATE_EVENT,
@@ -146,30 +152,30 @@ def test_outages_come_first_then_the_most_recent() -> None:
 
 
 def test_every_rule_names_a_distinct_action() -> None:
-    actions = [rule.action for rule in ALERT_RULES]
+    actions = [rule.action for rule in (*ALERT_RULES, *SIGNAL_RULES)]
 
     assert len(actions) == len(set(actions))
 
 
 def test_the_token_changes_with_a_new_streak_or_a_higher_level() -> None:
-    [low] = open_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_low")])
-    [full] = open_alerts(
+    [low] = condition_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_low")])
+    [full] = condition_alerts(
         [
             event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_low"),
             event(STORAGE_EVENT, Outcome.FAILURE, 1, "free_space_critical"),
         ]
     )
-    [again] = open_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 9, "free_space_low")])
+    [again] = condition_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 9, "free_space_low")])
 
     assert len({low.token, full.token, again.token}) == 3
     assert (
         low.token
-        == open_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_low")])[0].token
+        == condition_alerts([event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_low")])[0].token
     )
 
 
 def test_the_banner_shows_open_outages_that_were_not_closed() -> None:
-    alerts = open_alerts(
+    alerts = condition_alerts(
         [
             event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_critical"),
             event(CERTIFICATE_EVENT, Outcome.FAILURE, 0, "expired"),
@@ -209,7 +215,7 @@ def test_the_popup_choice_sets_the_least_urgent_level(
 
 
 def test_the_level_filter_keeps_that_level_and_above() -> None:
-    alerts = open_alerts(
+    alerts = condition_alerts(
         [
             event(STORAGE_EVENT, Outcome.FAILURE, 0, "free_space_critical"),
             event(CERTIFICATE_EVENT, Outcome.FAILURE, 0, "expiring"),
@@ -231,10 +237,15 @@ def test_a_stale_heartbeat_is_an_outage_and_none_is_no_alert() -> None:
     assert (stale.action, stale.level) == (WORKER_ALERT, AlertLevel.OUTAGE)
 
 
-def service(state: State, beat_minutes_ago: int | None = None) -> AlertService:
+def service(state: State, beat_minutes_ago: int | None = None, depth: int = 200) -> AlertService:
     beat = None if beat_minutes_ago is None else NOW - beat_minutes_ago * MINUTE
     return AlertService(
-        InMemoryUnitOfWork(state), FixedClock(NOW), lambda: beat, lambda: timedelta(minutes=5)
+        InMemoryUnitOfWork(state),
+        FixedClock(NOW),
+        lambda: beat,
+        lambda: timedelta(minutes=5),
+        lambda: STAYS,
+        lambda: depth,
     )
 
 
@@ -341,3 +352,120 @@ async def test_a_watch_reads_the_open_conditions_of_its_action() -> None:
     found = await open_conditions(InMemoryUnitOfWork(state), QUEUE_WAIT_EVENT)
 
     assert [(a.action, a.group) for a in found] == [(QUEUE_WAIT_EVENT, "a")]
+
+
+def test_a_signal_opens_on_a_refusal_and_closes_by_itself() -> None:
+    events = [event(TENANT_BOUNDARY, Outcome.DENIED, 0, "tenant_boundary")]
+
+    [alert] = signal_alerts(events, NOW + STAYS - MINUTE, STAYS)
+
+    assert (alert.action, alert.level) == (TENANT_BOUNDARY, AlertLevel.WARNING)
+    assert signal_alerts(events, NOW + STAYS, STAYS) == []
+    assert condition_alerts(events) == []  # a signal is not a condition: nothing ever ends it
+
+
+def test_a_signal_that_comes_again_stays_open_and_a_quiet_period_starts_a_new_one() -> None:
+    day = 24 * 60
+    events = [
+        event(WAF_BURST, Outcome.DENIED, 0, "many_findings"),
+        event(WAF_BURST, Outcome.DENIED, day, "many_findings"),  # a full quiet period later
+        event(WAF_BURST, Outcome.DENIED, 2 * day - 1, "many_findings"),
+        event(STORAGE_EVENT, Outcome.FAILURE, 2 * day - 1, "free_space_low"),
+    ]
+
+    [alert] = signal_alerts(reversed(events), NOW + 2 * day * MINUTE, STAYS)
+
+    assert (alert.since, alert.latest) == (NOW + STAYS, NOW + (2 * day - 1) * MINUTE)
+
+
+async def test_signals_reach_only_who_may_read_the_log_or_the_platform() -> None:
+    state = State()
+    state.audit += [
+        event(
+            REVEALS_ALERT.action,
+            Outcome.FAILURE,
+            0,
+            REVEALS_ALERT.reason,
+            organisation=organisation,
+            group=group,
+            detail="actor:p-1,reveals:21",
+        )
+        for organisation, group in (("demo", "a"), ("other", "b"))
+    ]
+    state.audit.append(event(TENANT_BOUNDARY, Outcome.DENIED, 0, "tenant_boundary"))
+    state.audit.append(event(WAF_BURST, Outcome.DENIED, 0, "many_findings"))
+    agent = principal("a-1", "A", {Role.AGENT}, groups=[("demo", "a")])
+
+    superuser = {(a.action, a.group) for a in await service(state).open(DEMO_SUPERUSER)}
+    org_admin = {(a.action, a.group) for a in await service(state).open(DEMO_ORG_ADMIN)}
+
+    assert superuser == {
+        (REVEALS_ALERT.action, "a"),
+        (REVEALS_ALERT.action, "b"),
+        (TENANT_BOUNDARY, None),
+        (WAF_BURST, None),
+    }
+    assert org_admin == {(REVEALS_ALERT.action, "a")}
+    assert await service(state).open(agent) == []
+
+
+def test_an_alert_key_names_no_staff_member() -> None:
+    detail = "actor:p-1,reveals:21"
+    events = [event(REVEALS_ALERT.action, Outcome.FAILURE, 0, detail=detail, group="a")]
+
+    [alert] = signal_alerts(events, NOW, STAYS)
+
+    assert "p-1" not in alert.key  # the key is stored per delivery (``alert_deliveries``)
+
+
+def test_a_longer_reach_keeps_a_signal_without_changing_its_streak() -> None:
+    hour = 60
+    events = [
+        event(WAF_BURST, Outcome.DENIED, 0, "many_findings"),
+        event(WAF_BURST, Outcome.DENIED, 26 * hour, "many_findings"),
+    ]
+    late = NOW + timedelta(hours=26) + STAYS
+
+    [alert] = signal_alerts(events, late, STAYS, held=timedelta(hours=4))
+
+    assert alert.since == NOW + timedelta(hours=26)  # as the portal showed it
+    assert signal_alerts(events, late, STAYS) == []
+
+
+def test_a_flood_of_signals_pops_up_once_a_day_not_per_event() -> None:
+    tokens = set()
+    for minute in range(3):  # each read misses the oldest event of the one before
+        events = [event(WAF_BURST, Outcome.DENIED, minute + i) for i in range(5)]
+        [alert] = signal_alerts(events, NOW + 10 * MINUTE, STAYS)
+        tokens.add((alert.token, alert.since))
+
+    assert len({since for _, since in tokens}) == 3
+    assert len({token for token, _ in tokens}) == 1
+
+
+async def test_each_leaked_api_client_raises_its_own_alert_as_deep_as_the_setting_reads() -> None:
+    """ADR 0158: a second client is not hidden behind the first."""
+    state = State()
+    state.audit += [
+        event(MISUSE_EVENT, Outcome.FAILURE, minute, "wrong_network", detail=f"client:{client}")
+        for minute, client in enumerate(("opc_a", "opc_b"))
+    ]
+
+    both = await service(state).open(DEMO_SUPERUSER)
+    newest = await service(state, depth=1).open(DEMO_SUPERUSER)
+
+    assert {a.subject for a in both} == {"opc_a", "opc_b"}
+    assert len({a.key for a in both}) == 2
+    assert [a.subject for a in newest] == ["opc_b"]
+
+
+async def test_a_watch_reads_deeper_than_the_default_of_the_setting() -> None:
+    state = State()
+    state.audit += [
+        event(
+            QUEUE_WAIT_EVENT, Outcome.FAILURE, 0, "queue_wait", organisation="demo", group=f"g{n}"
+        )
+        for n in range(300)
+    ]
+
+    assert len(await open_conditions(InMemoryUnitOfWork(state), QUEUE_WAIT_EVENT)) == 300

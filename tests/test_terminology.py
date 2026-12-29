@@ -73,6 +73,8 @@ ALLOWED = (
     # Names of external design systems and profiles, cited as references (ADR 0041, ADR 0083).
     _w("NL G", "OV"),
     _w("G", "OV.UK"),
+    # The address of CISA's Known Exploited Vulnerabilities catalogue, cited as it is (ADR 0155).
+    _w("www.cisa.", "gov"),
     # Ordinary Dutch words that start with the same letters.
     _w("bur", "gerlijk"),
 )

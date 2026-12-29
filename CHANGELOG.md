@@ -4,6 +4,17 @@ All notable changes are listed here, generated from Conventional Commits on rele
 
 ## Unreleased
 
+## 0.8.0 (2026-12-26)
+
+### Improved
+
+- The portal, the participant pages, the favicons and the emails show the new logo: the open tile in the grid is now the square frame with the cut corner. (#1240)
+- The proxy carries zlib 1.4, so security scanners no longer report a critical finding for the older version. The reported code was not in the library the proxy uses. (#1249)
+
+### Security
+
+- The bundled TLS proxy no longer contains version 3 of the JOSE library, for which no fixed release exists; its certificate parts now use the fixed version 4. (#1246)
+
 ## 0.7.0 (2026-12-22)
 
 ### Before you update

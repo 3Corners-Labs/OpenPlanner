@@ -33,7 +33,7 @@ en = "Every inbound webhook goes through one check, with allowed source networks
 
 [[note]]
 kind = "new"
-nl = "Onderwerpen en routeringsattributen per groep. De herboekassistent stelt een nieuwe tijd voor die vastgehouden wordt tot de deelnemer antwoordt: de planner stelt voor voor een tijdvak, dag of week, en per groep kan de assistent dit zelf doen."
+nl = "Onderwerpen en routeringsattributen per groep. De herboekassistent stelt een nieuwe tijd voor die vastgehouden wordt tot de deelnemer antwoordt: de planner doet een voorstel voor een tijdvak, dag of week, en per groep kan de assistent dit zelf doen."
 en = "Subjects and routing attributes per group. The rebooking assistant proposes a new time that is held until the participant answers: the planner proposes for a slot, day or week, and per group the assistant can propose by itself."
 
 [[note]]

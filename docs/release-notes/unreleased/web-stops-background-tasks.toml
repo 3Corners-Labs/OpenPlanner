@@ -1,0 +1,4 @@
+[[note]]
+kind = "fixed"
+nl = "Als de webcontainer niet kan starten, stopt hij nu ook het herladen van de instellingen en het doorsturen van logregels die al liepen. Is zo'n taak eerder vastgelopen, dan staat dat bij het stoppen als waarschuwing in het log."
+en = "When the web container fails to start, it now also stops the settings reload and log forwarding that had already started. If such a task had stopped working earlier, the log shows a warning about it when the container stops."

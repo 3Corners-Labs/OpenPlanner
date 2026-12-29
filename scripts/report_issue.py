@@ -1,7 +1,8 @@
 """One open GitHub issue that carries a report, created, updated in place and closed (ADR 0109).
 
-Two checks report this way: the ADR drift report (``scripts/adr_issues.py``, ADR 0078 point 6)
-and the guardrail audit (``scripts/guardrail_audit.py``, ADR 0109). Each keeps exactly one open
+Three checks report this way: the ADR drift report (``scripts/adr_issues.py``, ADR 0078 point 6),
+the guardrail audit (``scripts/guardrail_audit.py``, ADR 0109) and the vulnerability watch
+(``scripts/vulnerability_watch.py``, ADR 0155). Each keeps exactly one open
 issue whose title starts with its own prefix and carries its own label: the report is written
 into it when something is found, and the issue is closed with a comment when nothing is.
 Everything that talks to GitHub goes through :class:`IssueTracker`, a thin layer over the ``gh``
@@ -42,13 +43,15 @@ class IssueTracker:
         rows = json.loads(self._run(["label", "list", "--json", "name", "--limit", "500"]))
         return {str(row["name"]) for row in rows}
 
-    def open_issues(self) -> list[tuple[int, str]]:
-        """The number and title of every open issue, oldest first."""
-        rows = json.loads(
-            self._run(
-                ["issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title"]
-            )
-        )
+    def open_issues(self, label: str | None = None) -> list[tuple[int, str]]:
+        """The number and title of every open issue, oldest first.
+
+        With ``label``, only those that carry it. Only a maintainer can set a label, so a filter
+        on it keeps an issue that someone else opened under the same title from being taken for
+        the report.
+        """
+        args = ["issue", "list", "--state", "open", "--limit", "1000", "--json", "number,title"]
+        rows = json.loads(self._run([*args, "--label", label] if label else args))
         return sorted((int(row["number"]), str(row["title"])) for row in rows)
 
     def create_label(self, name: str, description: str) -> None:
@@ -96,6 +99,7 @@ def keep_report(
     found: bool,
     today: date,
     dry_run: bool,
+    nothing: str = "Nothing drifts",
 ) -> None:
     """Keep the one open issue ``<prefix> <date>`` in step with the report.
 
@@ -109,15 +113,16 @@ def keep_report(
         found: Whether the report found anything; without findings the issue is closed.
         today: The date in the title and in the closing comment.
         dry_run: Say what would change and write nothing.
+        nothing: What the closing comment says was found, before ``on <date>``.
     """
     title = f"{prefix} {today.isoformat()}"
     existing = next((number for number, name in open_issues if name.startswith(prefix)), None)
     if not found:
         if existing is not None:
-            say(dry_run, f"close #{existing}: nothing drifts on {today.isoformat()}")
+            say(dry_run, f"close #{existing}: {nothing.lower()} on {today.isoformat()}")
             if not dry_run:
                 tracker.close_issue(
-                    existing, f"Nothing drifts on {today.isoformat()}; closed by the check."
+                    existing, f"{nothing} on {today.isoformat()}; closed by the check."
                 )
         return
     if existing is not None:

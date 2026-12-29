@@ -48,7 +48,7 @@ from app.admin.forms import (
 from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.admin.pages import page as _page
 from app.admin.planner_routes import REASON_LABELS as CHANGE_REASON_LABELS
-from app.domain import staff
+from app.domain import request_queue, staff
 from app.domain.activity_alert import CHANGES_ALERT, REVEALS_ALERT
 from app.domain.admin import (
     AMBIGUOUS_CLAIMS_EVENT,
@@ -65,8 +65,14 @@ from app.domain.admin_session_service import (
     SESSIONS_ENDED_BY_ADMIN_EVENT,
     SESSIONS_ENDED_BY_SELF_EVENT,
 )
-from app.domain.alerts import QUEUE_WAIT_EVENT, QUEUE_WAIT_OVER, RECOVERY_EVENT
-from app.domain.api_access import CALL_EVENT, TOKEN_EVENT
+from app.domain.alerts import (
+    BOOKING_WAVE_EVENT,
+    BOOKING_WAVE_REASON,
+    QUEUE_WAIT_EVENT,
+    QUEUE_WAIT_OVER,
+    RECOVERY_EVENT,
+)
+from app.domain.api_access import CALL_EVENT, MISUSE_EVENT, TOKEN_EVENT
 from app.domain.audit import (
     SUBJECT_ACTIONS,
     SYSTEM_ACTOR,
@@ -104,6 +110,7 @@ from app.domain.integration_check import (
 )
 from app.domain.maintenance import OVERDUE_EVENT, MaintenanceReason
 from app.domain.organisations import IDP_KEY_CHANGED as ORGANISATION_IDP_KEY_CHANGED
+from app.domain.participant_contact import PROOF_EVENT
 from app.domain.ports import Clock
 from app.domain.request_log import REQUEST_EVENT
 from app.domain.roles import ROLE_CREATED, ROLE_DELETED, ROLE_UPDATED
@@ -177,6 +184,8 @@ EVENT_LABELS: dict[str, str] = {
     REVIEW_WAITING_EVENT: "audit.event.planner_auto_review_waiting",
     AUTO_PROPOSAL_EVENT: "audit.event.planner_auto_proposal",
     REVEALS_ALERT.action: "audit.event.contact_reveals_alert",
+    PROOF_EVENT: "audit.event.contact_proof_required",
+    MISUSE_EVENT: "audit.event.api_credential_misused",
     # ADR 0049: entitlements and IdP values.
     ENTITLEMENT_REFUSED_EVENT: "audit.event.entitlement_refused",
     ENTITLEMENT_MISMATCH_EVENT: "audit.event.entitlement_mismatch",
@@ -207,6 +216,8 @@ EVENT_LABELS: dict[str, str] = {
     QUEUE_WAIT_EVENT: "audit.event.queue_wait",
     # ADR 0121 step 5e: a service has work in recovery, or none any more (at the group).
     RECOVERY_EVENT: "audit.event.request_recovery",
+    # ADR 0160: a service got far more new bookings than usual, or no longer (at the group).
+    BOOKING_WAVE_EVENT: "audit.event.booking_wave",
     # ADR 0065: "Koppeling controleren", by hand or by the worker (at the group).
     CHECK_EVENT: "audit.event.integration_check",
     # ADR 0082: the Service App check from Koppelingen (global).
@@ -368,6 +379,41 @@ DETAIL_LABELS: dict[str, str] = {
     "surface:agent": "admin.audit.detail.surface_agent",
     "surface:links": "admin.audit.detail.surface_links",
     "surface:widget": "admin.audit.detail.surface_widget",
+    # What services write as the first word of a detail; its code or versions follow.
+    "queue.claimed": "admin.audit.detail.queue_claimed",
+    "queue.released": "admin.audit.detail.queue_released",
+    "queue.checked_in": "admin.audit.detail.queue_checked_in",
+    "queue.started": "admin.audit.detail.queue_started",
+    "queue.started_in_conflict": "admin.audit.detail.queue_started_in_conflict",
+    "queue.completed": "admin.audit.detail.queue_completed",
+    "request.cancel": "admin.audit.detail.request_cancel",
+    "fallback.on": "admin.audit.detail.fallback_on",
+    "fallback.off": "admin.audit.detail.fallback_off",
+    "holiday.add": "admin.audit.detail.holiday_add",
+    "holiday.remove": "admin.audit.detail.holiday_remove",
+    "holiday.open": "admin.audit.detail.holiday_open",
+    "holiday.close": "admin.audit.detail.holiday_close",
+    "calendar.add": "admin.audit.detail.calendar_add",
+    "calendar.rename": "admin.audit.detail.calendar_rename",
+    "calendar.remove": "admin.audit.detail.calendar_remove",
+    "subject.add": "admin.audit.detail.subject_add",
+    "subject.update": "admin.audit.detail.subject_update",
+    "subject.remove": "admin.audit.detail.subject_remove",
+    "subject.move": "admin.audit.detail.subject_move",
+    "field.add": "admin.audit.detail.field_add",
+    "field.update": "admin.audit.detail.field_update",
+    "field.retire": "admin.audit.detail.field_retire",
+    "field.move": "admin.audit.detail.field_move",
+    "update.request": "admin.audit.detail.update_request",
+    "update.auto_request": "admin.audit.detail.update_auto_request",
+    "update.succeeded": "admin.audit.detail.update_succeeded",
+    "update.failed": "admin.audit.detail.update_failed",
+    "update.rolled_back": "admin.audit.detail.update_rolled_back",
+    "restore.request": "admin.audit.detail.restore_request",
+    "restore.succeeded": "admin.audit.detail.restore_succeeded",
+    "restore.failed": "admin.audit.detail.restore_failed",
+    "restore.rolled_back": "admin.audit.detail.restore_rolled_back",
+    "version.changed": "admin.audit.detail.version_changed",
     "diagnostics.on": "admin.audit.detail.diagnostics_on",
     "diagnostics.off": "admin.audit.detail.diagnostics_off",
 }
@@ -400,6 +446,15 @@ VALUE_LABELS: dict[str, str] = {
     "organisation.remove": "admin.audit.detail.organisation_remove",
     "group.add": "admin.audit.detail.group_add",
     "group.remove": "admin.audit.detail.group_remove",
+    # ADR 0121 step 7: work without an appointment; the value is the request's number.
+    request_queue.CLAIMED: "admin.audit.detail.request_claimed",
+    request_queue.RELEASED: "admin.audit.detail.request_released",
+    request_queue.STARTED: "admin.audit.detail.request_started",
+    request_queue.COMPLETED: "admin.audit.detail.request_completed",
+    "language.add": "admin.audit.detail.language_add",
+    "language.remove": "admin.audit.detail.language_remove",
+    "language.enable": "admin.audit.detail.language_enable",
+    "language.disable": "admin.audit.detail.language_disable",
     "skill": "admin.audit.detail.skill",
     "pool": "admin.audit.detail.pool",
     "staff": "admin.audit.detail.staff",
@@ -435,6 +490,7 @@ REASON_LABELS: dict[str, str] = {
     FREE_SPACE_LOW: "admin.audit.reason.free_space_low",
     FREE_SPACE_CRITICAL: "admin.audit.reason.free_space_critical",
     QUEUE_WAIT_OVER: "admin.audit.reason.wait_over_warning",
+    BOOKING_WAVE_REASON: "admin.audit.reason.far_above_usual",
     DATABASE_TOO_LARGE: "admin.audit.reason.database_too_large",
     INVALID_SIGNATURE: "admin.audit.reason.invalid_signature",
     "unauthorized": "admin.audit.reason.unauthorized",

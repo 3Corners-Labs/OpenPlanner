@@ -107,6 +107,12 @@ number or the address calls or mails from your own program.
   details by one person*, naming who it was and how often. The same booking again counts too.
   The details still show; the superuser sets the limit (see
   [Advanced settings](advanced-settings.md)).
+- They need a recent login, as a change does (at most 60 minutes old by default). If yours is
+  older, you go through the login first and come back to this page; then choose **Show contact
+  details** again. If your organisation keeps you signed in, you notice little of it.
+- After many requests (50 within 24 hours by default) the platform signs you out on every device
+  and asks for a real login, with your password or second factor. Then you go on with a new count.
+  Your administrator gets an alert. Save open work on other devices in time.
 - **Hide contact details** takes them off the screen again, for example before you take a
   screenshot for Webex support.
 - Only the button on the page itself shows them. When you open the page through a shared link
@@ -181,6 +187,30 @@ Choose one of the fixed reasons: **Not enough agents**, **Technical failure** or
 circumstances**. The participant reads the matching text in the message. You cannot type a text
 yourself; the organisation changes the wording under **Message texts**, in **Reasons for
 changes by a planner**.
+
+### Review many new bookings
+
+A bot can fill a group with bookings of people who do not exist. You then get the alert *Far more
+bookings than usual*. The title of that alert opens **Review new bookings**; the day view links to
+the screen too, with the same right as move and cancel.
+
+1. Choose the period in which the bookings were made: 24 hours, 3, 7 or 28 days.
+2. Look at **What these bookings share**. It shows what three or more bookings have in common:
+   never confirmed by email, made in the same ten minutes, or the same mail domain (the part after
+   the @). **Show only these** lists just those bookings; **Show and tick** ticks them as well.
+3. Tick what has to go and untick what looks real. You see 100 at a time;
+   **Older bookings** shows the next ones. Ticks count only for what you see.
+4. Choose **Review the ticked bookings**. You see the chosen bookings once more. Choose a reason
+   and click **Cancel these bookings**. You cannot undo this.
+
+Every participant gets the usual cancellation message with the chosen reason. When a booking has
+changed or been confirmed since you opened the list, or starts too soon,
+OpenPlanner skips it and says so.
+
+What bookings share is a sign, not proof. Many real participants use the same large mail provider,
+and after a newsletter many book in the same minutes. When in doubt, look at **Details** or call
+the participant. The alert does not go away when you cancel: it counts bookings made, and ends by
+itself when fewer come in.
 
 ### Ask for a new time
 

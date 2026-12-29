@@ -33,6 +33,7 @@
     <form method="post" action="/admin/api/clients/{{ client.client.client_id }}/revoke">
       <button type="submit" class="button button--secondary">{{ _("admin.api.revoke") }}</button>
     </form>
+    {% if not client.client.host_managed %}
     <form method="post" action="/admin/api/clients/{{ client.client.client_id }}/rotate" class="inline-forms">
       <div class="field">
         <label for="rotate-days">{{ _("admin.api.lifetime_days") }}</label>
@@ -42,12 +43,25 @@
       </div>
       <button type="submit" class="button button--secondary">{{ _("admin.api.rotate") }}</button>
     </form>
+    {% endif %}
   </div>
-  <p class="hint">{{ _("admin.api.actions_hint") }}</p>
+  <p class="hint">{% if client.client.host_managed %}{{ _("admin.api.host_managed_hint") }}{% else %}{{ _("admin.api.actions_hint") }}{% endif %}</p>
   {% if archived_groups %}
   <div class="alert alert--info" role="status"><p>{{ _("admin.api.archived_groups", groups=archived_groups | join(", ")) }}</p></div>
   {% endif %}
 </section>
+{% endif %}
+{% if client and client.client.host_managed %}
+<section class="card" aria-labelledby="host-heading">
+  <h2 id="host-heading">{{ _("admin.api.grant") }}</h2>
+  <p>{{ _("admin.api.host_managed") }}</p>
+  <dl class="facts">
+    <div><dt>{{ _("admin.api.scopes") }}</dt><dd>{{ client.scopes }}</dd></div>
+    <div><dt>{{ _("admin.api.networks") }}</dt><dd>{{ client.client.networks | join(", ") }}</dd></div>
+  </dl>
+</section>
+{% else %}
+{% if client %}
 <section class="card" id="delete" aria-labelledby="delete-heading">
   <div class="card__header">
     <h2 id="delete-heading">{{ _("admin.api.delete") }}</h2>
@@ -120,4 +134,5 @@
     <a href="/admin/api">{{ _("admin.cancel") }}</a>
   </div>
 </form>
+{% endif %}
 {% endblock %}

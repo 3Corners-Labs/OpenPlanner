@@ -1,7 +1,8 @@
 from collections.abc import Mapping
+from datetime import datetime
 
 from app.domain.authorization import Principal
-from app.domain.entitlements import LoginClaims
+from app.domain.entitlements import NOT_PROVEN, LoginClaims
 from app.domain.ports import IdentityError, LoginStart, LoginTestReport, OrganisationLogin
 from tests.support.principals import legacy_claims
 
@@ -21,6 +22,8 @@ class FakeIdentityProvider:
         self.fresh: list[bool] = []
         self.login_hints: list[str | None] = []
         self.logouts = 0
+        self.authenticated_at: datetime | None = None
+        """When the person really logged in (``auth_time``); ``None``: not reported."""
         self.email: str | None = None
         self.email_verified: bool | None = True
         self.issuers: list[str | None] = []
@@ -53,11 +56,21 @@ class FakeIdentityProvider:
         return LoginStart("https://idp.test/authorize?x=1", "state-1", "nonce-1", "verifier-1")
 
     async def finish_login(
-        self, *, code: str, redirect_uri: str, code_verifier: str, nonce: str
+        self,
+        *,
+        code: str,
+        redirect_uri: str,
+        code_verifier: str,
+        nonce: str,
+        authenticated_after: datetime | None = None,
     ) -> LoginClaims:
         assert (code_verifier, nonce) == ("verifier-1", "nonce-1")
         if self.fail:
             raise IdentityError(self.fail)
+        at = self.authenticated_at
+        if authenticated_after is not None and (at is None or at < authenticated_after):
+            assert self.next_claims is not None
+            raise IdentityError(NOT_PROVEN, self.next_claims.subject)
         assert self.next_claims is not None
         return self.next_claims
 
@@ -69,9 +82,14 @@ class FakeIdentityProvider:
         code_verifier: str,
         nonce: str,
         trial: Mapping[str, str],
+        authenticated_after: datetime | None = None,
     ) -> tuple[LoginClaims, LoginClaims]:
         current = await self.finish_login(
-            code=code, redirect_uri=redirect_uri, code_verifier=code_verifier, nonce=nonce
+            code=code,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+            nonce=nonce,
+            authenticated_after=authenticated_after,
         )
         return current, self.trial_claims or current
 
@@ -93,10 +111,15 @@ class FakeIdentityProvider:
         code_verifier: str,
         nonce: str,
         response_issuer: str | None,
+        authenticated_after: datetime | None = None,
     ) -> OrganisationLogin:
         self.issuers.append(response_issuer)
         claims = await self.finish_login(
-            code=code, redirect_uri=redirect_uri, code_verifier=code_verifier, nonce=nonce
+            code=code,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+            nonce=nonce,
+            authenticated_after=authenticated_after,
         )
         return OrganisationLogin(claims, self.email, self.email_verified)
 

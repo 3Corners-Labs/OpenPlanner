@@ -1,0 +1,10 @@
+{
+  "_comment": "Go modules that must never reach a released image. Each entry names why and when it may leave the list. Read by scripts/check_sbom_denylist.py.",
+  "modules": [
+    {
+      "module": "github.com/go-jose/go-jose/v3",
+      "reason": "No fixed release for GO-2026-6810 to GO-2026-6813 (CVE-2026-116585, CVE-2026-116586, CVE-2026-116587); its successor is go-jose/v4.",
+      "remove_when": "A fixed v3 release is published and the scanners show it."
+    }
+  ]
+}

@@ -286,6 +286,8 @@ FLOWS: dict[str, Flow] = {
     "## Flow: verify button and simulator (admin)": Flow(ADMIN),
     "## Flow: troubleshooting per booking (ADR 0068)": Flow(ADMIN),
     "## Flow: machine API for contact-center bots (ADR 0023)": Flow((PUBLIC, CHANGE)),
+    # What the client did, or was refused on an organisation in use, is audited under its scope.
+    "### The operations client (ADR 0159)": Flow((PUBLIC, CHANGE)),
     # Read only: a refused administrator leaves the denial; nothing is changed to audit.
     "## Flow: the contact center's setup, read for its organisation (ADR 0132 step 1)": Flow(
         (DENIED,)
