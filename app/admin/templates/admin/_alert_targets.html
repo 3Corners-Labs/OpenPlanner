@@ -5,6 +5,7 @@
     <h2 id="alerts-heading">{{ _("admin.alerts.targets.title") }}</h2>
     <p class="card__lead">{{ _("admin.alerts.targets.lead") }}</p>
   </div>
+  {% include "admin/_login_first.html" %}
   {% if alerts.coverage %}
   <div class="notice{% if alerts.coverage.lacking %} notice--warning{% endif %}">
     <p>{{ _("admin.alerts.recipients.count", confirmed=alerts.coverage.confirmed, needed=alerts.coverage.needed) }}{% if alerts.coverage.lacking %} {{ _("admin.alerts.recipients.lacking") }}{% endif %}</p>

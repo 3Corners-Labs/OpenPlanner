@@ -329,6 +329,12 @@ de oude en de nieuwe waarde; een geweigerde wijziging ook.
 
 ## Configuratiepakket
 
+**Opnieuw inloggen.** Dit is nodig voor exporteren en inlezen. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
+
 **Als JSON-document.** Het bovenste blok van dit tabblad exporteert de hele configuratie, of
 leest een document in. Een document is een JSON-bestand dat u met de hand kunt aanpassen:
 objecten worden met hun eigen sleutel genoemd, nooit met nummers, dus het blijft geldig tussen

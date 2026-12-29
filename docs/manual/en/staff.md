@@ -44,6 +44,13 @@ on to the IdP team.
 
 ## Managing staff in the bundled identity provider
 
+**Log in again.** This is needed for a change to a member of staff by the superuser, such as
+inviting, giving a role or suspending. You must have entered your password or second factor
+yourself a short while ago, even when you are working in the portal already. This keeps somebody
+with a stolen session from doing it. You go to the login screen first, or the page shows **Log in
+again**: use that before you fill in the form. The login then counts for 60 minutes, unless the
+superuser chose a shorter time.
+
 If this platform uses the bundled Keycloak (test and lab installations) you manage staff here.
 With an identity provider of your own, such as PingFederate, you do not see these buttons: the
 IdP team changes rights there.

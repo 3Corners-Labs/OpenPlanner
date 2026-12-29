@@ -109,12 +109,16 @@ def save_login_start(
     provider: str = PLATFORM,
     *,
     proof_from: datetime | None = None,
+    unsaved: bool = False,
+    trial: bool = False,
 ) -> None:
     """Remember the secrets of a login in progress, its provider and where to go afterwards.
 
     The callback completes the login only at ``provider`` (ADR 0083 point 14), so the answer
     of one provider can never finish a login started at another. ``proof_from`` marks a login
-    that must be a real one, made after that moment (ADR 0158).
+    that must be a real one, made after that moment (ADR 0158). ``unsaved``: a change was held
+    back for this login, so the page the person returns to says that nothing was saved.
+    ``trial``: this login is the dry run of a proposed mapping; no other login completes one.
     """
     request.session[_OIDC] = {
         "state": start.state,
@@ -125,6 +129,10 @@ def save_login_start(
     }
     if proof_from is not None:
         request.session[_OIDC]["proof_from"] = proof_from.isoformat()
+    if unsaved:
+        request.session[_OIDC]["unsaved"] = "1"
+    if trial:
+        request.session[_OIDC]["trial"] = "1"
 
 
 def save_login_trial(request: Request, subject: str, values: dict[str, str], now: datetime) -> None:

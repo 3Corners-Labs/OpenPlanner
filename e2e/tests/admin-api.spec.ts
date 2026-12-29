@@ -8,7 +8,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations, tabTo } from '../helpers';
-import { adminMenu, expectForbidden, loginAs, requireKeycloak } from '../keycloak';
+import { adminMenu, expectForbidden, loginAgain, loginAs, requireKeycloak } from '../keycloak';
 
 requireKeycloak();
 
@@ -21,6 +21,7 @@ test('the superuser registers a bot with the keyboard and sees the secret once',
   await expectNoAxeViolations(page);
 
   await page.getByRole('link', { name: 'Nieuwe API-client' }).click();
+  await loginAgain(page); // giving a client access is a heavy change (ADR 0162)
   await expectNoAxeViolations(page);
 
   // Without a scope the form is refused, with the error linked to the scopes fieldset.

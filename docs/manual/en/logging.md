@@ -5,6 +5,12 @@ any HTTP endpoint that takes JSON lines. Open it through **Platform → Log dest
 superuser creates, changes, tests, switches on and off and deletes destinations, and needs a
 recent login for that; the auditor sees the list and the delivery status, never a token.
 
+**Log in again.** This is needed for a change on this screen. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
+
 A destination is a **copy**. The standard output of the containers keeps working as before,
 so `docker compose logs` and a log agent on the host are not affected. A change reaches the
 web and the worker within about 15 seconds. Lines are delivered in the background in batches:

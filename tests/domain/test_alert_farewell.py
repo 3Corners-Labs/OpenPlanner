@@ -15,7 +15,7 @@ from app.domain.errors import DomainError
 from app.domain.settings_registry import BY_KEY
 from app.domain.settings_service import SettingsService
 from tests.fakes.clock import FixedClock
-from tests.fakes.integrations import FakeAlertSenders
+from tests.fakes.integrations import FakeAlertSender, FakeAlertSenders
 from tests.fakes.persistence import InMemoryUnitOfWork
 from tests.support.admin import SUPER, two_organisations
 from tests.support.domain import NOW
@@ -106,6 +106,26 @@ async def test_a_confirmation_ends_with_the_route_it_came_by(env: Env) -> None:
     async with env.uow.read() as tx:
         (now,) = [t for t in await tx.alert_targets_of(None) if t.id == stored.id]
     assert (now.confirmed_at, now.asked_at, now.question_hash) == (None, None, None)
+
+
+async def test_a_question_asked_while_the_last_message_travels_stays(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with env.uow.locked() as tx:
+        (stored,) = await tx.alert_targets_of(None)
+    asked = replace(stored, asked_at=NOW, question_hash="e" * 64)
+    send = FakeAlertSender.send
+
+    async def slowly(self: FakeAlertSender, address: str, alert: RenderedAlert) -> None:
+        await send(self, address, alert)
+        async with env.uow.locked() as tx:
+            await tx.save_alert_question(asked)
+
+    monkeypatch.setattr(FakeAlertSender, "send", slowly)
+    await env.settings.change(SUPER, "smtp_port", "2525")
+
+    async with env.uow.read() as tx:
+        assert await tx.alert_targets_of(None) == [asked]
 
 
 async def test_a_reset_to_the_same_value_tells_nobody(env: Env) -> None:

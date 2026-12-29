@@ -135,10 +135,23 @@ class Site:
         return await self.login_with(legacy_claims(principal))
 
     async def login_with(self, claims: LoginClaims) -> httpx.Response:
-        """Log in with exactly ``claims`` (entitlement values, ambiguous claims; ADR 0049)."""
+        """Really log in with exactly ``claims`` (entitlement values, ambiguous claims; ADR 0049).
+
+        The login also counts before a heavy change (ADR 0162); ``login_through_sso`` does not.
+        """
+        self.idp.authenticated_at = self.clock.now()
+        return await self._login(claims, {"platform": "1", "proof": "1"})
+
+    async def login_through_sso(self, principal: Principal) -> httpx.Response:
+        """Log in as ``principal`` with a provider that still knew the person and asked nothing."""
+        self.idp.authenticated_at = None
+        return await self._login(legacy_claims(principal), {"platform": "1"})
+
+    async def _login(self, claims: LoginClaims, params: dict[str, str]) -> httpx.Response:
+        """Go to the provider with ``params`` and come back with ``claims``."""
         self.idp.next_claims = claims
         # ``platform``: straight to the platform provider, also when domains route (ADR 0083).
-        start = await self.client.get("/admin/login", params={"platform": "1"})
+        start = await self.client.get("/admin/login", params=params)
         assert goes_to_provider(start)
         return await self.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
 

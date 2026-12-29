@@ -5,6 +5,12 @@ Elastic of een HTTP-adres dat JSON-regels aanneemt. Open het via **Platform → 
 De superuser maakt, wijzigt, test, zet aan en uit en verwijdert bestemmingen, en heeft daarvoor
 een recente login nodig; de auditor ziet de lijst en de afleverstatus, nooit een token.
 
+**Opnieuw inloggen.** Dit is nodig voor een wijziging op dit scherm. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
+
 Een bestemming is een **kopie**. De standaarduitvoer van de containers werkt door zoals voorheen,
 dus `docker compose logs` en een logagent op de host merken er niets van. Een wijziging bereikt
 de web en de worker binnen ongeveer 15 seconden. Regels worden op de achtergrond in groepen

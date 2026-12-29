@@ -88,6 +88,12 @@ by the alert *Events from the contact center*: then look at the registrations be
 
 ## Alerts to administrators
 
+**Log in again.** This is needed for a change to the alerts. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
+
 The addresses and the Webex bot for alerts of the whole platform (updates, certificates, the
 background process, requests of no organisation). They work as for an organisation: see
 [the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of

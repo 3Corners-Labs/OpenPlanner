@@ -28,3 +28,18 @@ def settings_for(tmp_path: Path) -> Settings:
         storage_low_free_percent=0.002,
         storage_critical_free_percent=0.001,
     )
+
+
+LOGIN_FORM = {
+    "oidc_role_claim": "realm_roles",
+    "oidc_organisation_claim": "organisations",
+    "oidc_group_claim": "groups",
+    "oidc_role_superuser": "op-root",
+    "oidc_role_org_admin": "op-org",
+    "oidc_role_group_admin": "op-group",
+    "oidc_role_auditor": "op-audit",
+    "oidc_role_agent": "op-agent",
+    "oidc_entitlement_claim": "op_entitlements",
+    "oidc_entitlement_prefix": "op-acc",
+}
+"""A login mapping as the settings page posts it (ADR 0042 §8)."""

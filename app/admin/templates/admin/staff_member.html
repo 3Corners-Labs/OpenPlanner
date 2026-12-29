@@ -129,6 +129,7 @@
 {% if not person.erased %}
 <section class="card" aria-labelledby="status-heading">
   <h2 id="status-heading">{{ _("admin.staff.status.heading") }}</h2>
+  {% if not manage %}{% set proof_for = "superuser" %}{% include "admin/_login_first.html" %}{% endif %}
   {% for key in ["staff_suspended", "staff_reinstated", "staff_erased"] %}{% if request.query_params.get("done") == key %}<div class="alert alert--success" role="status"><p>{{ _("admin.done." ~ key) }}</p></div>{% endif %}{% endfor %}
   {% if person.suspended %}
   <form method="post" action="/admin/staff/{{ person.id }}/reinstate">

@@ -1,0 +1,10 @@
+{#- Asks for a real login before a heavy change (ADR 0162 point 5), above the forms that need it, so nothing typed is lost to it. The login comes back to this place. Shows nothing once the person has logged in, or when they are not asked. Needs: proof_for, the ``Proof`` of the routes the forms post to ("superuser"); "everyone" when it is not set. -#}
+{% set login_url = proof_url(proof_for | default("everyone")) %}
+<div id="login-first">
+{% if login_url %}
+<div class="notice">
+  <p>{{ _("admin.login_first.text") }}</p>
+  <p><a class="button button--secondary" href="{{ login_url }}">{{ _("admin.login_first.action") }}</a></p>
+</div>
+{% endif %}
+</div>

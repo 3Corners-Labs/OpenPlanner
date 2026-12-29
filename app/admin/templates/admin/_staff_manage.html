@@ -1,6 +1,7 @@
 {# Actions on one person of the bundled identity provider (ADR 0095). Needs: manage, back. #}
 <section class="card" aria-labelledby="manage-heading">
   <h2 id="manage-heading">{{ _("admin.staff.manage.title") }}</h2>
+  {% set proof_for = "superuser" %}{% include "admin/_login_first.html" %}
   <p class="muted">{{ _("admin.staff.manage.intro") }}</p>
   {% if directory_done %}<div class="alert alert--success" role="status"><p>{{ directory_done }}</p></div>{% endif %}
   <dl class="facts">

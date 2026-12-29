@@ -18,7 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
-from app.admin.authz import AdminContext, RequirePermission
+from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import integrations_url
 from app.admin.forms import raise_refusal, read_form, redirect_done
 from app.admin.pages import Locale, SameOrigin, admin_moment
@@ -35,13 +35,22 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 
 Platform = Annotated[
     AdminContext,
-    Depends(RequirePermission(Permission.SETTINGS_PLATFORM_MANAGE, fresh=True)),
+    Depends(
+        RequirePermission(
+            Permission.SETTINGS_PLATFORM_MANAGE,
+            proof=Proof.EVERYONE,
+        )
+    ),
 ]
 """The platform's alert targets and bot (ADR 0082 *Settings*)."""
 Organisation = Annotated[
     AdminContext,
     Depends(
-        RequirePermission(Permission.INTEGRATIONS_MANAGE, organisation_param="org", fresh=True)
+        RequirePermission(
+            Permission.INTEGRATIONS_MANAGE,
+            organisation_param="org",
+            proof=Proof.EVERYONE,
+        )
     ),
 ]
 """An organisation's alert targets and bot."""

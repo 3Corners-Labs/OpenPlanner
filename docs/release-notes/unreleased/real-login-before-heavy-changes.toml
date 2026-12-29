@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Wie medewerkers als superuser beheert, een identiteitsprovider, logbestemming, meldingsadres of API-client wijzigt, de configuratie exporteert of inleest, of een organisatie verwijdert, logt daarvoor eerst echt opnieuw in. Controleer na de update of uw identiteitsprovider dan om het wachtwoord of de tweede factor vraagt (runbook)."
+en = "Whoever manages staff as a superuser, changes an identity provider, log destination, alert address or API client, exports or reads in the configuration, or deletes an organisation first really logs in again. After the update, check that your identity provider then asks for the password or the second factor (runbook)."

@@ -23,7 +23,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
-from app.admin.authz import AdminContext, RequirePermission, admin_service
+from app.admin.authz import AdminContext, Proof, RequirePermission, admin_service
 from app.admin.forms import (
     Field,
     FormData,
@@ -65,7 +65,13 @@ Manage = Annotated[
 ]
 """Forms and changes: only after a recent login (ADR 0015)."""
 Delete = Annotated[
-    AdminContext, Depends(RequirePermission(Permission.ORGANISATION_DELETE, fresh=True))
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.ORGANISATION_DELETE,
+            proof=Proof.EVERYONE,
+        )
+    ),
 ]
 """Deleting (ADR 0084 point 4): the superuser's own right, after a recent login."""
 

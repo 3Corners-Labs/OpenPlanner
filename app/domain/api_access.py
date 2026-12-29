@@ -155,9 +155,22 @@ class ApiAccessService:
             return await tx.get_api_settings()
 
     async def save_settings(
-        self, principal: Principal, *, enabled: bool, docs_public: bool
+        self,
+        principal: Principal,
+        *,
+        enabled: bool,
+        docs_public: bool,
+        before_enabling: Callable[[], None] = lambda: None,
     ) -> list[str]:
         """Change the switches; return the names of those that changed.
+
+        Args:
+            principal: Who changes them.
+            enabled: Whether the API answers.
+            docs_public: Whether its documentation is public.
+            before_enabling: Called when this switches the API on; what it raises stops the
+                change. It runs inside the write lock, so an API that somebody switches off at
+                the same moment does not come on again without it (ADR 0162 point 5).
 
         Raises:
             DomainError: ``not_permitted``.
@@ -165,6 +178,8 @@ class ApiAccessService:
         await self._authorize(principal)
         async with self._uow.locked() as tx:
             current = await tx.get_api_settings()
+            if enabled and not current.enabled:
+                before_enabling()
             changed = [
                 name
                 for name, old, new in (

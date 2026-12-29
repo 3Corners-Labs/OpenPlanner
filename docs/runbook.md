@@ -954,6 +954,16 @@ someone holds. After the release that introduced it everyone logs in once more, 
 after the release that renamed the cookie (below). Changes need a login of at most `ADMIN_REAUTH_MINUTES` (default 60, ADR 0015):
 older sessions pass through PingFederate first, which refreshes the roles. A revoked role
 therefore stops granting changes within an hour; reading continues until the session ends.
+**Heavy changes** (staff by a superuser, identity providers, log destinations, alert targets, the
+configuration document, the login mapping, deleting an organisation, API clients) ask a login the
+person really makes (ADR 0162). Check this once per provider before go-live: log in, wait two minutes, open *Log
+destinations → Add*, and see that the provider asks for the password or second factor
+although you are logged in. Asks nothing and the form opens: the provider reports a login that did
+not happen; its administrator must honour `prompt=login`. "Logging in failed" with
+`login_not_proven` in the audit log: the provider sends no new `auth_time`; have it added to the ID
+token. Until then `ADMIN_PROVEN_LOGIN_REQUIRED=false` (and a restart of `web`) lets a
+recent login do, which is less safe.
+
 For an urgent revocation, end every session on the host (below) or, as the last resort,
 rotate `SESSION_SECRET`.
 

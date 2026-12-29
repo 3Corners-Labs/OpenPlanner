@@ -68,6 +68,17 @@ export async function loginAs(page: Page, user: TestUser, path = '/admin/'): Pro
 }
 
 /**
+ * Answer the provider's question for the password before a heavy change (ADR 0162), which it asks
+ * although the person is logged in; wait until the portal is back.
+ */
+export async function loginAgain(page: Page): Promise<void> {
+  await expect(page).toHaveURL(new RegExp(`^${KEYCLOAK_URL}/`));
+  await page.locator('#password').fill(PASSWORD);
+  await page.locator('#password').press('Enter');
+  await page.waitForURL((url) => url.pathname.startsWith('/admin'));
+}
+
+/**
  * End the admin session after every test of the spec that calls this. A person keeps at most
  * admin_max_sessions_per_person sessions (5 by default) and a new sign-in ends the one idle
  * longest, so a sweep of sign-ins would otherwise end the session of a test still running in

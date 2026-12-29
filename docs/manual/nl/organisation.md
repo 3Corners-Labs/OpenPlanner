@@ -47,6 +47,12 @@ Het pad bovenaan elke pagina (**Organisaties › organisatie**) en op de pagina 
 
 ## Organisatie verwijderen
 
+**Opnieuw inloggen.** Dit is nodig voor een organisatie verwijderen. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
+
 Onderaan het bewerkformulier staat **Organisatie verwijderen…**, alleen voor de superuser
 (het recht `organisation.delete` staat los van het beheren van organisaties). De
 bevestigingspagina zegt wat er gebeurt en vraagt u de naam van de organisatie over te typen;

@@ -12,6 +12,7 @@
 </div>
 {% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
 {% include "_error_summary.html" %}
+{% include "admin/_login_first.html" %}
 {% if client %}
 <section class="card" aria-labelledby="state-heading">
   <h2 id="state-heading">{{ _("admin.api.state") }}</h2>

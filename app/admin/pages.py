@@ -17,8 +17,14 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse
 
-from app.admin.authz import can_function, overview_layout, session_principal
-from app.admin.forms import Field, moment_label
+from app.admin.authz import (
+    can_function,
+    login_is_proven,
+    overview_layout,
+    proof_url_function,
+    session_principal,
+)
+from app.admin.forms import CHANGE_HELD_BACK, Field, moment_label
 from app.admin.frozen_forms import freeze_forms, writable_in_maintenance
 from app.admin.return_to import page_path
 from app.admin.session import (
@@ -498,6 +504,11 @@ def page(
             "bottom_bar": bar,
             "bottom_more": more,
             "can": can,
+            # ADR 0162 point 5: ``_login_first.html`` asks it above the forms of a heavy change.
+            "proof_url": proof_url_function(request, principal),
+            # A change held back for that login still has to be made (``layout.html`` says so).
+            "change_held_back": request.query_params.get("done") == CHANGE_HELD_BACK
+            and login_is_proven(request),
             "role_labels": role_labels(principal, locale),
             "theme": theme,
             "themes": theme_options(locale, theme),

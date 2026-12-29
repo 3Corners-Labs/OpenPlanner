@@ -481,6 +481,12 @@ oordeel, niet de records.
 
 ## Meldingen aan beheerders
 
+**Opnieuw inloggen.** Dit is nodig voor een wijziging bij de meldingen. U moet kort geleden zelf
+uw wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand
+met een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont
+**Opnieuw inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten,
+tenzij de superuser een kortere tijd koos.
+
 Waar OpenPlanner meldingen heen stuurt als er iets misgaat met de koppelingen van deze
 organisatie of de taken van haar groepen: een e-mailadres van de beheerders of een Webex-ruimte.
 Per adres kiest u **Vanaf**: alle waarschuwingen en storingen, of alleen storingen. Hoogstens tien

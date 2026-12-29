@@ -10,6 +10,7 @@
   </div>
 </div>
 {% include "_error_summary.html" %}
+{% set proof_for = "superuser" %}{% include "admin/_login_first.html" %}
 <form class="card" method="post" action="/admin/staff/invite" novalidate>
   <div class="form-grid">
     {% for f in fields %}{{ field(f) }}{% endfor %}

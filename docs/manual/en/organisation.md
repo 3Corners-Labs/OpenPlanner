@@ -45,6 +45,12 @@ The path at the top of every page (**Organisations › organisation**) and on a 
 
 ## Deleting an organisation
 
+**Log in again.** This is needed for deleting an organisation. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
+
 At the bottom of the edit form sits **Delete organisation…**, for the superuser only (the right
 `organisation.delete` is separate from managing organisations). The confirmation page says what
 happens and asks you to type the organisation's name; without a recent login the portal first

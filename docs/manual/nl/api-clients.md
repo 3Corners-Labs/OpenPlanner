@@ -78,6 +78,13 @@ het secret nooit in een e-mail, chat of ticket. Kwijt? Maak dan een nieuw secret
 
 ## Eén client
 
+**Opnieuw inloggen.** Dit is nodig voor een client aanmaken of wijzigen, een nieuw secret geven,
+of een client of de hele API aanzetten. Uitzetten vraagt dit nooit. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
+
 De pagina van de client toont zijn organisatie, of hij aan staat, tot wanneer zijn secret
 geldig is en wanneer hij voor het laatst een token vroeg.
 

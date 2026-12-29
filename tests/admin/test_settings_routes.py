@@ -40,6 +40,7 @@ from tests.support.admin_site import (
 from tests.support.configuration_fixtures import PACKAGE_PASSPHRASE
 from tests.support.principals import principal
 from tests.support.secret_markup import behind_replace, open_for_typing
+from tests.support.settings import LOGIN_FORM
 
 NOW = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 
@@ -368,19 +369,6 @@ async def test_a_locked_value_is_taken_over_and_names_the_variable_to_remove(
 
 # The login mapping, saved only after a dry run (ADR 0042 step 7, §8).
 
-LOGIN_FORM = {
-    "oidc_role_claim": "realm_roles",
-    "oidc_organisation_claim": "organisations",
-    "oidc_group_claim": "groups",
-    "oidc_role_superuser": "op-root",
-    "oidc_role_org_admin": "op-org",
-    "oidc_role_group_admin": "op-group",
-    "oidc_role_auditor": "op-audit",
-    "oidc_role_agent": "op-agent",
-    "oidc_entitlement_claim": "op_entitlements",
-    "oidc_entitlement_prefix": "op-acc",
-}
-
 
 async def _try(site: Site, trial: Principal) -> str:
     """Propose ``LOGIN_FORM``, log in again with ``trial`` as the dry run's verdict."""
@@ -390,6 +378,7 @@ async def _try(site: Site, trial: Principal) -> str:
     assert response.status_code == 303
     assert response.headers["location"] == "/admin/login?next=/admin/settings/values&fresh=1"
     site.idp.trial_principal = trial
+    site.idp.authenticated_at = site.clock.now()
     start = await site.client.get(response.headers["location"])
     assert goes_to_provider(start)
     done = await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})
@@ -455,6 +444,7 @@ async def test_a_proposal_older_than_the_reauth_limit_is_dropped(site: Site) -> 
     )
     site.clock.advance(timedelta(minutes=app.state.settings.admin_reauth_minutes + 1))
     site.idp.trial_principal = SUPER
+    site.idp.authenticated_at = site.clock.now()
     await site.client.get(response.headers["location"])
 
     done = await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})

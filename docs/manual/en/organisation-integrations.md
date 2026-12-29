@@ -460,6 +460,12 @@ records.
 
 ## Alerts to administrators
 
+**Log in again.** This is needed for a change to the alerts. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
+
 Where OpenPlanner sends alerts when something goes wrong with this organisation's connections or
 its groups' tasks: an administrators' email address or a Webex space. Per address you choose
 **From**: all warnings and outages, or outages only. At most ten addresses. **Send a test

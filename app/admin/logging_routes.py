@@ -25,7 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
-from app.admin.authz import AdminContext, RequirePermission
+from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import secret_field
 from app.admin.forms import (
     Field,
@@ -59,7 +59,15 @@ from app.web.locale import RequestLocale
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
 View = Annotated[AdminContext, Depends(RequirePermission(Permission.LOGGING_VIEW))]
-Manage = Annotated[AdminContext, Depends(RequirePermission(Permission.LOGGING_MANAGE, fresh=True))]
+Manage = Annotated[
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.LOGGING_MANAGE,
+            proof=Proof.EVERYONE,
+        )
+    ),
+]
 
 KIND_LABELS: dict[DestinationKind, str] = {
     DestinationKind.SYSLOG: "admin.logging.kind.syslog",

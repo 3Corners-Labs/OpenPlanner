@@ -26,7 +26,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
-from app.admin.authz import AdminContext, RequirePermission, admin_service
+from app.admin.authz import AdminContext, Proof, RequirePermission, admin_service
 from app.admin.forms import (
     Field,
     FormData,
@@ -54,9 +54,23 @@ from app.web.locale import RequestLocale
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
 STAFF_URL = "/admin/staff"
-_MANAGE = Annotated[AdminContext, Depends(RequirePermission(Permission.STAFF_MANAGE, fresh=True))]
+_MANAGE = Annotated[
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.STAFF_MANAGE,
+            proof=Proof.SUPERUSER,
+        )
+    ),
+]
 _RESET = Annotated[
-    AdminContext, Depends(RequirePermission(Permission.STAFF_RESET_PASSWORD, fresh=True))
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.STAFF_RESET_PASSWORD,
+            proof=Proof.SUPERUSER,
+        )
+    ),
 ]
 _BACK = re.compile(r"/admin/staff(?:/\d{1,9})?")
 """Where an action may return to: the list or one person's page, nothing else."""
