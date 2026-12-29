@@ -70,7 +70,7 @@ import httpx
 from app.adapters.diagnostics import CheckResult
 from app.adapters.registrations import Listing
 from app.adapters.webex_auth import AuthorizedClient, WebexTokens
-from app.adapters.webex_meetings import WebexMeetings
+from app.adapters.webex_meetings import WebexMeetings, stored_text
 from app.adapters.webhook_checks import (
     WebhookSide,
     WebhookTargets,
@@ -104,6 +104,8 @@ from app.domain.ports import (
 )
 from app.domain.scheduling import Group, JoinClient
 from app.domain.scheduling_refusal import RefusalCause
+from app.domain.trial_account import TrialAccountOf, no_trial_account
+from app.domain.trial_call import as_trial
 from app.domain.webex_connection import meeting_hosts
 
 PROBE_TITLE = "OpenPlanner controle"
@@ -182,11 +184,6 @@ def _status(result: CheckResult) -> CheckStatus:
     return CheckStatus.FAIL if result.required else CheckStatus.WARN
 
 
-def _value(value: object) -> str:
-    """Return ``value`` as Webex writes it in JSON (``true``, ``false``, a word)."""
-    return str(value).lower() if isinstance(value, bool) else str(value)
-
-
 def _browser_finding(code: str, params: tuple[tuple[str, str], ...] = ()) -> Finding:
     """Return the finding for the browser link: a warning unless it works."""
     status = CheckStatus.OK if code.endswith("_ok") else CheckStatus.WARN
@@ -224,6 +221,7 @@ class PlatformChecker:
             group on its organisation's own connection is told they were not checked.
         session_days: How many days of staff sessions the chain of a conversation looks at
             (``contact_center_check_session_days``, ADR 0123 step 7d).
+        trial_account_of: Each organisation's account for trial calls (ADR 0164).
     """
 
     def __init__(
@@ -243,6 +241,7 @@ class PlatformChecker:
         provider_http: httpx.AsyncClient,
         webhooks: WebhookSides | None = None,
         session_days: Callable[[], int] = lambda: SESSION_DEFAULT_DAYS,
+        trial_account_of: TrialAccountOf = no_trial_account,
     ) -> None:
         """Store the collaborators.
 
@@ -251,6 +250,7 @@ class PlatformChecker:
         installation's own webhook address (the delivery test).
         """
         self._session_days = session_days
+        self._trial_account_of = trial_account_of
         self._http = http
         self._provider_http = provider_http
         self._tokens = tokens
@@ -434,32 +434,38 @@ class PlatformChecker:
         """Schedule a trial-call probe, the meeting a participant's trial call is (ADR 0071).
 
         Webex may refuse entry before the host on a site; that is a warning, since the booking's
-        own meeting works without it.
+        own meeting works without it. With the organisation's trial account (ADR 0164) the probe
+        is made there, on its site and with its lock, not under the group's ``host``.
         """
-        request = replace(
-            MeetingRequest(
-                PROBE_TITLE,
-                start,
-                start + PROBE_LENGTH,
-                group.timezone,
-                host,
-                chat_enabled=not self._uses_page(group),
-            ),
-            join_before_host=True,
+        plain = MeetingRequest(
+            PROBE_TITLE,
+            start,
+            start + PROBE_LENGTH,
+            group.timezone,
+            host,
+            chat_enabled=not self._uses_page(group),
         )
+        request = as_trial(plain, self._trial_account_of(group.organisation_id))
+        host = request.host_email
         try:
             probe = await meetings.probe_meeting(request)
         except IntegrationError as error:
             params = (("host", host), ("error", error.code), ("reason", error.reason or "-"))
             return [Finding(CheckArea.WEBEX, "webex.trial_refused", CheckStatus.WARN, params)]
+        findings = []
         if probe.ignored:  # accepted, not kept: the participant waits in the lobby (ADR 0075)
-            stored = ", ".join(f"{key}={_value(value)}" for key, value in probe.ignored.items())
-            lobby = (("host", host), ("stored", stored))
-            outcome = Finding(CheckArea.WEBEX, "webex.trial_lobby", CheckStatus.WARN, lobby)
-        else:
-            outcome = Finding(CheckArea.WEBEX, "webex.trial_ok", CheckStatus.OK, (("host", host),))
+            findings.append(_trial_warning("webex.trial_lobby", host, stored_text(probe.ignored)))
+        if probe.unguarded:  # a second guest could enter: no trial call is given out (ADR 0164)
+            kept = stored_text(probe.unguarded)
+            findings.append(_trial_warning("webex.trial_not_isolated", host, kept))
+        elif probe.unconfirmed:  # the site does not say: a person has to try it
+            names = ", ".join(probe.unconfirmed)
+            findings.append(_trial_warning("webex.trial_isolation_unknown", host, names))
+        if not findings:
+            ok = Finding(CheckArea.WEBEX, "webex.trial_ok", CheckStatus.OK, (("host", host),))
+            findings.append(ok)
         return [
-            outcome,
+            *findings,
             *await self._delete_probe(meetings, probe.ref.id, host, "webex.trial_left"),
         ]
 
@@ -732,10 +738,9 @@ class PlatformChecker:
                     CheckArea.WEBHOOKS, "webhooks.not_https", CheckStatus.FAIL, (("base", base),)
                 )
             ]
-        hosts = meeting_hosts([group]) if side.webex else ()
+        hosts = meeting_hosts([group], self._trial_account_of) if side.webex else ()
         listing = await list_side(side, hosts, messages=conversation)
-        host = hosts[0] if hosts else ""
-        findings = _registration_findings(listing, host, config.wxcc_target is not None)
+        findings = _registration_findings(listing, hosts, config.wxcc_target is not None)
         if listing.lacking:
             events = (("events", ", ".join(listing.lacking)),)
             findings.append(
@@ -764,6 +769,11 @@ class PlatformChecker:
         if deliveries and not failed:
             findings.append(Finding(CheckArea.WEBHOOKS, "webhooks.delivery_ok", CheckStatus.OK))
         return findings
+
+
+def _trial_warning(code: str, host: str, stored: str) -> Finding:
+    """Return the warning ``code`` about what the site of ``host`` made of a trial probe."""
+    return Finding(CheckArea.WEBEX, code, CheckStatus.WARN, (("host", host), ("stored", stored)))
 
 
 async def _end_probe(dispatcher: ContactCenterDispatcher, task_id: str) -> Finding | None:
@@ -796,8 +806,10 @@ def _only(side: WebhookSide, *, meetings: bool, wxcc: bool) -> WebhookSide:
     )
 
 
-def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> list[Finding]:
-    """Turn the registration listing into findings for one host account."""
+def _registration_findings(
+    listing: Listing, hosts: Sequence[str], wxcc_expected: bool
+) -> list[Finding]:
+    """Turn the registration listing into findings for the group's host accounts."""
     area = CheckArea.WEBHOOKS
     findings = [
         Finding(
@@ -808,9 +820,11 @@ def _registration_findings(listing: Listing, host: str, wxcc_expected: bool) -> 
         )
         for e in listing.errors
     ]
-    if host and not any(e.platform == "webex" for e in listing.errors):
+    if hosts and not any(e.platform == "webex" for e in listing.errors):
         missing = [
-            m.split()[1] for m in listing.missing if m.startswith("webex") and f"[{host}]" in m
+            m.split()[1]
+            for m in listing.missing
+            if m.startswith("webex") and any(f"[{host}]" in m for host in hosts)
         ]
         if missing:
             findings.append(

@@ -168,6 +168,13 @@ class TrialCall:
 
     meeting: MeetingRef
     expires_at: datetime
+    host_email: str | None = None
+    """The organisation's trial account that holds it (ADR 0164), under which it is deleted
+    whatever the setting says by then; ``None`` is the group's own host."""
+
+    def held_by(self, group_host: str | None) -> str | None:
+        """Return the account that holds the meeting; ``group_host`` is the group's own."""
+        return self.host_email or group_host
 
 
 class ChangeReason(StrEnum):

@@ -10,25 +10,30 @@ never reloads by itself (WCAG 2.2.1).
 
     GET  /b/m/{ref}/test       status page: what the call is, the button or link, or why not
     POST /b/m/{ref}/test       open a trial call ─► 303 back to the status page (a service that
-                               uses the call page has no meeting: there is nothing to open)
+                               uses the call page has no meeting: there is nothing to open);
+                               ``again`` replaces an open one on the trial account (ADR 0164)
     GET  /b/m/{ref}/test/go    record the click, 303 to the trial meeting (else back); for a
                                service that uses the call page, 303 to its test call
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api.labels import slot_label
 from app.api.link_session import authorise, lang_query
 from app.api.participant import participant_page
 from app.domain.call_client import redirect_client
+from app.domain.trial_call import TrialState
 from app.domain.trial_call_service import TrialCallService, TrialView
 from app.i18n.dates import format_clock
+from app.web.branding import branding_service
+from app.web.instruction_view import instruction_view
 from app.web.locale import RequestLocale, request_locale
 from app.web.organisation_settings import follow
 from app.web.protection import limiter, read_limit, require_same_origin
+from app.web.security_policy import PageKind
 
 router = APIRouter(include_in_schema=False)
 
@@ -52,6 +57,8 @@ def _context(view: TrialView, public_ref: str, locale: RequestLocale) -> dict[st
         "state": view.state.value,
         "failed": view.failed,
         "calls_left": view.calls_left,
+        "separate": view.separate,
+        "can_start_again": view.can_start_again,
         "minutes": group.trial_call_minutes,
         "closes_at": (
             format_clock(view.expires_at, group.tz, locale.code) if view.expires_at else None
@@ -60,27 +67,55 @@ def _context(view: TrialView, public_ref: str, locale: RequestLocale) -> dict[st
     }
 
 
+async def _page(
+    request: Request, view: TrialView, public_ref: str, locale: RequestLocale, status: int = 200
+) -> HTMLResponse:
+    """Render the page; with the organisation's instruction video for a meeting that is on offer.
+
+    The test call in our own page shows that video itself (ADR 0136), so its way in does not.
+    """
+    offered = view.state in (TrialState.AVAILABLE, TrialState.ACTIVE) and not view.call_page
+    instruction = (
+        await instruction_view(
+            request, await branding_service(request).for_group(view.group), locale.code
+        )
+        if offered
+        else None
+    )
+    context = {**_context(view, public_ref, locale), "instruction": instruction}
+    kind = PageKind.VIDEO if instruction else PageKind.SCRIPTED
+    return await participant_page(
+        request, locale, "trial.html", view.group, context, status, kind=kind
+    )
+
+
 @router.get("/b/m/{public_ref}/test", response_class=HTMLResponse)
 @limiter.limit(read_limit)
 async def trial_page(request: Request, public_ref: str, locale: Locale) -> HTMLResponse:
     """Show what the trial call is and the button that opens it."""
     view = await _service(request).view(await authorise(request, public_ref))
     follow(request, view.group.organisation_id)
-    return await participant_page(
-        request, locale, "trial.html", view.group, _context(view, public_ref, locale)
-    )
+    return await _page(request, view, public_ref, locale)
 
 
 @router.post("/b/m/{public_ref}/test", response_class=HTMLResponse)
 @limiter.limit(read_limit)
-async def open_trial(request: Request, public_ref: str, locale: Locale, _: SameOrigin) -> Response:
-    """Open a trial call. A refusal by Webex is shown on the page; it does not count."""
-    view = await _service(request).open(await authorise(request, public_ref))
+async def open_trial(
+    request: Request,
+    public_ref: str,
+    locale: Locale,
+    _: SameOrigin,
+    again: Annotated[bool, Form()] = False,
+) -> Response:
+    """Open a trial call. A refusal by Webex is shown on the page; it does not count.
+
+    ``again`` asks for a new one in the place of the open one, which on the organisation's trial
+    account cannot be entered twice (ADR 0164); the service decides whether that is allowed.
+    """
+    view = await _service(request).open(await authorise(request, public_ref), again=again)
     follow(request, view.group.organisation_id)
     if view.failed:
-        return await participant_page(
-            request, locale, "trial.html", view.group, _context(view, public_ref, locale), 503
-        )
+        return await _page(request, view, public_ref, locale, 503)
     return RedirectResponse(f"/b/m/{public_ref}/test", status_code=303)
 
 

@@ -51,15 +51,18 @@ async def participant_page(
     group: Group,
     context: dict[str, object],
     status: int = 200,
+    *,
+    kind: PageKind = PageKind.SCRIPTED,
 ) -> HTMLResponse:
     """Render a participant page of ``group`` in its organisation's branding and wording.
 
     The organisation's own texts (``app.domain.text_overrides``) replace the shipped ones; a
     template's ``_()`` is bound to the group's organisation here, the one place all participant
-    pages pass. The page may load its own scripts (``PageKind.SCRIPTED``).
+    pages pass. The page may load its own scripts (``PageKind.SCRIPTED``) and, as
+    ``PageKind.VIDEO``, the organisation's own video.
     """
     scoped, full = await _scope(request, locale, group, context)
-    response = render(templates, request, name, scoped, full, kind=PageKind.SCRIPTED)
+    response = render(templates, request, name, scoped, full, kind=kind)
     response.status_code = status
     return response
 

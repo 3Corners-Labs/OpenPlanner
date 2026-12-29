@@ -14,7 +14,8 @@ carries whole seconds, and a start that has passed (a direct call, or its retry 
 becomes the moment of the request. The booking keeps its own start.
 """
 
-from dataclasses import dataclass
+from contextlib import suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import Any
@@ -71,6 +72,14 @@ TRIAL_OPTIONS: dict[str, Any] = {
 Everything else, the site, the host, the chat and file settings, is the booking's own, so the
 participant tries the call they will have."""
 
+LOCK_OPTIONS: dict[str, Any] = {"enableAutomaticLock": True, "automaticLockMinutes": 0}
+"""What a trial call on the trial account adds (ADR 0164): the meeting locks as it starts, which
+is when the participant enters. Who follows the link after that waits in a lobby without a host
+(or is refused, as the site has it), so two participants never meet."""
+
+NOT_ISOLATED = "trial_not_isolated"
+"""The site did not keep the lock or the site asked for: the trial call is not given out."""
+
 
 @dataclass(frozen=True)
 class ProbeMeeting:
@@ -83,11 +92,17 @@ class ProbeMeeting:
         captions: What the answer says about closed captions (``enabledClosedCaptions`` of its
             ``meetingOptions``): ``True`` or ``False``, ``None`` when the answer leaves it out
             (the site does not say, which is not the same as no).
+        unguarded: What the answer says differently from the lock and the meeting site that a
+            trial call on the trial account asked for (ADR 0164); empty when all was kept, when
+            nothing was asked, and for a key the answer leaves out.
+        unconfirmed: The names of those options the answer leaves out: the site does not say.
     """
 
     ref: MeetingRef
     stored: dict[str, Any]
     captions: bool | None = None
+    unconfirmed: tuple[str, ...] = ()
+    unguarded: dict[str, Any] = field(default_factory=dict)
 
     @property
     def ignored(self) -> dict[str, Any]:
@@ -176,8 +191,22 @@ class WebexMeetings:
         self._clock = clock
 
     async def create_meeting(self, request: MeetingRequest) -> MeetingRef:
-        """Schedule the meeting on behalf of the group's host and return its id and link."""
-        return (await self.probe_meeting(request)).ref
+        """Schedule the meeting on behalf of its host and return its id and link.
+
+        A trial call for one guest (ADR 0164) that the site did not keep to itself is deleted
+        again and refused: a meeting a second participant could enter is never given out.
+
+        Raises:
+            IntegrationError: Webex refuses or cannot be reached; ``trial_not_isolated`` as above.
+        """
+        made = await self.probe_meeting(request)
+        if made.unguarded:
+            with suppress(IntegrationError):  # the refusal is the news; its link is never given out
+                await self.delete_meeting(made.ref.id, request.host_email)
+            raise IntegrationError(
+                NOT_ISOLATED, retryable=False, reason=stored_text(made.unguarded)
+            )
+        return made.ref
 
     async def probe_meeting(self, request: MeetingRequest) -> ProbeMeeting:
         """Schedule the meeting like ``create_meeting`` and also return what the site stored.
@@ -199,6 +228,8 @@ class WebexMeetings:
             MeetingRef(data["id"], data["webLink"]),
             stored,
             captions if isinstance(captions, bool) else None,
+            tuple(key for key in _isolation_options(request) if key not in data),
+            _unguarded(request, data),
         )
 
     async def delete_meeting(self, meeting_id: str, host_email: str) -> None:
@@ -321,6 +352,37 @@ class WebexMeetings:
         return GuestAccess(token, self._clock.now() + timedelta(seconds=lifetime))
 
 
+def _isolation_options(request: MeetingRequest) -> dict[str, Any]:
+    """Return what keeps a trial call on the trial account to itself (ADR 0164): lock and site.
+
+    The one list: the request sends it and the answer is compared with it.
+    """
+    options: dict[str, Any] = dict(LOCK_OPTIONS) if request.for_one_guest else {}
+    if request.site_url:
+        options["siteUrl"] = request.site_url
+    return options
+
+
+def _unguarded(request: MeetingRequest, answer: dict[str, Any]) -> dict[str, Any]:
+    """Return what ``answer`` stores differently from the lock and the site ``request`` asks."""
+
+    def same(kept: object, asked: object) -> bool:
+        if isinstance(kept, str) and isinstance(asked, str):  # a site: host names have no case
+            return kept.lower() == asked.lower()
+        return kept == asked
+
+    asked = _isolation_options(request)
+    return {k: answer[k] for k, v in asked.items() if k in answer and not same(answer[k], v)}
+
+
+def stored_text(stored: dict[str, Any]) -> str:
+    """Write options a site stored as ``name=value, ...``; the values as JSON writes them."""
+    return ", ".join(
+        f"{key}={str(value).lower() if isinstance(value, bool) else value}"
+        for key, value in stored.items()
+    )
+
+
 def _aggregate(state: CallState, items: list[dict[str, Any]]) -> MeetingStatus:
     """Reduce Webex's participant list to counts and times; nothing else is read."""
     present = [i for i in items if i.get("state") == "joined"]
@@ -361,6 +423,7 @@ def meeting_body(request: MeetingRequest, now: datetime) -> dict[str, Any]:
     start = max(request.start, now).replace(microsecond=0)
     end = max(request.end.replace(microsecond=0), start + SHORTEST_MEETING)
     options = _merge(MEETING_OPTIONS, TRIAL_OPTIONS if request.join_before_host else {})
+    options = _merge(options, _isolation_options(request))
     if not request.chat_enabled:
         options = _merge(options, NO_CHAT_OPTIONS)
     if request.closed_captions:

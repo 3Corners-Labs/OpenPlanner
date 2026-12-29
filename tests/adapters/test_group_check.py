@@ -27,6 +27,7 @@ from app.domain.checks import CheckArea, CheckStatus, Finding
 from app.domain.contact_center import TaskKind
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient
+from app.domain.trial_account import TrialAccount
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeCheckSides, FakeDispatcher, FakeProbes
 from tests.fakes.tokens import MemoryTokenStore, webex_client
@@ -180,14 +181,26 @@ class Platforms:
 
 
 def _checker(
-    platforms: Platforms, config: WebhookTargets = CONFIG, *, page: bool = False
+    platforms: Platforms,
+    config: WebhookTargets = CONFIG,
+    *,
+    page: bool = False,
+    account: TrialAccount | None = None,
 ) -> PlatformChecker:
     """The checker; ``page`` is the platform switch ``embedded_call_enabled`` the call-page rule
     reads (a group then uses the page when it chose ``embedded``)."""
     clock = FixedClock(NOW)
     tokens, http = webex_client(platforms, clock)
     rule = call_page_rule(lambda: page)
-    return PlatformChecker(http, tokens, config, clock, uses_page=rule, provider_http=http)
+    return PlatformChecker(
+        http,
+        tokens,
+        config,
+        clock,
+        uses_page=rule,
+        provider_http=http,
+        trial_account_of=lambda _: account,
+    )
 
 
 @pytest.fixture
@@ -1470,3 +1483,75 @@ async def test_without_an_expected_subscription_no_message_events_are_asked() ->
     )
 
     assert "webhooks.wxcc_no_messages" not in codes
+
+
+ACCOUNT = TrialAccount("trial@example.nl", "trial.webex.com")
+KEPT = {"enableAutomaticLock": True, "automaticLockMinutes": 0, "siteUrl": "trial.webex.com"}
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_the_trial_probe_is_made_on_the_organisations_trial_account() -> None:
+    platforms = Platforms()
+    platforms.trial_stored = KEPT
+
+    findings = await _checker(platforms, account=ACCOUNT).check_group(
+        GROUP, [GROUP], organisation="demo"
+    )
+
+    booking, trial = (
+        json.loads(r.content)
+        for r in platforms.requests
+        if r.method == "POST" and str(r.url) == f"{WEBEX}/meetings"
+    )
+    assert (booking["hostEmail"], "siteUrl" in booking) == (HOST, False)
+    assert booking["unlockedMeetingJoinSecurity"] == "allowJoinWithLobby"
+    assert (trial["hostEmail"], trial["siteUrl"]) == ("trial@example.nl", "trial.webex.com")
+    ok = next(f for f in findings if f.code == "webex.trial_ok")
+    assert ok.params == (("host", "trial@example.nl"),)
+    deleted = [
+        r.url.params["hostEmail"]
+        for r in platforms.requests
+        if r.method == "DELETE" and r.url.path.startswith("/v1/meetings/")
+    ]
+    assert deleted == [HOST, "trial@example.nl"]
+    # Its events tell that the participant entered, so its missing webhooks are reported.
+    assert _codes(findings)["webhooks.webex_missing"] is CheckStatus.WARN
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_trial_account_whose_site_does_not_lock_is_a_warning() -> None:
+    platforms = Platforms()
+    platforms.trial_stored = {"automaticLockMinutes": 10}
+
+    findings = await _checker(platforms, account=ACCOUNT).check_group(
+        GROUP, [GROUP], organisation="demo"
+    )
+
+    found = next(f for f in findings if f.code == "webex.trial_not_isolated")
+    assert found.status is CheckStatus.WARN
+    assert dict(found.params)["stored"] == "automaticLockMinutes=10"
+    assert "webex.trial_ok" not in _codes(findings)
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_site_that_does_not_say_whether_it_locks_is_never_called_fine() -> None:
+    findings = await _checker(Platforms(), account=ACCOUNT).check_group(
+        GROUP, [GROUP], organisation="demo"
+    )
+
+    found = next(f for f in findings if f.code == "webex.trial_isolation_unknown")
+    assert found.status is CheckStatus.WARN
+    assert dict(found.params)["stored"] == "enableAutomaticLock, automaticLockMinutes, siteUrl"
+    assert "webex.trial_ok" not in _codes(findings)
+
+
+@pytest.mark.usefixtures("wxcc_ok")
+async def test_a_site_that_keeps_the_lobby_and_not_the_lock_shows_both() -> None:
+    platforms = Platforms()
+    platforms.trial_stored = {**LOBBY, **KEPT, "enableAutomaticLock": False}
+
+    codes = _codes(
+        await _checker(platforms, account=ACCOUNT).check_group(GROUP, [GROUP], organisation="demo")
+    )
+
+    assert {"webex.trial_lobby", "webex.trial_not_isolated"} <= codes.keys()

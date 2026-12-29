@@ -41,6 +41,7 @@ from app.domain.ports import (
     VideoProvider,
 )
 from app.domain.security_log import SecurityLog
+from app.domain.trial_account import TrialAccountOf, no_trial_account
 from app.keys import settings_encryption_key, settings_encryption_key_previous
 
 log = structlog.get_logger()
@@ -160,6 +161,7 @@ def build_integrations(
     *,
     provider_http: httpx.AsyncClient,
     session_days: Callable[[], int] | None = None,
+    trial_account_of: TrialAccountOf = no_trial_account,
 ) -> Integrations:
     """Return the adapters the settings allow.
 
@@ -167,6 +169,8 @@ def build_integrations(
     adapters make (ADR 0068); ``probe_timeout`` is how long the group check waits for its
     probe work item's events (ADR 0082; the settings' value when not given), ``session_days`` how
     many days of staff sessions its chain of a conversation looks at (ADR 0123 step 7d; likewise);
+    ``trial_account_of`` gives an organisation's account for trial calls (ADR 0164; none
+    for a command-line run, which checks no group);
     ``uses_page`` is the call-page rule of ADR 0123, built once by the caller
     (``call_page_rule``; for a command-line run, the settings' switch as it is now).
     ``provider_http`` is the client of every call to a platform API, whose host an organisation may
@@ -202,6 +206,7 @@ def build_integrations(
             provider_http=provider_http,
             webhooks=webhooks,
             session_days=session_days or (lambda: settings.contact_center_check_session_days),
+            trial_account_of=trial_account_of,
         )
 
     if not client_id or secret is None or refresh is None:

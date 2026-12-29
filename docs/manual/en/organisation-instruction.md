@@ -23,7 +23,8 @@ read the same instruction as text on the page, as before.
 ## What participants see
 
 On the page of the test call the video appears in the language the participant uses, above the
-device check, with the text of the video one click away. The files come from our own address:
+device check, with the text of the video one click away. When the trial call is a Webex meeting,
+the video is on the page where the participant opens the trial call. The files come from our own address:
 nothing is loaded from another website, and the video does not send anything to anyone.
 
 ## Good to know

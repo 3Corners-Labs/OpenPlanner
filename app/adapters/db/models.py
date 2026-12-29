@@ -698,6 +698,9 @@ class BookingRow(Base):
     trial_room_id: Mapped[str | None] = mapped_column(String(255))
     trial_join_url: Mapped[str | None] = mapped_column(String(2048))
     trial_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    trial_host_email: Mapped[str | None] = mapped_column(String(254))
+    """The organisation's trial account that holds the trial call (ADR 0164); NULL is the group's
+    own host. An account of the organisation, never the participant's address."""
     trial_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime())

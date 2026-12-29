@@ -466,7 +466,9 @@ het gesprek komen (*Hoe de deelnemer in het gesprek komt*):
 - **Via de eigen pagina van Webex:** een echte Webex-meeting, op dezelfde Webex-site als het
   gesprek zelf. Het werkt alleen met een **Webex-host**. Het proefgesprek gebruikt de Webex-site
   van de host: die moet toestaan dat deelnemers vóór de host binnenkomen. Of dat zo is, ziet u bij
-  **Koppeling controleren**.
+  **Koppeling controleren**. Heeft uw organisatie een eigen account voor proefgesprekken
+  (organisatie-instelling *Webex-host voor proefgesprekken*), dan staan ze daar en blijft de
+  lobby van de afspraken zoals die is.
 
 <!-- field: trial_call_minutes -->
 ### Proefgesprek blijft open (minuten)
