@@ -121,11 +121,15 @@ async def test_a_target_that_a_document_removes_gets_a_last_message(
 async def test_a_target_limited_to_outages_raises_the_signal_and_stays(
     installation: AsyncEngine,
 ) -> None:
+    async with AsyncSession(installation) as session, session.begin():
+        await session.execute(update(AlertTargetRow).values(confirmed_at=NOW))
     body = {"platform": {"alert_targets": {"email": {ADDRESS: "outage"}}}}
     signals, told = await applied(installation, body)
 
     assert signals == [("alert_target_weakened", None)]
     assert told == []
+    async with AsyncSession(installation) as session:  # the route is the same one
+        assert set(await session.scalars(select(AlertTargetRow.confirmed_at))) == {NOW}
 
 
 async def test_deleting_the_organisation_tells_the_platform_once(

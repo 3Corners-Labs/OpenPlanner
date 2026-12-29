@@ -61,6 +61,14 @@ def _kind(name: str, permission: Permission) -> Kind:
             text("address", required=True, max_length=320),
             text("min_level", choices=_LEVELS, default="warning"),
         ),
+        # What a recipient answered is state (ADR 0162): an address a document adds must confirm.
+        derived=frozenset(
+            {
+                "alert_targets.confirmed_at",
+                "alert_targets.asked_at",
+                "alert_targets.question_hash",
+            }
+        ),
         check=_check_target,
         description="Where alerts go: an email address or a Webex room, and the least level.",
     )
