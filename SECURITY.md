@@ -2,11 +2,12 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Report a vulnerability privately through GitHub: the
-repository's *Security* tab, *Report a vulnerability* (private vulnerability reporting, ADR
-0150); only the maintainers see the report. Or report it to the security contact
-of the operating organisation (to be published in `/.well-known/security.txt` before go-live;
-see open point O10 in `docs/HANDOVER.md`). Include steps to reproduce and the affected version.
+Please do not open a public issue. [Report a vulnerability privately through
+GitHub](https://github.com/3Corners-Labs/OpenPlanner/security/advisories/new) (the repository's
+*Security* tab, *Report a vulnerability*; ADR 0150); only the maintainers see the report. Or
+report it to the security contact of the operating organisation (to be published in
+`/.well-known/security.txt` before go-live; see open point O10 in `docs/HANDOVER.md`). Include
+steps to reproduce and the affected version.
 We acknowledge within 5 working days.
 
 ## Supported versions
@@ -45,7 +46,11 @@ A pull request from a fork never merges on green: the product owner reads it and
 exactly its head commit first, and again after every push to it; its workflows wait for a
 maintainer before they run (ADR 0150). GitHub refuses a workflow run that uses an action not pinned to a full commit SHA.
 
-Weekly: Renovate dependency updates; security updates are opened immediately. Every pinned
+Weekly: Renovate dependency updates. A fix that Renovate knows for a vulnerability in a Python
+package, or in an npm or Go package we use directly, is proposed at any time, without waiting for
+the weekly round. Indirect npm packages follow with the weekly update of the lock file. Base images,
+and tools pinned by image tag or GitHub release, have no such feed and come weekly; the daily scan
+below finds what is known about the published app and proxy images meanwhile. Every pinned
 version is tracked by Renovate (`make pins`), deprecation warnings fail CI, and a weekly
 `freshness` workflow fails when Renovate stops running (ADR 0051). OpenSSF Scorecard measures how
 the repository is set up (pinned actions, workflow permissions, branch rules, signed releases);
