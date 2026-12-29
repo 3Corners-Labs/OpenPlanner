@@ -1514,8 +1514,11 @@ async def test_the_trial_probe_is_made_on_the_organisations_trial_account() -> N
         if r.method == "DELETE" and r.url.path.startswith("/v1/meetings/")
     ]
     assert deleted == [HOST, "trial@example.nl"]
-    # Its events tell that the participant entered, so its missing webhooks are reported.
-    assert _codes(findings)["webhooks.webex_missing"] is CheckStatus.WARN
+    # Its events tell that the participant entered, so its missing webhooks are reported, by name.
+    missing = next(f for f in findings if f.code == "webhooks.webex_missing")
+    assert missing.status is CheckStatus.WARN
+    assert "meetingParticipants/joined [trial@example.nl]" in dict(missing.params)["events"]
+    assert HOST not in dict(missing.params)["events"]
 
 
 @pytest.mark.usefixtures("wxcc_ok")

@@ -809,7 +809,10 @@ def _only(side: WebhookSide, *, meetings: bool, wxcc: bool) -> WebhookSide:
 def _registration_findings(
     listing: Listing, hosts: Sequence[str], wxcc_expected: bool
 ) -> list[Finding]:
-    """Turn the registration listing into findings for the group's host accounts."""
+    """Turn the registration listing into findings for the group's host accounts.
+
+    With more than one account, each missing event names the account that lacks it.
+    """
     area = CheckArea.WEBHOOKS
     findings = [
         Finding(
@@ -821,8 +824,9 @@ def _registration_findings(
         for e in listing.errors
     ]
     if hosts and not any(e.platform == "webex" for e in listing.errors):
+        # Next to a trial account (ADR 0164) an event alone does not say whose webhook is missing.
         missing = [
-            m.split()[1]
+            m.split()[1] if len(hosts) == 1 else m.removeprefix("webex ")
             for m in listing.missing
             if m.startswith("webex") and any(f"[{host}]" in m for host in hosts)
         ]
