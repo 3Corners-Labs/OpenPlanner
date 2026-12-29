@@ -228,6 +228,33 @@ def test_the_portal_takes_the_height_of_a_control_from_the_scale() -> None:
     assert own == {"100vh", "3.5rem", "5rem", "0"}, "take --adm-target or --adm-control"
 
 
+@pytest.mark.parametrize(
+    ("sheet", "allowed"),
+    [
+        # A checkbox and a radio button, with a label that takes the click too.
+        (STATIC / "site.css", {"1.5rem"}),
+        (WIDGET, {"1.5rem"}),
+        # The parts of the call that hold a picture, a text of several lines or the whole window.
+        (
+            STATIC / "call-page.css",
+            {"100vh", "100dvh", "var(--call-media-min)", "2rem", "4rem", "8rem", "16rem"},
+        ),
+    ],
+    ids=["site", "widget", "call page"],
+)
+def test_a_booking_page_takes_the_height_of_a_target_from_the_token(
+    sheet: Path, allowed: set[str]
+) -> None:
+    """A link or button of its own height falls short of the 44 px that the sheets promise."""
+    own = {
+        value
+        for name, value in _declarations(_read(sheet))
+        if name == "min-height" and not re.search(r"var\(--(?:booking-|_)target\)", value)
+    }
+
+    assert own == allowed, "take --booking-target (in the widget --_target)"
+
+
 def test_the_style_guide_names_what_exists() -> None:
     guide = (STATIC.parents[2] / "docs" / "styling.md").read_text(encoding="utf-8")
     sheets = "".join(_read(sheet) for sheet in SHEETS)

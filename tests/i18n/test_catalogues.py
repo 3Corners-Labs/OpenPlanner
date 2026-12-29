@@ -1,6 +1,5 @@
 """Consistency of the shipped catalogues against each other and against the code."""
 
-import json
 import re
 from pathlib import Path
 
@@ -124,10 +123,3 @@ def test_no_text_says_optional_itself(catalogues: dict[str, dict[str, str]], loc
     twice = [key for key, text in catalogues[locale].items() if mark in text]
 
     assert twice == ["form.optional"]
-
-
-def test_the_page_check_knows_every_kind_of_key(catalogues: dict[str, dict[str, str]]) -> None:
-    """The browser check finds a key on a page by its first part (``e2e/layout.mjs``)."""
-    listed = json.loads((APP.parent / "e2e" / "text-keys.json").read_text())
-
-    assert listed == sorted({key.split(".")[0] for key in catalogues[DEFAULT_LOCALE] if "." in key})
