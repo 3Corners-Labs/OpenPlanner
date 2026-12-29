@@ -161,7 +161,9 @@ async def test_a_superuser_is_asked_before_changing_staff_an_organisation_admin_
     ("answered", "page"),
     [
         ("/admin/staff/directory/email/form", "/admin/staff"),
-        ("/admin/settings/configuration/plan", "/admin/settings"),
+        ("/admin/settings/configuration/plan", "/admin/settings/package"),
+        ("/admin/settings/admin_reauth_minutes", "/admin/settings/values"),
+        ("/admin/organisations/demo/login/_check", "/admin/organisations/demo/login"),
         ("/admin/organisations/demo/configuration/plan", "/admin/organisations/demo/configuration"),
     ],
 )
@@ -190,6 +192,18 @@ async def test_switching_access_on_waits_for_the_login_and_switching_it_off_does
     for path in ("/admin/api/settings", "/admin/api/clients/none/enable"):
         assert goes_to_provider(await post_form(site, path, {"enabled": "on"}))
         assert not goes_to_provider(await post_form(site, path, {}))
+
+
+async def test_the_api_that_is_on_already_asks_no_login_for_its_other_switch(site: Site) -> None:
+    await site.login_as(SUPER)
+    await post_form(site, "/admin/api/settings", {"enabled": "on", "docs_public": "on"})
+    await site.login_through_sso(SUPER)
+    await site.age_login("/admin/api")
+    await site.login_through_sso(SUPER)
+
+    saved = await post_form(site, "/admin/api/settings", {"enabled": "on"})
+
+    assert "done=saved" in saved.headers["location"]
 
 
 async def test_a_login_that_no_longer_counts_is_not_revived_by_a_higher_limit(site: Site) -> None:
