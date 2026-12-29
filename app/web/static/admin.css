@@ -2965,7 +2965,7 @@ td .chip {
 
 .brand-preview__header--logo-centre {
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--adm-space-2xs);
   text-align: center;
 }
 
