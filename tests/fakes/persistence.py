@@ -533,7 +533,8 @@ class InMemoryTransaction(ServiceRequestStore):
         return next((t for t in targets if t.question_hash == question_hash), None)
 
     async def save_alert_question(self, target: AlertTarget) -> None:
-        self.state.alert_targets[target.id or 0] = target
+        if target.id in self.state.alert_targets:
+            self.state.alert_targets[target.id] = target
 
     async def delete_alert_target(self, target_id: int) -> None:
         self.state.alert_targets.pop(target_id, None)

@@ -105,6 +105,7 @@ An address on the list does not prove that somebody reads the alerts. So OpenPla
 
 The link works once and for a limited time. Before the confirmation ends, OpenPlanner asks the
 recipient again by itself (setting *A recipient's confirmation counts for*, 180 days by default).
+When you change the mail server or the bot, the confirmation ends: send a new test alert then.
 While fewer than two are confirmed, this card, the overview and **System status** show a warning.
 Nothing is blocked: an address that did not confirm gets the alerts too. OpenPlanner sees two
 addresses, not whether two people are behind them.

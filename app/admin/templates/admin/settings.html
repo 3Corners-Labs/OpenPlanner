@@ -15,7 +15,7 @@
   {% endif %}
   {% if recipients %}
   <h3 id="recipients-heading">{{ _("admin.settings.recipients.title") }}</h3>
-  <p>{% if recipients.confirmed < recipients.needed %}<span class="chip chip--warning">{{ _("admin.settings.recipients.chip") }}</span> {% endif %}{{ _("admin.alerts.recipients.count", confirmed=recipients.confirmed, needed=recipients.needed) }} <a href="/admin/integrations#alerts">{{ _("admin.settings.recipients.open") }}</a></p>
+  <p>{% if recipients.lacking %}<span class="chip chip--warning">{{ _("admin.settings.recipients.chip") }}</span> {% endif %}{{ _("admin.alerts.recipients.count", confirmed=recipients.confirmed, needed=recipients.needed) }} <a href="/admin/integrations#alerts">{{ _("admin.settings.recipients.open") }}</a></p>
   {% endif %}
   <h3 id="provider-heading">{{ _("admin.settings.provider.title") }}</h3>
   <p>{{ identity.provider.text }}</p>

@@ -19,6 +19,7 @@ Webex and updates follow with their secrets (step 6), the login mapping with its
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
+from enum import Enum
 
 from app.domain.admin import AdminService, require
 from app.domain.alert_farewell import Farewell, Held
@@ -163,6 +164,16 @@ def _text(value: object) -> str:
     return str(value)[:64]
 
 
+class _Reset(Enum):
+    """What removing a portal value did."""
+
+    NOTHING = "nothing"
+    """There was no value."""
+    SAME = "same"
+    """The value it falls back to is the same one."""
+    CHANGED = "changed"
+
+
 class SettingsService:
     """Use cases of changing class C settings.
 
@@ -257,13 +268,13 @@ class SettingsService:
         require(await self._admin.authorize(principal, _PERMISSION))
         held = await self._hold(key)
         try:
-            removed, moved = await self._reset(principal.subject, [key])
+            done = await self._reset(principal.subject, key)
         except DomainError as error:
             await self._refused(principal.subject, error, f"reset:{_known(key)}")
             raise
-        if moved:
+        if done is _Reset.CHANGED:
             await self._tell(held)
-        return removed
+        return done is not _Reset.NOTHING
 
     async def _hold(self, *keys: str) -> list[Held]:
         """Return who gets alerts through the mail server as it is before ``keys`` change."""
@@ -416,7 +427,7 @@ class SettingsService:
             DomainError: ``setting_not_editable``, ``setting_locked`` or
                 ``setting_combination``.
         """
-        return (await self._reset(CLI_ACTOR, [key], host=True))[0]
+        return await self._reset(CLI_ACTOR, key, host=True) is not _Reset.NOTHING
 
     async def reset_all_host(self) -> int:
         """Remove every portal value this step can change; return how many were removed."""
@@ -425,7 +436,7 @@ class SettingsService:
         keys = [k for k in stored if k in BY_KEY and editable(BY_KEY[k])]
         removed = 0
         for key in keys:
-            removed += (await self._reset(CLI_ACTOR, [key], host=True))[0]
+            removed += await self._reset(CLI_ACTOR, key, host=True) is not _Reset.NOTHING
         return removed
 
     # --- shared --------------------------------------------------------------------------
@@ -498,52 +509,38 @@ class SettingsService:
             if verb == "set":
                 await _mail_moved(tx, now, actor, spec.key)
 
-    async def _reset(self, actor: str, keys: list[str], *, host: bool = False) -> tuple[bool, bool]:
-        """Remove the values of ``keys`` (one, in practice), then audit it.
-
-        Returns:
-            Whether a value was removed, and whether that changed a value in use: a stored value
-            can be the same as the one it falls back to.
-        """
-        specs = [self._spec(key, host=host) for key in keys]
-        if any(spec.secret for spec in specs):
-            removed = await self._reset_secrets(actor, keys)
-            return removed, removed
+    async def _reset(self, actor: str, key: str, *, host: bool = False) -> _Reset:
+        """Remove the stored value of ``key``, then audit it."""
+        if self._spec(key, host=host).secret:
+            return await self._reset_secret(actor, key)
         now = self._clock.now()
         async with self._uow.locked() as tx:
             stored = await tx.platform_settings()
-            present = [k for k in keys if k in stored]
-            if not present:
-                return False, False
-            rest = {k: v for k, v in stored.items() if k not in present}
-            if self._combination(rest):
-                raise DomainError(ErrorCode.SETTING_COMBINATION, present[0])
-            moved = False
-            for key in present:
-                await tx.delete_platform_setting(key)
-                set_there = self._environment_value(key)
-                fallback = BY_KEY[key].default if set_there is None else set_there
-                await _suffix_moved(tx, key, stored[key], fallback, now)
-                await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
-                if stored[key] != fallback:
-                    moved = True
-                    await _mail_moved(tx, now, actor, key)
+            if key not in stored:
+                return _Reset.NOTHING
+            if self._combination({k: v for k, v in stored.items() if k != key}):
+                raise DomainError(ErrorCode.SETTING_COMBINATION, key)
+            await tx.delete_platform_setting(key)
+            set_there = self._environment_value(key)
+            fallback = BY_KEY[key].default if set_there is None else set_there
+            await _suffix_moved(tx, key, stored[key], fallback, now)
+            await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
+            changed = stored[key] != fallback
+            if changed:
+                await _mail_moved(tx, now, actor, key)
             await tx.bump_settings_version()
-        return True, moved
+        return _Reset.CHANGED if changed else _Reset.SAME
 
-    async def _reset_secrets(self, actor: str, keys: list[str]) -> bool:
-        """Remove sealed portal secrets, then audit it without a value."""
+    async def _reset_secret(self, actor: str, key: str) -> _Reset:
+        """Remove a sealed portal secret, then audit it without a value."""
         now = self._clock.now()
-        removed = False
         async with self._uow.locked() as tx:
-            for key in keys:
-                if await tx.delete_platform_secret(key):
-                    removed = True
-                    await _audit(tx, now, actor, f"reset:{key}:secret")
-                    await _mail_moved(tx, now, actor, key)
-            if removed:
-                await tx.bump_settings_version()
-        return removed
+            if not await tx.delete_platform_secret(key):
+                return _Reset.NOTHING
+            await _audit(tx, now, actor, f"reset:{key}:secret")
+            await _mail_moved(tx, now, actor, key)
+            await tx.bump_settings_version()
+        return _Reset.CHANGED
 
     async def adopt(self, principal: Principal, key: str) -> None:
         """Take a value the environment locks over into the portal (ADR 0042 §12).

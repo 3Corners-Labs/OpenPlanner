@@ -128,6 +128,8 @@ async def test_the_platform_card_proposes_the_first_superuser_and_counts_who_con
     await _add_confirmed(site, "first@voorbeeld.nl", "second@voorbeeld.nl")
     page = (await site.client.get("/admin/integrations")).text
     assert "Bevestigde ontvangers: 2 van de 2" in page
+    until = NOW + timedelta(days=180)
+    assert f"{until.day} " in page.split("Bevestigd</span>", 1)[1].split("</td>", 1)[0]
     assert 'type="hidden" name="address"' not in page
     organisation = (await site.client.get("/admin/organisations/demo/integrations")).text
     assert "Bevestigde ontvangers" not in organisation  # the platform's own finding

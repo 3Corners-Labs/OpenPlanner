@@ -60,11 +60,14 @@ Three facts limit what software can do here:
    - Every test alert holds the link, also to an organisation's recipient or a Webex space. The
      finding counts the platform's recipients only.
    - Opening the link shows a page with one button. Only the button confirms, because mail
-     scanners open links in advance. The administrator who sends the test never sees the link.
+     scanners open links in advance. The portal never shows the link.
    - A link works once, until a newer test replaces it, and for a tenth of the period. Only the
      hash of its token is stored. Its message keeps the shipped words, as the last message does.
    - The worker asks a confirmed recipient again in the last tenth of the period, and once more
-     when it is over. It never sends the first question by itself.
+     when it is over; a question that cannot be sent is tried again a day later. It never sends the
+     first question by itself.
+   - A confirmation came by one route. When the portal or a configuration document changes that
+     bot or mail server, the confirmation ends and a new test alert is needed.
    - One address written with other capitals counts once. The proposal is the first superuser who
      still has that role and has a verified address.
 5. **A real login before a heavy change, step 3.** For the rights of a superuser, identity

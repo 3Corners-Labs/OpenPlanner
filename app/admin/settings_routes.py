@@ -65,7 +65,7 @@ from app.adapters.db.rotation import rotation_status
 from app.adapters.live_settings import LiveSettings
 from app.adapters.settings_report import SettingState
 from app.admin.address_view import address_view
-from app.admin.alert_routes import confirmed_recipients
+from app.admin.alert_routes import alert_service
 from app.admin.authz import AdminContext, RequirePermission, can_function
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
@@ -79,7 +79,6 @@ from app.admin.proxy_view import certificate_source, proxy_lines, proxy_view, so
 from app.admin.session import save_login_trial
 from app.admin.usage_view import usage_view
 from app.config import Settings
-from app.domain.alert_recipients import NEEDED
 from app.domain.authorization import Permission
 from app.domain.configuration_document import Scope
 from app.domain.errors import DomainError
@@ -528,10 +527,7 @@ async def render_tab(
             "certificate": await _certificate(request, locale),
             "log_summary": await _log_summary(request, context, current),
             # ADR 0162: only for who may read and change the addresses.
-            "recipients": {
-                "confirmed": await confirmed_recipients(request, context.principal),
-                "needed": NEEDED,
-            }
+            "recipients": await alert_service(request).coverage(context.principal)
             if manage
             else None,
             "identity": await identity_view(

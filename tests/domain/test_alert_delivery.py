@@ -235,6 +235,8 @@ async def test_a_target_is_known_by_its_kind_and_address_within_its_scope(
 
     assert caught.value.code is ErrorCode.ALERT_TARGET_TAKEN
     assert caught.value.field == "address"
+    with pytest.raises(DomainError):  # capitals make no other mailbox
+        await service.add(SUPER, "demo", EMAIL[0], EMAIL[1].upper(), EMAIL[2])
     await service.add(SUPER, None, *EMAIL)  # the platform's list is another scope
 
 

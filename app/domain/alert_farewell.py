@@ -5,13 +5,16 @@ otherwise make the message about it travel by the new route, or not at all::
 
     hold(targets) ─► the senders as they are now ─► the change is stored ─► tell(held)
 
+A recipient that confirmed did so by the old route, so its confirmation ends here as well, and
+the link of an open question with it (``app.domain.alert_recipients``).
+
 So the route is taken before the change and used after it: nobody is told of a change that was
 refused, and the message never depends on what the change made of the route.
 """
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.domain.alert_model import AlertTarget, RenderedAlert
@@ -109,8 +112,12 @@ class Farewell:
         if not held:
             return
         now = self._clock.now()
-        async with self._uow.read() as tx:
+        async with self._uow.locked() as tx:
             owner = await tx.get_organisation(organisation) if organisation else None
+            for one in held:  # nothing happens for a target that is gone
+                await tx.save_alert_question(
+                    replace(one.target, confirmed_at=None, asked_at=None, question_hash=None)
+                )
         locale = owner.default_locale if owner else DEFAULT_LOCALE
         alert = Alert(LAST_ALERT, AlertLevel.WARNING, reason, organisation, None, "", now, now)
         errors = await asyncio.gather(*(self._send(one, alert, locale) for one in held))

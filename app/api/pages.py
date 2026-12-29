@@ -18,11 +18,10 @@ from starlette.responses import HTMLResponse, RedirectResponse, Response
 
 from app.domain.alert_recipients import RecipientCheck
 from app.web.alert_text import CONFIRM_PATH
-from app.web.error_pages import refuse_rate_limited
+from app.web.error_pages import refuse_unknown_link
 from app.web.locale import RequestLocale, request_locale
 from app.web.protection import (
     booking_limit,
-    count_unknown_link,
     limiter,
     read_limit,
     require_same_origin,
@@ -50,8 +49,9 @@ def _check(request: Request) -> RecipientCheck:
 
 async def _gone(request: Request, locale: RequestLocale) -> Response:
     """Answer a link that no longer works, and count it against the caller's budget."""
-    if count_unknown_link(request):
-        return await refuse_rate_limited(request)
+    limited = await refuse_unknown_link(request)
+    if limited is not None:
+        return limited
     page = render(templates, request, "alert_confirm.html", locale, {"state": "gone"})
     page.status_code = 404
     return page

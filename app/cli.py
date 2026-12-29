@@ -253,6 +253,7 @@ from app.domain.webex_connection import meeting_hosts
 from app.i18n import Translator, load_catalogues
 from app.keys import client_pseudonym_key, management_token_key
 from app.web import navigation
+from app.web.alert_text import CONFIRM_PATH
 from app.web.authz_report import render_markdown
 from app.web.logging_doc import render_markdown as render_logging_doc
 from app.web.reporting_doc import render_api_markdown as render_reporting_api_doc
@@ -296,7 +297,7 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
     paths = dataclasses.asdict(examples) | dataclasses.asdict(flows)
     paths["chain_gate"] = gate  # e2e/tests/chain-gate.spec.ts (ADR 0139 step 5)
     paths["immediate_form"] = IMMEDIATE_FORM  # e2e/requests.ts (G06)
-    paths["alert_confirm"] = question  # e2e/pages.json (ADR 0162 step 2)
+    paths["alert_confirm"] = f"{CONFIRM_PATH}/{question}"  # e2e/pages.json (ADR 0162 step 2)
     return json.dumps(paths, indent=2) + "\n", True
 
 

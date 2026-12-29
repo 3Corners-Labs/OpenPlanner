@@ -39,7 +39,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.db.maintenance import graded_storage
 from app.adapters.heartbeat import read_heartbeat
 from app.admin.address_view import address_problem
-from app.admin.alert_routes import confirmed_recipients
+from app.admin.alert_routes import alert_service
 from app.admin.alerts import AlertView, alert_views, read_alerts
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
@@ -68,7 +68,6 @@ from app.admin.shortfalls import agenda_service, shortfall_view
 from app.admin.update_routes import update_service
 from app.config import Settings
 from app.domain.admin import LOGIN_EVENT, LOGOUT_EVENT
-from app.domain.alert_recipients import NEEDED
 from app.domain.alerts import AlertLevel, at_least, lowest_popup
 from app.domain.audit import AuditEntry, AuditFilter, Category, Outcome, Source
 from app.domain.authorization import (
@@ -623,21 +622,23 @@ async def _status(request: Request, locale: RequestLocale, principal: Principal)
     if storage is not None:
         # A low or full disk comes before the quiet rows, like the other problems below.
         rows.insert(2 if storage.tone != "success" else len(rows), storage)
-    confirmed = (
-        await confirmed_recipients(request, principal)
+    recipients = (
+        await alert_service(request).coverage(principal)
         if can(Permission.SETTINGS_PLATFORM_MANAGE)
-        else NEEDED
+        else None
     )
-    if confirmed < NEEDED:
+    if recipients and recipients.lacking:
         # ADR 0162 point 4: a warning about the installation must reach a person, and a second.
+        # After every row that says something is broken, so it never pushes one out of view.
+        broken = [place for place, row in enumerate(rows) if row.tone == "danger"]
         rows.insert(
-            2,
+            max([1, *broken]) + 1,
             StatusRow(
                 _("admin.overview.widget.status.recipients"),
                 _(
                     "admin.overview.widget.status.recipients.lacking",
-                    confirmed=confirmed,
-                    needed=NEEDED,
+                    confirmed=recipients.confirmed,
+                    needed=recipients.needed,
                 ),
                 "warning",
                 "/admin/integrations#alerts",

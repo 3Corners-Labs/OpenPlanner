@@ -9,6 +9,7 @@ class FakeAlertWriter:
 
     def __init__(self) -> None:
         self.tokens: list[str] = []
+        self.locales: list[str] = []
 
     def __call__(
         self, alert: Alert, target: AlertTarget, suppressed: int, locale: str
@@ -18,4 +19,5 @@ class FakeAlertWriter:
 
     def question(self, token: str, locale: str) -> RenderedAlert:
         self.tokens.append(token)
+        self.locales.append(locale)
         return RenderedAlert("question", f"question|{locale}", f"question|{locale}")

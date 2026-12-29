@@ -25,15 +25,10 @@ from app.admin.pages import Locale, SameOrigin, admin_moment
 from app.domain.alert_delivery import AlertTargetService
 from app.domain.alert_model import TARGET_LEVELS, AlertChannelKind
 from app.domain.alert_recipients import (
-    NEEDED,
     RecipientState,
-    confirmed_count,
-    confirmed_until,
-    state_of,
 )
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError
-from app.domain.ports import Clock
 from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -84,18 +79,6 @@ def _action(organisation: str | None) -> str:
     return f"{_page(organisation)}/alerts"
 
 
-async def confirmed_recipients(request: Request, principal: Principal) -> int:
-    """Return how many recipients of the platform's alerts are confirmed now (ADR 0162).
-
-    Raises:
-        DomainError: ``not_permitted`` without ``settings.platform.manage``.
-    """
-    service = alert_service(request)
-    clock: Clock = request.app.state.clock
-    targets = await service.targets(principal, None)
-    return confirmed_count(targets, clock.now(), service.check.period)
-
-
 async def alert_view(
     request: Request, locale: RequestLocale, principal: Principal, organisation: str | None
 ) -> dict[str, object]:
@@ -107,14 +90,11 @@ async def alert_view(
     """
     _ = locale.gettext
     service = alert_service(request)
-    clock: Clock = request.app.state.clock
-    now, period = clock.now(), service.check.period
     targets = await service.targets(principal, organisation)
     rows = []
     for t in targets:
-        state = state_of(t, now, period)
+        state, until = service.check.state(t)
         label, tone = STATE_LABELS[state]
-        until = confirmed_until(t, period)
         rows.append(
             {
                 "id": t.id,
@@ -128,16 +108,13 @@ async def alert_view(
                 else "",
             }
         )
-    confirmed = confirmed_count(targets, now, period)
-    lacking = organisation is None and confirmed < NEEDED
+    # The finding is about the platform's recipients only.
+    coverage = service.check.coverage(targets) if organisation is None else None
     return {
         "action": _action(organisation),
         "targets": rows,
-        "platform": organisation is None,
-        "confirmed": confirmed,
-        "needed": NEEDED,
-        "lacking": lacking,
-        "proposal": await service.proposal(principal) if lacking else None,
+        "coverage": coverage,
+        "proposal": await service.proposal(principal) if coverage and coverage.lacking else None,
         "has_bot": await service.has_bot(principal, organisation),
         "kinds": [(k.value, _(KIND_LABELS[k])) for k in AlertChannelKind],
         "levels": [(level, _(LEVEL_LABELS[level])) for level in TARGET_LEVELS],

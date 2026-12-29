@@ -33,7 +33,7 @@ from enum import StrEnum
 from app.domain.admin import AdminService, record_change, require
 from app.domain.alert_farewell import DEFAULT_LOCALE, Farewell, delivery_failure
 from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState
-from app.domain.alert_recipients import AlertWriter, RecipientCheck, address_key, send
+from app.domain.alert_recipients import AlertWriter, Coverage, RecipientCheck, send
 from app.domain.alerts import (
     RULES_BY_ACTION,
     Alert,
@@ -348,8 +348,16 @@ class AlertTargetService:
         first = min(known, key=lambda m: m.first_seen_at, default=None)
         if first is None or first.email is None:
             return None
-        taken = {address_key(t.address) for t in targets}
-        return None if address_key(first.email) in taken else first.email
+        proposed = AlertTarget(None, None, AlertChannelKind.EMAIL, first.email)
+        return None if proposed.mailbox in {t.mailbox for t in targets} else first.email
+
+    async def coverage(self, principal: Principal) -> Coverage:
+        """Return how many recipients of the platform's alerts are confirmed (ADR 0162).
+
+        Raises:
+            DomainError: ``not_permitted``.
+        """
+        return self.check.coverage(await self.targets(principal, None))
 
     async def add(
         self,
@@ -372,7 +380,7 @@ class AlertTargetService:
         target = AlertTarget(None, organisation_id, AlertChannelKind(kind), address, min_level)
         async with self._uow.locked() as tx:
             existing = await tx.alert_targets_of(organisation_id)
-            if any(t.kind is target.kind and t.address == target.address for t in existing):
+            if any(t.mailbox == target.mailbox for t in existing):
                 raise DomainError(ErrorCode.ALERT_TARGET_TAKEN, "address")
             if len(existing) >= MAX_TARGETS:
                 raise DomainError(ErrorCode.INVALID_CONFIGURATION, "targets")
@@ -423,7 +431,7 @@ class AlertTargetService:
         """Send a test alert to one target now; return ``None`` or the error code.
 
         It holds the link by which the recipient confirms that the alerts arrive (ADR 0162);
-        the administrator who sends it never sees that link. The outcome is audited
+        the portal never shows that link. The outcome is audited
         (``alert_target.test``) with the target's id and the code.
 
         Raises:

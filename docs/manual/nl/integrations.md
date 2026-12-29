@@ -105,7 +105,8 @@ Een adres op de lijst bewijst niet dat iemand de meldingen leest. Daarom vraagt 
 
 De link werkt één keer en een beperkte tijd. Vóór de bevestiging afloopt, vraagt OpenPlanner het
 de ontvanger zelf opnieuw (instelling *Bevestiging van een ontvanger geldt*, standaard 180 dagen).
-Zijn er minder dan twee bevestigd, dan staat dat als waarschuwing op deze kaart, op het overzicht
+Verandert u de mailserver of de bot, dan vervalt de bevestiging: stuur daarna een
+nieuwe testmelding. Zijn er minder dan twee bevestigd, dan staat dat als waarschuwing op deze kaart, op het overzicht
 en op **Systeemstatus**. Er wordt niets geblokkeerd: ook een adres dat niet bevestigde, krijgt de
 meldingen. OpenPlanner ziet twee adressen, niet of er twee mensen achter zitten.
 

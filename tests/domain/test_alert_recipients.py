@@ -9,9 +9,10 @@ from app.domain.alert_model import AlertChannelKind, AlertTarget
 from app.domain.alert_recipients import (
     CONFIRMED,
     NEEDED,
+    Coverage,
     RecipientCheck,
     RecipientState,
-    confirmed_count,
+    coverage_of,
     question_due,
     state_of,
 )
@@ -84,9 +85,9 @@ def test_a_recipient_counts_until_the_period_is_over() -> None:
 
 def test_one_mailbox_written_twice_is_one_recipient() -> None:
     both = [target("ops@voorbeeld.nl", NOW), target("OPS@voorbeeld.nl", NOW)]
-    assert confirmed_count(both, NOW, PERIOD) == 1
-    assert confirmed_count([*both, target("b@voorbeeld.nl", NOW)], NOW, PERIOD) == NEEDED
-    assert confirmed_count([target(), target("b@voorbeeld.nl", NOW)], NOW, PERIOD) == 1
+    assert coverage_of(both, NOW, PERIOD).confirmed == 1
+    assert coverage_of([*both, target("b@voorbeeld.nl", NOW)], NOW, PERIOD) == Coverage(NEEDED)
+    assert coverage_of([target(), target("b@voorbeeld.nl", NOW)], NOW, PERIOD).confirmed == 1
 
 
 def test_a_recipient_is_asked_again_before_the_end_and_once_more_at_the_end() -> None:
@@ -176,6 +177,7 @@ async def test_a_question_that_cannot_be_sent_is_on_record(env: Env) -> None:
     due = await env.store(target(confirmed_at=NOW - PERIOD, organisation_id=1))
     env.senders.missing = {AlertChannelKind.EMAIL}
     assert await env.check.ask_again([due], {1: "en"}, {1: "demo"}) == 0
+    assert await env.check.ask_again([due], {1: "en"}, {1: "demo"}) == 0  # not every minute
     (event,) = env.uow.state.audit
     assert (event.action, event.reason, event.organisation) == (
         "alert.delivery_failed",
@@ -183,3 +185,32 @@ async def test_a_question_that_cannot_be_sent_is_on_record(env: Env) -> None:
         "demo",
     )
     assert "ops@" not in event.detail
+
+
+async def test_a_reminder_that_failed_goes_out_a_day_later_in_the_language(env: Env) -> None:
+    due = await env.store(target(confirmed_at=NOW - PERIOD, organisation_id=1))
+    env.senders.missing = {AlertChannelKind.EMAIL}
+    await env.check.ask_again([due], {1: "en"}, {1: "demo"})
+    env.senders.missing = set()
+    env.clock.advance(timedelta(days=1))
+    assert await env.check.ask_again([await env.read()], {1: "en"}, {1: "demo"}) == 1
+    assert env.writer.locales[-1] == "en"
+
+
+async def test_a_test_alert_that_never_left_changes_nothing(env: Env) -> None:
+    stored = await env.store(target())
+    await env.check.ask(stored, "nl")
+    arrived, before = env.token, await env.read()
+    env.clock.advance(timedelta(hours=1))
+    env.senders.missing = {AlertChannelKind.EMAIL}
+    assert await env.check.ask(stored, "nl") == "no_sender"
+    assert await env.read() == before
+    assert await env.check.confirm(arrived)
+
+
+def test_capitals_make_another_room_but_not_another_mailbox() -> None:
+    room = AlertTarget(None, None, AlertChannelKind.WEBEX_SPACE, "Y2lzY29zcGFyaw", confirmed_at=NOW)
+    other = replace(room, address="y2lzy29zcgfyaw")
+    assert coverage_of([room, other], NOW, PERIOD) == Coverage(2)
+    assert not coverage_of([room, other], NOW, PERIOD).lacking
+    assert coverage_of([room], NOW, PERIOD).lacking

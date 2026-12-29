@@ -150,7 +150,7 @@ per kind and caller:
 | `request.rate_limited` | `too_many_requests` | `surface:web`, `surface:widget`, `surface:agent` or `surface:links` (unknown management links), `client:…` |
 | `request.rejected` | `honeypot`, `cross_site`, `origin_mismatch` | `client:…` |
 | `admin.login` (actor `anonymous`) | the identity error code, e.g. `invalid_state`, `invalid_token`, `nonce_mismatch` | `client:…` |
-| `token.rejected` | `unknown_token` (machine API), `unknown_management_link` (`/b/…`) | `client:…` |
+| `token.rejected` | `unknown_token` (machine API), `unknown_management_link` (`/b/…` and `/alerts/confirm/…`) | `client:…` |
 
 The pseudonym is an HMAC of the IP address (IPv6 by /64), never the address; `unknown` when
 there is none, `many` once `SECURITY_EVENT_MAX_SOURCES` callers are tracked.

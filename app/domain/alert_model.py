@@ -60,6 +60,12 @@ class AlertTarget:
         if self.min_level not in TARGET_LEVELS:
             raise DomainError(ErrorCode.INVALID_CONFIGURATION, "min_level")
 
+    @property
+    def mailbox(self) -> tuple[AlertChannelKind, str]:
+        """Where it delivers, for comparing: capitals make no other mailbox, but another room."""
+        email = self.kind is AlertChannelKind.EMAIL
+        return self.kind, self.address.casefold() if email else self.address
+
 
 @dataclass(frozen=True)
 class DeliveryState:

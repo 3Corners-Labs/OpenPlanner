@@ -5,9 +5,9 @@
     <h2 id="alerts-heading">{{ _("admin.alerts.targets.title") }}</h2>
     <p class="card__lead">{{ _("admin.alerts.targets.lead") }}</p>
   </div>
-  {% if alerts.platform %}
-  <div class="notice{% if alerts.lacking %} notice--warning{% endif %}">
-    <p>{{ _("admin.alerts.recipients.count", confirmed=alerts.confirmed, needed=alerts.needed) }}{% if alerts.lacking %} {{ _("admin.alerts.recipients.lacking") }}{% endif %}</p>
+  {% if alerts.coverage %}
+  <div class="notice{% if alerts.coverage.lacking %} notice--warning{% endif %}">
+    <p>{{ _("admin.alerts.recipients.count", confirmed=alerts.coverage.confirmed, needed=alerts.coverage.needed) }}{% if alerts.coverage.lacking %} {{ _("admin.alerts.recipients.lacking") }}{% endif %}</p>
     <p>{{ _("admin.alerts.recipients.people") }}</p>
     {% if alerts.proposal %}
     <form class="inline-form" method="post" action="{{ alerts.action }}/targets">
@@ -28,7 +28,7 @@
     <tbody>
       {% for t in alerts.targets %}
       <tr>
-        <th scope="row">{{ t.kind }}</th>
+        <th scope="row" class="nowrap">{{ t.kind }}</th>
         <td><code>{{ t.address }}</code></td>
         <td>{{ t.level }}</td>
         <td><span class="chip chip--{{ t.tone }}">{{ t.state }}</span>{% if t.until %} {{ _("admin.alerts.target.state.until", time=t.until) }}{% endif %}</td>

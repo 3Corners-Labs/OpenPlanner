@@ -16,7 +16,7 @@ Two confirmed addresses are not proof of two people; software cannot see that.
 
 import secrets
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
@@ -36,10 +36,12 @@ QUESTION = "alert.question"
 """``Alert.action`` of the question, for the event of one that could not be sent."""
 CONFIRMED = "alert.recipient_confirmed"
 """System event of a recipient that confirmed; it names the target, never its address."""
-TOKEN_BYTES = 32
+_TOKEN_BYTES = 32
 """Random bytes in a link's token, written as hex: a Webex space reads ``_`` as markup."""
 _PARTS = 10
 """The part of the period in which the question is open: a tenth."""
+_RETRY_AFTER = timedelta(days=1)
+"""How long the worker waits after a question it could not send."""
 
 
 class AlertWriter(Protocol):
@@ -80,20 +82,29 @@ def state_of(target: AlertTarget, now: datetime, period: timedelta) -> Recipient
     return RecipientState.UNCONFIRMED if until is None else RecipientState.LAPSED
 
 
-def confirmed_count(targets: Iterable[AlertTarget], now: datetime, period: timedelta) -> int:
-    """Return how many recipients are confirmed; one address in two spellings counts once."""
-    return len(
-        {
-            (t.kind, address_key(t.address))
-            for t in targets
-            if state_of(t, now, period) is RecipientState.CONFIRMED
-        }
-    )
+@dataclass(frozen=True)
+class Coverage:
+    """How many recipients of the platform's alerts are confirmed, and how many should be."""
+
+    confirmed: int
+    needed: int = NEEDED
+
+    @property
+    def lacking(self) -> bool:
+        """Whether that is too few: the finding of ADR 0162 point 4."""
+        return self.confirmed < self.needed
 
 
-def address_key(address: str) -> str:
-    """Return ``address`` for comparing: capitals make no other mailbox."""
-    return address.casefold()
+def coverage_of(targets: Iterable[AlertTarget], now: datetime, period: timedelta) -> Coverage:
+    """Return how many of ``targets`` are confirmed; one mailbox written twice counts once."""
+    confirmed = (t for t in targets if state_of(t, now, period) is RecipientState.CONFIRMED)
+    return Coverage(len({t.mailbox for t in confirmed}))
+
+
+def new_question(target: AlertTarget, now: datetime) -> tuple[AlertTarget, str]:
+    """Return ``target`` as asked now, to be stored, and the token its message must hold."""
+    token = secrets.token_hex(_TOKEN_BYTES)
+    return replace(target, asked_at=now, question_hash=hash_token(token)), token
 
 
 def question_due(target: AlertTarget, now: datetime, period: timedelta) -> bool:
@@ -153,21 +164,30 @@ class RecipientCheck:
         self._senders = senders
         self._writer = writer
         self._period = period
+        self._failed: dict[int | None, datetime] = {}
 
     @property
     def period(self) -> timedelta:
         """How long a confirmation counts now."""
         return value_of(self._period)
 
+    def state(self, target: AlertTarget) -> tuple[RecipientState, datetime | None]:
+        """Return what is known about ``target`` now, and until when its confirmation counts."""
+        return state_of(target, self._clock.now(), self.period), confirmed_until(
+            target, self.period
+        )
+
+    def coverage(self, targets: Iterable[AlertTarget]) -> Coverage:
+        """Return how many of ``targets`` are confirmed now."""
+        return coverage_of(targets, self._clock.now(), self.period)
+
     async def ask(self, target: AlertTarget, locale: str) -> str | None:
         """Ask ``target`` now, whatever it answered before; return ``None`` or the error code.
 
         ``removed`` when the target is gone. A confirmation there is stays as it is.
         """
-        token = await self._open_question(target, only_due=False)
-        if token is None:
-            return "removed"
-        return await send(self._senders, target, self._writer.question(token, locale))
+        asked = await self._open_question(target, only_due=False)
+        return "removed" if asked is None else await self._send(*asked, locale)
 
     async def ask_again(
         self,
@@ -177,8 +197,7 @@ class RecipientCheck:
     ) -> int:
         """Ask who of ``targets`` is due; return how many questions went out.
 
-        A question that cannot be sent is a system event and is not repeated: the next one comes
-        at the end of the period, and from then on the portal shows the recipient as lapsed.
+        A question that cannot be sent is a system event, and is tried again a day later.
 
         Args:
             targets: The stored targets.
@@ -188,16 +207,20 @@ class RecipientCheck:
         sent = 0
         now = self._clock.now()
         for target in targets:
+            failed = self._failed.get(target.id)
+            if failed is not None and now < failed + _RETRY_AFTER:
+                continue
             if not question_due(target, now, self.period):
                 continue
-            token = await self._open_question(target, only_due=True)
-            if token is None:
+            asked = await self._open_question(target, only_due=True)
+            if asked is None:
                 continue  # removed, or another worker asked it
             locale = locales.get(target.organisation_id, DEFAULT_LOCALE)
-            error = await send(self._senders, target, self._writer.question(token, locale))
+            error = await self._send(*asked, locale)
             if error is None:
                 sent += 1
                 continue
+            self._failed[target.id] = now
             slug = slugs.get(target.organisation_id)
             alert = Alert(QUESTION, AlertLevel.WARNING, QUESTION, slug, None, "", now, now)
             async with self._uow.locked() as tx:
@@ -237,23 +260,35 @@ class RecipientCheck:
             )
         return True
 
-    async def _open_question(self, target: AlertTarget, *, only_due: bool) -> str | None:
-        """Store a new question for ``target`` and return its token; ``None`` when it is gone.
+    async def _send(self, before: AlertTarget, token: str, locale: str) -> str | None:
+        """Send the question that was just stored; on a failure what was there ``before`` counts.
+
+        A message that never left must not end the link of one that arrived, nor count as asked.
+        """
+        error = await send(self._senders, before, self._writer.question(token, locale))
+        if error is not None:
+            async with self._uow.locked() as tx:
+                if await tx.alert_target_by_question(hash_token(token)) is not None:
+                    await tx.save_alert_question(before)
+        return error
+
+    async def _open_question(
+        self, target: AlertTarget, *, only_due: bool
+    ) -> tuple[AlertTarget, str] | None:
+        """Store a new question; return the target as it was and the token, ``None`` if gone.
 
         It reads the target again under the lock, so a confirmation that just came in is kept,
         and with ``only_due`` two workers never ask the same recipient twice.
         """
         now = self._clock.now()
-        token = secrets.token_hex(TOKEN_BYTES)
         async with self._uow.locked() as tx:
             targets = await tx.alert_targets_of(target.organisation_id)
             stored = next((t for t in targets if t.id == target.id), None)
             if stored is None or (only_due and not question_due(stored, now, self.period)):
                 return None
-            await tx.save_alert_question(
-                replace(stored, asked_at=now, question_hash=hash_token(token))
-            )
-        return token
+            asked, token = new_question(stored, now)
+            await tx.save_alert_question(asked)
+        return stored, token
 
     def _still_open(self, target: AlertTarget | None) -> bool:
         """Whether ``target`` can still answer its last question."""
