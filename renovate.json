@@ -98,6 +98,12 @@
       "enabled": true
     },
     {
+      "description": "The Helm chart names no release of its own: the operator fills in image.tag or image.digest, and an empty tag stops the installation with a clear message. Without this rule Renovate pins the empty tag to a digest.",
+      "matchManagers": ["helm-values"],
+      "matchDepNames": ["ghcr.io/3corners-labs/openplanner-public"],
+      "enabled": false
+    },
+    {
       "description": "CI tooling: actions and their pinned digests in one weekly PR, unless a major.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],

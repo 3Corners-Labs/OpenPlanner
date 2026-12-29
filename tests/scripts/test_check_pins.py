@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.check_pins import ROOT, _python_groups, check_lines, check_vendor, files
 
@@ -173,3 +174,16 @@ def test_a_vendored_manifest_no_manager_matches_is_not_tracked(tmp_path: Path) -
 
 def test_the_vendored_manifest_of_this_repository_is_tracked() -> None:
     assert list(check_vendor(ROOT)) == []
+
+
+def test_renovate_leaves_the_release_of_the_helm_chart_to_the_operator() -> None:
+    values = (ROOT / "deploy/helm/openplanner/values.yaml").read_text(encoding="utf-8")
+    image = yaml.safe_load(values)["image"]
+    disabled = [rule for rule in RENOVATE["packageRules"] if rule.get("enabled") is False]
+
+    assert image["tag"] == image["digest"] == ""
+    assert {
+        "matchManagers": ["helm-values"],
+        "matchDepNames": [image["repository"]],
+        "enabled": False,
+    } in [{k: v for k, v in rule.items() if k != "description"} for rule in disabled]
