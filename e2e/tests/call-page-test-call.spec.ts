@@ -164,7 +164,7 @@ test.describe('the organisation\'s instruction (ADR 0136 step 2)', () => {
     await openTestCall(page);
     const origin = new URL(page.url()).origin;
 
-    await expect(section(page).getByRole('heading', { level: 2, name: 'Watch first: how the test call works' })).toBeVisible();
+    await expect(section(page).getByRole('heading', { level: 2, name: 'Watch first: how the trial call works' })).toBeVisible();
     const video = section(page).locator('video');
     await expect(video).toHaveAttribute('controls', '');
     await expect(video).not.toHaveAttribute('autoplay', /.*/);

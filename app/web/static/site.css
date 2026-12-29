@@ -1118,6 +1118,10 @@ a.calendar__day:focus-visible {
 }
 
 /* The organisation's instruction video of the trial call (ADR 0136 step 2, ADR 0164). */
+.call-instruction {
+  margin-block-end: var(--booking-space-l);
+}
+
 .call-instruction video {
   display: block;
   width: 100%;

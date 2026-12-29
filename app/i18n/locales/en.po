@@ -17155,7 +17155,7 @@ msgid "admin.settings.bounds.per_day"
 msgstr "per day"
 
 msgid "callpage.instruction.heading"
-msgstr "Watch first: how the test call works"
+msgstr "Watch first: how the trial call works"
 
 msgid "callpage.instruction.captions"
 msgstr "Captions"
