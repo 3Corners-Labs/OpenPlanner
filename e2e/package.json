@@ -19,7 +19,7 @@
     "allure": "3.34.1",
     "allure-playwright": "3.16.0",
     "chrome-launcher": "1.2.3",
-    "lighthouse": "13.8.0"
+    "lighthouse": "13.9.1"
   },
   "overrides": {
     "glob": "14.0.6",
