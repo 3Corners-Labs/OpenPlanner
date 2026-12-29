@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.configuration_json import document_response
-from app.admin.authz import AdminContext, RequirePermission, can_function
+from app.admin.authz import AdminContext, Proof, RequirePermission, can_function
 from app.admin.configuration_view import (
     DOCUMENT_KEY,
     block_home,
@@ -52,7 +52,14 @@ UPLOAD_FIELDS = ("passphrase",)
 PLAN_TEMPLATE = "admin/configuration_plan.html"
 
 PlatformChange = Annotated[
-    AdminContext, Depends(RequirePermission(Permission.SETTINGS_PLATFORM_MANAGE, fresh=True))
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.SETTINGS_PLATFORM_MANAGE,
+            fresh=True,
+            proof=Proof.EVERYONE,
+        )
+    ),
 ]
 OrganisationView = Annotated[
     AdminContext,
@@ -62,7 +69,10 @@ OrganisationChange = Annotated[
     AdminContext,
     Depends(
         RequirePermission(
-            Permission.SETTINGS_ORGANISATION_MANAGE, organisation_param="org", fresh=True
+            Permission.SETTINGS_ORGANISATION_MANAGE,
+            organisation_param="org",
+            fresh=True,
+            proof=Proof.EVERYONE,
         )
     ),
 ]

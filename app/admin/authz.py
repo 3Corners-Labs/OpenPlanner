@@ -14,6 +14,9 @@ the directory and the role catalogue into grants (ADR 0049), so a renamed or del
 organisation or group, or a changed custom role, takes effect on the next request without a
 new login.
 
+A heavy change (``proof``, ADR 0162 point 5) also needs a login the person really made:
+``ProvenLoginRequired`` sends them to the provider and back to the page they were on.
+
 During maintenance (ADR 0038) every request that is not a GET also passes
 ``decide_in_maintenance``: only the permissions in ``MAINTENANCE_WRITABLE`` and routes declared
 ``maintenance_safe`` go ahead, and only for the superuser. A refusal is logged, audited as
@@ -22,14 +25,22 @@ During maintenance (ADR 0038) every request that is not a GET also passes
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Annotated
+from urllib.parse import quote
 
 import structlog
 from fastapi import Depends, Request
 
 from app.admin.return_to import return_path
-from app.admin.session import current_login, load_login, login_age, reject_session
+from app.admin.session import (
+    current_login,
+    current_session,
+    load_login,
+    login_age,
+    reject_session,
+)
 from app.domain.admin import AdminService, Authorization
 from app.domain.admin_session_service import AdminSessionService
 from app.domain.admin_sessions import SessionPolicy
@@ -38,6 +49,7 @@ from app.domain.authorization import (
     Level,
     Permission,
     Principal,
+    Role,
     Target,
     decide,
     decide_in_maintenance,
@@ -90,6 +102,27 @@ class ReauthRequired(Exception):  # noqa: N818 - control flow, rendered as a red
         """Store where to return after the fresh login."""
         super().__init__(next_path)
         self.next_path = next_path
+
+
+class ProvenLoginRequired(Exception):  # noqa: N818 - control flow, the edge starts a login
+    """A heavy change needs a login the person really made, not one of single sign-on."""
+
+
+class Proof(StrEnum):
+    """For whom a heavy change asks a real login first (ADR 0162 point 5).
+
+    Attributes:
+        EVERYONE: For whoever may make the change.
+        SUPERUSER: For a superuser only: the same change by an organisation's administrator can
+            never touch a superuser's rights.
+    """
+
+    EVERYONE = "everyone"
+    SUPERUSER = "superuser"
+
+    def asks(self, principal: Principal) -> bool:
+        """Whether ``principal`` needs a real login for the change."""
+        return self is Proof.EVERYONE or Role.SUPERUSER in principal.roles
 
 
 @dataclass(frozen=True)
@@ -290,6 +323,8 @@ class RequirePermission:
             held for at least one target.
         fresh: For changes and their forms: the login may be at most
             ``ADMIN_REAUTH_MINUTES`` old, so revoked roles stop working within that time.
+        proof: For a heavy change (ADR 0162 point 5): who must really have logged in within that
+            same time, because single sign-on answers for whoever holds a stolen session.
         maintenance_safe: The route writes nothing but its own report, so the superuser may
             use it during maintenance although its permission is not in
             ``MAINTENANCE_WRITABLE`` (only "Koppeling controleren", ADR 0038).
@@ -302,6 +337,7 @@ class RequirePermission:
         *,
         organisation_param: str | None = None,
         fresh: bool = False,
+        proof: Proof | None = None,
         maintenance_safe: bool = False,
     ) -> None:
         """Store the declaration; it is also read by the route-coverage test."""
@@ -309,6 +345,7 @@ class RequirePermission:
         self.group_param = group_param
         self.organisation_param = organisation_param
         self.fresh = fresh
+        self.proof = proof
         self.maintenance_safe = maintenance_safe
 
     async def __call__(
@@ -323,12 +360,15 @@ class RequirePermission:
             LoginRequired: Without a valid session.
             AccessDenied: When the matrix refuses.
             MaintenanceRefused: When the matrix allows a change but maintenance does not.
+            ProvenLoginRequired: When everything allows it but the person must log in first.
         """
         principal = session_principal(request)
         if principal is None:
             raise LoginRequired
         await _note_activity(request, principal)
-        if self.fresh:
+        # A real login is a recent one too, so nobody is sent to the provider twice.
+        proof = self.proof is not None and self.proof.asks(principal) and proof_required(request)
+        if self.fresh and not proof:
             require_recent_login(request)
         service = admin_service(request)
         if self.group_param is not None:
@@ -368,6 +408,8 @@ class RequirePermission:
             await _scope_to_organisation(service, principal, authorization, locale)
         if request.method not in READ_METHODS:
             await self._check_maintenance(request, principal, authorization.target)
+        if proof and not login_is_proven(request):
+            raise ProvenLoginRequired
         return AdminContext(principal, authorization)
 
     async def _check_maintenance(
@@ -406,3 +448,30 @@ def require_recent_login(request: Request) -> None:
     age = login_age(request, clock.now())
     if age is None or age > limit:
         raise ReauthRequired(return_path(request))
+
+
+def proof_required(request: Request) -> bool:
+    """Whether this installation asks a real login before a heavy change (class B, on)."""
+    required: bool = request.app.state.settings.admin_proven_login_required
+    return required
+
+
+def login_is_proven(request: Request) -> bool:
+    """Whether the person really logged in within the re-login limit (ADR 0162 point 5).
+
+    The moment is that of the question the provider answered with a later ``auth_time``
+    (ADR 0158); a login through single sign-on keeps the old moment, so it proves nothing new.
+    """
+    session = current_session(request)
+    if session is None or session.proven_at is None:
+        return False
+    now: datetime = request.app.state.clock.now()
+    limit = timedelta(minutes=request.app.state.settings.admin_reauth_minutes)
+    return now - session.proven_at <= limit
+
+
+def proof_url(request: Request) -> str | None:
+    """Return where to log in before a heavy change on this page, or ``None`` if not needed."""
+    if not proof_required(request) or login_is_proven(request):
+        return None
+    return f"/admin/login?proof=1&next={quote(return_path(request), safe='/')}"

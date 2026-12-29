@@ -472,6 +472,15 @@ REGISTRY: tuple[SettingSpec, ...] = (
         "Refuse an admin login without a second factor (ADR 0100); on for the bundled Keycloak.",
     ),
     S(
+        "admin_proven_login_required",
+        K.BOOL,
+        True,
+        _B,
+        T.LOGIN,
+        "Ask a real login, not single sign-on, before a heavy change (ADR 0162); off only for a "
+        "provider that sends no auth_time.",
+    ),
+    S(
         "oidc_acr_values",
         K.STRING,
         "mfa",

@@ -45,6 +45,11 @@ The path at the top of every page (**Organisations › organisation**) and on a 
 
 ## Deleting an organisation
 
+**Log in again.** Deleting an organisation asks that you have just really logged in at the identity provider, even
+when you are working in the portal already: somebody with a stolen session cannot do this. The page
+then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
+login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+
 At the bottom of the edit form sits **Delete organisation…**, for the superuser only (the right
 `organisation.delete` is separate from managing organisations). The confirmation page says what
 happens and asks you to type the organisation's name; without a recent login the portal first

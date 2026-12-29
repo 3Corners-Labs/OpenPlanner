@@ -88,6 +88,11 @@ by the alert *Events from the contact center*: then look at the registrations be
 
 ## Alerts to administrators
 
+**Log in again.** A change to the alerts asks that you have just really logged in at the identity provider, even
+when you are working in the portal already: somebody with a stolen session cannot do this. The page
+then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
+login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+
 The addresses and the Webex bot for alerts of the whole platform (updates, certificates, the
 background process, requests of no organisation). They work as for an organisation: see
 [the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of

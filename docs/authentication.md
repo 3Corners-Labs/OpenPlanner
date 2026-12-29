@@ -54,6 +54,12 @@ email address and phone number on the booking page
 `contact_reveals_login_limit` requests the person's sessions end and only a real login counts: the
 provider gets `prompt=login` and `max_age=0` and must send a fresh `auth_time` (ADR 0158).
 
+**A real login before a heavy change (ADR 0162 step 3).** Superusers and other staff changed by a
+superuser, identity providers, log destinations, alert targets and their bot, the configuration
+document, the login mapping, deleting an organisation and access for an API client ask the same real
+login, at most `admin_reauth_minutes` old. `ADMIN_PROVEN_LOGIN_REQUIRED=false` on the host falls back to
+a recent login, for a provider that sends no `auth_time`.
+
 **How strong.** OpenPlanner does not run the authentication factor; the strength is that of the
 IdP's own policy. It can require proof of a second factor: with the second-factor requirement on
 (ADR 0100, `ADMIN_MFA_REQUIRED`, or the policy of a registered provider) a login whose ID token shows

@@ -6,6 +6,11 @@ organisatie → Overzicht → Authenticatie**. Organisatiebeheerders en auditors
 hun eigen organisatie; registreren, wijzigen, aan- en uitzetten en verwijderen is aan de
 superuser en vraagt een recente login.
 
+**Opnieuw inloggen.** Een wijziging op dit scherm vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
+al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
+**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
+is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+
 Zonder eigen provider loggen medewerkers in met een platformaccount. Een eigen provider geeft
 alleen rechten binnen de eigen organisatie: een waarde die een andere organisatie of de
 superuser noemt, wordt geweigerd (ADR 0083). Een organisatie kan er maximaal twee hebben,

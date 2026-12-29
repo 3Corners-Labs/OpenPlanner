@@ -1,6 +1,8 @@
 """Admin routes for the machine API (ADR 0023): switches and API clients, superuser only.
 
-Every route depends on exactly one ``RequirePermission(api_clients.manage, fresh=True)``.
+Every route depends on exactly one ``RequirePermission(api_clients.manage, fresh=True)``. What
+gives a client a way in (create, change, rotate, enable) also needs a real login (ADR 0162
+point 5): a client may export the configuration.
 Changes are POST forms with the Fetch Metadata check. A new or rotated secret is shown once,
 in the response to the POST itself (never in a URL, never cached); afterwards only its expiry
 is visible. ``ApiAccessService`` authorises again, validates and audits.
@@ -23,7 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.admin.authz import AdminContext, RequirePermission
+from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.forms import (
     FormData,
     done_message,
@@ -54,6 +56,11 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 Manage = Annotated[
     AdminContext, Depends(RequirePermission(Permission.API_CLIENTS_MANAGE, fresh=True))
 ]
+GiveAccess = Annotated[
+    AdminContext,
+    Depends(RequirePermission(Permission.API_CLIENTS_MANAGE, fresh=True, proof=Proof.EVERYONE)),
+]
+"""Whatever lets a client in, with the configuration as its widest reach."""
 """The permission of every page and change of the machine API."""
 
 DEFAULT_SECRET_DAYS = 180
@@ -296,14 +303,14 @@ async def save_settings(
 
 
 @router.get("/api/clients/new", response_class=HTMLResponse)
-async def new_client(request: Request, locale: Locale, context: Manage) -> Response:
+async def new_client(request: Request, locale: Locale, context: GiveAccess) -> Response:
     """Show the form for a new client."""
     return await _form_page(request, locale, context, FormData({}, locale.gettext))
 
 
 @router.post("/api/clients", response_class=HTMLResponse)
 async def create_client(
-    request: Request, locale: Locale, _: SameOrigin, context: Manage
+    request: Request, locale: Locale, _: SameOrigin, context: GiveAccess
 ) -> Response:
     """Register a client and show its secret once."""
     form = await read_form(request, locale)
@@ -330,7 +337,7 @@ async def client_detail(
 
 @router.post("/api/clients/{client_id}", response_class=HTMLResponse)
 async def update_client(
-    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: Manage
+    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: GiveAccess
 ) -> Response:
     """Change name and grant; a changed grant revokes the client's tokens."""
     service = api_access(request)
@@ -351,7 +358,7 @@ async def update_client(
 
 @router.post("/api/clients/{client_id}/rotate", response_class=HTMLResponse)
 async def rotate_secret(
-    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: Manage
+    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: GiveAccess
 ) -> Response:
     """Replace the secret and show the new one once."""
     form = await read_form(request, locale)
@@ -368,7 +375,7 @@ async def rotate_secret(
 
 @router.post("/api/clients/{client_id}/enable", response_class=HTMLResponse)
 async def set_enabled(
-    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: Manage
+    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: GiveAccess
 ) -> Response:
     """Switch a client on or off; off revokes its tokens at once."""
     form = await read_form(request, locale)

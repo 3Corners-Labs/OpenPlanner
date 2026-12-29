@@ -18,7 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import Response
 
-from app.admin.authz import AccessDenied, AdminContext, RequirePermission
+from app.admin.authz import AccessDenied, AdminContext, Proof, RequirePermission
 from app.admin.forms import redirect_done
 from app.admin.pages import SameOrigin
 from app.domain.authorization import Permission, scope_for
@@ -27,8 +27,26 @@ from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
-Manage = Annotated[AdminContext, Depends(RequirePermission(Permission.STAFF_MANAGE, fresh=True))]
-Erase = Annotated[AdminContext, Depends(RequirePermission(Permission.STAFF_ERASE, fresh=True))]
+Manage = Annotated[
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.STAFF_MANAGE,
+            fresh=True,
+            proof=Proof.SUPERUSER,
+        )
+    ),
+]
+Erase = Annotated[
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.STAFF_ERASE,
+            fresh=True,
+            proof=Proof.SUPERUSER,
+        )
+    ),
+]
 
 
 def lifecycle_service(request: Request) -> StaffLifecycleService:

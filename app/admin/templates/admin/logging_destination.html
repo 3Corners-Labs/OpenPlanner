@@ -13,6 +13,7 @@
 {% if tested %}<div class="alert alert--success" role="status"><p>{{ tested }}</p></div>{% endif %}
 {% if test_failed %}<div class="alert alert--error" role="alert"><p>{{ test_failed }}</p></div>{% endif %}
 {% include "_error_summary.html" %}
+{% if can("logging.manage") %}{% include "admin/_login_first.html" %}{% endif %}
 {% if view %}
 <section class="card" aria-labelledby="state-heading">
   <h2 id="state-heading">{{ _("admin.logging.state") }}</h2>

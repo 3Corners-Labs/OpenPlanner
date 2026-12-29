@@ -460,6 +460,11 @@ records.
 
 ## Alerts to administrators
 
+**Log in again.** A change to the alerts asks that you have just really logged in at the identity provider, even
+when you are working in the portal already: somebody with a stolen session cannot do this. The page
+then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
+login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+
 Where OpenPlanner sends alerts when something goes wrong with this organisation's connections or
 its groups' tasks: an administrators' email address or a Webex space. Per address you choose
 **From**: all warnings and outages, or outages only. At most ten addresses. **Send a test

@@ -44,6 +44,7 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `DATABASE_POOL_SIZE` | int | `10` | Database connections each `web` and `worker` process keeps open. Tied to the database's own connection limit (ADR 0143). |
 | `OIDC_ISSUER` | url | — | Issuer the IdP announces, when it differs from the discovery URL without its suffix. |
 | `ADMIN_MFA_REQUIRED` | bool | `false` | Refuse an admin login without a second factor (ADR 0100); on for the bundled Keycloak. |
+| `ADMIN_PROVEN_LOGIN_REQUIRED` | bool | `true` | Ask a real login, not single sign-on, before a heavy change (ADR 0162); off only for a provider that sends no auth_time. |
 | `OIDC_ACR_VALUES` | string | `mfa` | acr_values requested at login; an acr from this list counts as proof of MFA (ADR 0100). |
 | `OIDC_MFA_AMR_VALUES` | string | `hwk mfa otp swk` | amr values that count as proof of MFA (RFC 8176), space separated (ADR 0100). |
 | `OIDC_MFA_ACR_VALUES` | string | `""` | acr values that count as proof of MFA; empty: the values asked for (ADR 0100). |

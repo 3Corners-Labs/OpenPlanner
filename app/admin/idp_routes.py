@@ -36,7 +36,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
-from app.admin.authz import AdminContext, RequirePermission
+from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import secret_field
 from app.admin.forms import (
     Field,
@@ -91,7 +91,14 @@ View = Annotated[
     Depends(RequirePermission(Permission.IDENTITY_PROVIDERS_VIEW, organisation_param="org")),
 ]
 Manage = Annotated[
-    AdminContext, Depends(RequirePermission(Permission.IDENTITY_PROVIDERS_MANAGE, fresh=True))
+    AdminContext,
+    Depends(
+        RequirePermission(
+            Permission.IDENTITY_PROVIDERS_MANAGE,
+            fresh=True,
+            proof=Proof.EVERYONE,
+        )
+    ),
 ]
 
 JWKS_PATH = "/admin/jwks.json"

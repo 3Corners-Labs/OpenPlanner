@@ -180,6 +180,20 @@ async def test_a_fresh_login_and_the_logout_go_to_the_session_s_own_provider(
     assert [h for h in routed.idp.login_hints if h] == []
 
 
+async def test_the_login_before_a_heavy_change_asks_a_platform_session_no_address(
+    routed: Site,
+) -> None:
+    """ADR 0162 step 3: who is logged in is known, so only the provider asks something."""
+    await routed.login_through_sso(SUPER)
+
+    again = await routed.client.get("/admin/login", params={"proof": "1", "next": "/admin/logging"})
+    stranger = await routed.browser().client.get("/admin/login", params={"proof": "1"})
+
+    assert goes_to_provider(again)
+    assert routed.idp.fresh[-1] is True
+    assert 'id="identifier"' in stranger.text
+
+
 async def test_the_pages_say_when_the_host_switch_is_off(site: Site) -> None:
     await _route_domain(site)
     await site.login_as(SUPER)

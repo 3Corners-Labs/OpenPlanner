@@ -97,22 +97,25 @@ from app.admin import (
 )
 from app.admin.alert_routes import alert_view
 from app.admin.authz import (
+    READ_METHODS,
     AccessDenied,
     AdminContext,
     LoginRequired,
     MaintenanceRefused,
+    ProvenLoginRequired,
     ReauthRequired,
     RequirePermission,
     admin_service,
     load_principal,
     login_service,
+    proof_required,
     role_service,
     session_policy,
     session_principal,
     session_service,
 )
 from app.admin.delivery_status import paused_addresses
-from app.admin.forms import Field, read_form
+from app.admin.forms import Field, read_form, redirect_done
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.idp_routes import JWKS_PATH
 from app.admin.integration_views import check_view, health_view, installation_of, overview_view
@@ -300,8 +303,12 @@ async def login(
     next: str | None = None,  # noqa: A002
     fresh: bool = False,
     platform: bool = False,
+    proof: bool = False,
 ) -> Response:
     """Send the admin to the identity provider; ``fresh`` for a mapping dry run (§8).
+
+    ``proof`` asks a login the person really makes, before a heavy change (ADR 0162 point 5). A
+    dry run is one too: it saves who becomes a superuser.
 
     When organisation providers route logins (ADR 0083), the page asks for the address first;
     ``platform`` skips that question and goes to the platform provider.
@@ -315,12 +322,26 @@ async def login(
     if own is not None:
         # ADR 0083 point 17: a fresh login of a session goes to the provider it came from.
         key, provider = own
-    elif not fresh and not platform and await idp_routes.service(request).offers_choice():
+    elif (
+        not fresh
+        and not platform
+        and not (proof and current_session(request))  # a platform session: who it is, is known
+        and await idp_routes.service(request).offers_choice()
+    ):
         return _identifier_page(request, locale, safe_next(next))
     else:
         key = PLATFORM
-    fresh = fresh and has_login_trial(request)
-    return await _go_to_provider(request, locale, key, provider, safe_next(next), fresh=fresh)
+    dry_run = fresh and has_login_trial(request)
+    proof = proof or (dry_run and proof_required(request))
+    return await _go_to_provider(
+        request,
+        locale,
+        key,
+        provider,
+        safe_next(next),
+        fresh=dry_run or proof,
+        proof_from=_clock(request).now() if proof else None,
+    )
 
 
 async def _go_to_provider(  # noqa: PLR0913
@@ -333,6 +354,7 @@ async def _go_to_provider(  # noqa: PLR0913
     fresh: bool = False,
     login_hint: str | None = None,
     proof_from: datetime | None = None,
+    unsaved: bool = False,
 ) -> Response:
     """Start a login at ``provider`` and move on to it, or say that it is out of reach.
 
@@ -346,7 +368,7 @@ async def _go_to_provider(  # noqa: PLR0913
         )
     except IdentityError:
         return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
-    save_login_start(request, start, next_url, key, proof_from=proof_from)
+    save_login_start(request, start, next_url, key, proof_from=proof_from, unsaved=unsaved)
     return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
 
 
@@ -414,6 +436,8 @@ async def callback(
     key = pending.get("provider", PLATFORM) if pending else PLATFORM
     provider = await _provider_for(request, key, test)
     trial = pop_login_trial(request, now, max_age)
+    if pending and _proof_from(pending) is None and proof_required(request):
+        trial = None  # ADR 0162: who becomes a superuser is only saved by a real login
     if (
         provider is None
         or pending is None
@@ -480,7 +504,16 @@ async def callback(
         prefix = trial[1].get("oidc_entitlement_prefix", "")
         tried_principal = (await logins.preview(tried, prefix)).principal
         return await _finish_login_trial(request, principal, trial, tried_principal)
-    return RedirectResponse(safe_next(pending.get("next")), status_code=303)
+    return _after_login(pending)
+
+
+def _after_login(pending: dict[str, str]) -> Response:
+    """Return to the page the login was for, and say so when a change was held back for it."""
+    target = safe_next(pending.get("next"))
+    if "unsaved" not in pending:
+        return RedirectResponse(target, status_code=303)
+    page, _, anchor = target.partition("#")
+    return redirect_done(page, "login_first", anchor=anchor)
 
 
 def _proof_from(pending: dict[str, str]) -> datetime | None:
@@ -553,7 +586,7 @@ async def _finish_organisation_login(  # noqa: PLR0913
         proven_at=_proof_from(pending),
     )
     log.info("admin.login", actor=outcome.principal.subject, roles=role_keys(outcome.principal))
-    return RedirectResponse(safe_next(pending.get("next")), status_code=303)
+    return _after_login(pending)
 
 
 async def _finish_test_login(
@@ -922,8 +955,8 @@ def register_admin(app: FastAPI) -> None:
         target = quote(safe_next(next_path), safe="/")
         return RedirectResponse(f"/admin/login?next={target}", status_code=303)
 
-    async def proof_required(request: Request, exc: Exception) -> Response:
-        # ADR 0158: the session has ended, but this request still knows the provider it came from.
+    async def proven_login_required(request: Request, exc: Exception) -> Response:
+        # ADR 0158: the session may have ended; this request still knows the provider it came from.
         locale = resolve_locale(request)
         own = await _session_provider(request)
         key, provider = own if own is not None else (PLATFORM, _identity_provider(request))
@@ -933,11 +966,19 @@ def register_admin(app: FastAPI) -> None:
             )
         asked, target = _clock(request).now(), return_path(request)
         return await _go_to_provider(
-            request, locale, key, provider, target, fresh=True, proof_from=asked
+            request,
+            locale,
+            key,
+            provider,
+            target,
+            fresh=True,
+            proof_from=asked,
+            unsaved=isinstance(exc, ProvenLoginRequired) and request.method not in READ_METHODS,
         )
 
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {
-        LoginProofRequired: proof_required,
+        LoginProofRequired: proven_login_required,
+        ProvenLoginRequired: proven_login_required,
         LoginRequired: login_required,
         AccessDenied: access_denied,
         MaintenanceRefused: maintenance_refused,

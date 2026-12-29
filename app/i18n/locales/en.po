@@ -17579,3 +17579,12 @@ msgstr "The mail server that alerts travel by was changed"
 
 msgid "admin.audit.reason.alert_bot_changed"
 msgstr "The alert bot was replaced or removed"
+
+msgid "admin.login_first.text"
+msgstr "A change here asks you to log in again, even if you are logged in already. Do that first: what you enter now is lost when you log in."
+
+msgid "admin.login_first.action"
+msgstr "Log in again"
+
+msgid "admin.done.login_first"
+msgstr "You have logged in again. Your change has not been made yet. Please make it once more."

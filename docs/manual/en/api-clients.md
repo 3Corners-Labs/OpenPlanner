@@ -78,6 +78,11 @@ chat or ticket. Lost it? Create a new secret.
 
 ## One client
 
+**Log in again.** Creating, changing or switching on a client, or giving it a new secret, asks that you have just really logged in at the identity provider, even
+when you are working in the portal already: somebody with a stolen session cannot do this. The page
+then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
+login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+
 The client's page shows its organisation, whether it is on, until when its secret is valid
 and when it last asked for a token.
 

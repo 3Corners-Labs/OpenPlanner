@@ -1,0 +1,8 @@
+{#- Asks for a real login before a heavy change (ADR 0162 point 5), above the forms that need it, so nothing typed is lost to it. Shows nothing once the person has logged in, except that a change held back for that login still has to be made (``_after_login`` in app/admin/routes.py). -#}
+{% if request.query_params.get("done") == "login_first" %}<div class="alert alert--warning" role="status"><p>{{ _("admin.done.login_first") }}</p></div>{% endif %}
+{% if proof_url %}
+<div class="notice">
+  <p>{{ _("admin.login_first.text") }}</p>
+  <p><a class="button button--secondary" href="{{ proof_url }}">{{ _("admin.login_first.action") }}</a></p>
+</div>
+{% endif %}

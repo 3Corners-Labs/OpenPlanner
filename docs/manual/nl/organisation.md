@@ -47,6 +47,11 @@ Het pad bovenaan elke pagina (**Organisaties › organisatie**) en op de pagina 
 
 ## Organisatie verwijderen
 
+**Opnieuw inloggen.** Een organisatie verwijderen vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
+al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
+**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
+is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+
 Onderaan het bewerkformulier staat **Organisatie verwijderen…**, alleen voor de superuser
 (het recht `organisation.delete` staat los van het beheren van organisaties). De
 bevestigingspagina zegt wat er gebeurt en vraagt u de naam van de organisatie over te typen;

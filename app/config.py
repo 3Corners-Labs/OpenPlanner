@@ -591,6 +591,10 @@ class Settings(BaseSettings):
     # default: the bundled Keycloak sets it on; another provider turns it on once the IdP team
     # has named its amr/acr values. The IdP owns the MFA itself.
     admin_mfa_required: bool = False
+    # ADR 0162 step 3: a heavy change (superusers, identity providers, log destinations, alert
+    # targets, the configuration document) asks the person to really log in first. Class B: the
+    # way out for a provider that sends no ``auth_time``; never a portal setting.
+    admin_proven_login_required: bool = True
     # ``acr_values`` asked for at login (space separated).
     oidc_acr_values: str = "mfa"
     # Values that count as proof (space separated). amr: RFC 8176. acr: empty means the values

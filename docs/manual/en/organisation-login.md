@@ -6,6 +6,11 @@ in with, and lets the superuser register one. Open it through **Organisations â†
 organisation; registering, changing, switching on or off and removing is the superuser's and
 needs a recent login.
 
+**Log in again.** A change on this screen asks that you have just really logged in at the identity provider, even
+when you are working in the portal already: somebody with a stolen session cannot do this. The page
+then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
+login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+
 Without a provider of its own, staff log in with a platform account. An organisation's own
 provider grants rights inside its own organisation only: a value naming another organisation
 or the superuser is refused (ADR 0083). An organisation may have at most two, so a move from

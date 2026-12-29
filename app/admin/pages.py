@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse
 
-from app.admin.authz import can_function, overview_layout, session_principal
+from app.admin.authz import can_function, overview_layout, proof_url, session_principal
 from app.admin.forms import Field, moment_label
 from app.admin.frozen_forms import freeze_forms, writable_in_maintenance
 from app.admin.return_to import page_path
@@ -498,6 +498,8 @@ def page(
             "bottom_bar": bar,
             "bottom_more": more,
             "can": can,
+            # Where to really log in before a heavy change, or ``None`` (``_login_first.html``).
+            "proof_url": proof_url(request),
             "role_labels": role_labels(principal, locale),
             "theme": theme,
             "themes": theme_options(locale, theme),

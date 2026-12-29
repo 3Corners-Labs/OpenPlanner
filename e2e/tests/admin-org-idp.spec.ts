@@ -12,7 +12,7 @@
 import { expect, test } from '@playwright/test';
 
 import { expectNoAxeViolations } from '../helpers';
-import { expectForbidden, loginAs, loginByAddress, requireKeycloak } from '../keycloak';
+import { expectForbidden, loginAgain, loginAs, loginByAddress, requireKeycloak } from '../keycloak';
 
 requireKeycloak();
 test.describe.configure({ mode: 'serial' });
@@ -23,6 +23,7 @@ const PROVIDER = '/admin/organisations/andere/login/andere-idp';
 
 test('the superuser registers the provider of andere and verifies its domain', async ({ page }) => {
   await loginAs(page, 'super', '/admin/organisations/andere/login/new');
+  await loginAgain(page); // a heavy change: single sign-on is not enough (ADR 0162)
   await page.locator('#key').fill('andere-idp');
   await page.locator('#name').fill('Andere acme');
   await page
@@ -66,6 +67,13 @@ test('an address outside the provider domain is refused', async ({ page }) => {
 
 test('the superuser removes the provider again', async ({ page }) => {
   await loginAs(page, 'super', PROVIDER);
+  // The page asks for the login first, with a button; the change is there once it is made.
+  const again = page.getByRole('link', { name: 'Opnieuw inloggen' });
+  await expectNoAxeViolations(page);
+  await again.click();
+  await loginAgain(page);
+  await expect(page).toHaveURL(new RegExp(`${PROVIDER}$`));
+  await expect(again).toHaveCount(0);
   await page.getByRole('button', { name: 'Verwijderen', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/organisations\/andere\/login\?done=removed/);
   await page.context().clearCookies();

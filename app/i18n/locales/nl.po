@@ -17592,3 +17592,12 @@ msgstr "De mailserver waarlangs meldingen gaan is gewijzigd"
 
 msgid "admin.audit.reason.alert_bot_changed"
 msgstr "De meldingsbot is vervangen of verwijderd"
+
+msgid "admin.login_first.text"
+msgstr "Een wijziging hier vraagt dat u opnieuw inlogt, ook als u al bent ingelogd. Doe dat eerst: wat u nu invult, gaat bij het inloggen verloren."
+
+msgid "admin.login_first.action"
+msgstr "Opnieuw inloggen"
+
+msgid "admin.done.login_first"
+msgstr "U bent opnieuw ingelogd. Uw wijziging is nog niet uitgevoerd. Doe die nu nog een keer."

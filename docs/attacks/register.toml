@@ -305,10 +305,11 @@ id = "steal-login"
 actor = "outsider"
 goal = "Work as a member of staff"
 how = "Bought or guessed passwords, a stolen session cookie, tiring somebody with approval requests"
-stopped = "Login only at the identity provider, sessions expire and can be ended, a recent login for changes. The second factor is a setting of the provider"
+stopped = "Login only at the identity provider, sessions expire and can be ended, a recent login for changes and a real one for heavy changes. The second factor is a setting of the provider"
 seen = "Logins and refusals are in the audit log; sessions are listed per person"
 checks = [
   "tests/domain/test_admin_sessions.py",
+  "tests/admin/test_heavy_changes.py",
   "tests/adapters/test_oidc.py",
   "tests/admin/test_authorization_matrix.py",
 ]

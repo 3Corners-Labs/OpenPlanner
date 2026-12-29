@@ -1,9 +1,10 @@
 # 0162. Weakening a protection is never silent, and who approves a heavy change
 
 Status: accepted (2026-12-28), requested by the product owner in the conversation of 2026-12-28.
-Partly built: steps 0 to 2; steps 3 and 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
+Partly built: steps 0 to 3; step 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
 destinations) and ADR 0156 (signals). Reopens decision B5 of ADR 0039 and point 9 of ADR 0100 (no
-second approver, no step-up per action), which stay in force until steps 3 and 4 are built.
+second approver, no step-up per action): the step-up is built in step 3, no second approver stays
+in force until step 4 is built.
 
 ## Context
 
@@ -74,6 +75,18 @@ Three facts limit what software can do here:
    providers, log destinations, alert targets and the export of the configuration, the provider is
    asked to log the person in anew (`prompt=login`, `max_age=0`, as ADR 0158 does), because a live
    single sign-on session otherwise answers by itself.
+   How it is built (`Proof` in `app/admin/authz.py`):
+   - The provider's `auth_time` must lie after the question. The login then counts for these changes
+     for `admin_reauth_minutes`, in that session only. An ordinary login in between extends nothing.
+   - Every way to the same result asks it too: reading in a configuration document, deleting an
+     organisation (its alert targets and providers go with it), the login mapping that says who is a
+     superuser, the bot of the alerts, and giving an API client access, because a client can
+     export the configuration.
+   - For staff, a *superuser* is asked at every change of a person's account or rights. An
+     organisation's administrator is not: they can never touch a superuser.
+   - The page asks before the form is filled in. A change that comes too early is not made, and the
+     page says so after the login.
+   - Who may not make the change is refused as before, and not sent to log in.
 6. **Two modes of approval, step 4.** An installation chooses one, and the log always says which:
    - *Two people:* the change waits for another superuser. The same account is refused, and so is
      another account with the same email address. That two accounts are two people is a promise of
@@ -93,7 +106,15 @@ its settings (the waiting time, the mode) in the pull request that builds it. St
 |---|---|---|---|---|---|
 | `alert_recipient_confirm_days` | C platform | 180 | 30–365 | `settings.platform.manage` | How many days a recipient's confirmation counts before it is asked again. |
 
-**Fixed on purpose:** which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
+Step 3:
+
+| Key | Class | Default | Bounds | Permission | Meaning |
+|---|---|---|---|---|---|
+| `ADMIN_PROVEN_LOGIN_REQUIRED` | B deployment | `true` | bool | environment | Ask a real login before a heavy change. Class B because it switches a protection off, and because it is the way out for a provider that sends no `auth_time`: its administrators could not make these changes at all. |
+
+How long the login counts is the setting there was, `admin_reauth_minutes` (class C, 60, 5–60).
+
+**Fixed on purpose:** which changes are heavy;  which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
 out would switch a protection off, and that is never a portal setting (ADR 0042). Also fixed: that
 two confirmed recipients are needed, and that a question is open for a tenth of the period, which
 follows the setting.
@@ -105,7 +126,7 @@ follows the setting.
 | 0 | ADR accepted | #1299 | merged |
 | 1 | The signal `protection.weakened` for log destinations, alert targets, the alerts' bot and mail server; a last message to who loses the alerts | #1299 | merged |
 | 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | #1308 | merged |
-| 3 | A real login before a heavy change | | planned |
+| 3 | A real login before a heavy change | #PRNUM | merged |
 | 4 | Two modes of approval: two people, or one administrator with a waiting period | | planned |
 
 ## Consequences
@@ -128,5 +149,12 @@ follows the setting.
   one message for a rare change, and the price of having no gap.
 - The waiting period helps against a stolen account, because its owner can stop the change. It does
   not help against the only administrator; there only a log outside their reach does.
+- Step 3 stops a stolen session and an unlocked laptop, not an administrator with bad intentions:
+  they simply log in. It also does not stop somebody who takes over the session within
+  `admin_reauth_minutes` after that login.
+- A provider that sends a new `auth_time` without asking anything defeats it. The go-live check in
+  the runbook looks at this once per provider.
+- Not asked: an ordinary setting, a custom role (it can never hold a superuser's rights) and the
+  mail server of the alerts, where the signal and the last message of step 1 apply.
 - Step 2 adds three nullable columns to `alert_targets` (migration 0137). They are state: a
   configuration document does not carry them, so an address it adds must confirm. No new dependency.
