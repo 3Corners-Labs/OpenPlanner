@@ -153,7 +153,7 @@ get() { curl -fsS --max-time 5 "$1"; }
 # Wait until URL answers with a body that contains TEXT, or fail after SECONDS.
 wait_for() {
   local url=$1 text=$2 seconds=$3 waited=0
-  until get "$url" 2>/dev/null | grep -qF "$text"; do
+  until grep -qF "$text" <<<"$(get "$url" 2>/dev/null)"; do
     waited=$((waited + 2))
     [ "$waited" -le "$seconds" ] || return 1
     sleep 2
@@ -346,7 +346,7 @@ doctor_checks() {
     pass build "$IMAGE $(state IMAGE_ID | cut -c1-19), built from $(state BUILT_FROM_COMMIT | cut -c1-12) (local changes: $(state BUILT_WITH_LOCAL_CHANGES)); its files are unchanged since"
   fi
 
-  if get "http://127.0.0.1:$WEB_PORT/g/demo" 2>/dev/null | grep -qF "$DEMO_NAME"; then
+  if grep -qF "$DEMO_NAME" <<<"$(get "http://127.0.0.1:$WEB_PORT/g/demo" 2>/dev/null)"; then
     pass demo "/g/demo shows \"$DEMO_NAME\""
   else
     bad demo "/g/demo does not show \"$DEMO_NAME\"; is the demo seeded?"

@@ -221,9 +221,9 @@ async def apply_document(
             settings_version=1,
         )
         if plan.ok and not whole_apply:
-            for planned in plan.changes:
-                writer = {**GROUP_WRITERS, **CLIENT_WRITERS}[planned.kind]
-                await writer(session, None, planned)
+            for change in plan.changes:
+                writer = {**GROUP_WRITERS, **CLIENT_WRITERS}[change.kind]
+                await writer(session, None, change)
     if plan.ok and whole_apply:
         async with SqlUnitOfWork(engine, SecretBox(b"a" * 32)).locked() as tx:
             await tx.apply_configuration(plan.changes)

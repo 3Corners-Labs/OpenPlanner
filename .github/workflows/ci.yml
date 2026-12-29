@@ -394,7 +394,7 @@ jobs:
       # depend on apt mirrors (`playwright install --with-deps` timed out on them). The tag must
       # match the @playwright/test version in e2e/package.json; Renovate updates both together.
       # renovate: datasource=docker depName=mcr.microsoft.com/playwright
-      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.64.1-noble
+      PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.66.1-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/e2e-stack

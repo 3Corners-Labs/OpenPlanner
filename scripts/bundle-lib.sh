@@ -60,7 +60,7 @@ bundle_signed() {
 # (GNU tar --occurrence, bsdtar -q), so a multi-gigabyte archive is not read to its end.
 bundle_extract_head() {
   local stop=-q
-  tar --version 2>/dev/null | grep -q GNU && stop=--occurrence=1
+  grep -q GNU <<<"$(tar --version 2>/dev/null)" && stop=--occurrence=1
   tar -xf "$1" -C "$2" --no-same-owner --no-same-permissions "$stop" "${BUNDLE_HEAD[@]}" 2>/dev/null
 }
 

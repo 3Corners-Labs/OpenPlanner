@@ -93,11 +93,11 @@ pinned_proxy() { sed -n 's/^OPENPLANNER_PROXY_IMAGE=//p' "$PIN_FILE"; }
 # (ADR 0064); an older pin file only has the profile.
 tls_on() {
   [[ $(sed -n 's/^OPENPLANNER_TLS=//p' "$PIN_FILE") == 1 ]] \
-    || sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE" | grep -qw tls
+    || grep -qw tls <<<"$(sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE")"
 }
 # Whether the bundled provider runs on its own PostgreSQL (ADR 0106 point 4): the installer
 # records the profile in the pin file. Its dump is part of the rollback copy.
-idp_db_on() { sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE" | tr ',' '\n' | grep -qx idp-db; }
+idp_db_on() { grep -qx idp-db <<<"$(sed -n 's/^COMPOSE_PROFILES=//p' "$PIN_FILE" | tr ',' '\n')"; }
 # The services an update or restore (re)starts: set in main, once the pin file is known.
 SERVICES=(web worker)
 PROXY=0
@@ -228,8 +228,9 @@ resolve() { # resolve IMAGE VERSION: pull the release image and print its digest
     return 0
   fi
   docker pull -q "$1:$2" >/dev/null 2>&1 || return 1
-  docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$1:$2" \
-    | grep -m1 "^$1@sha256:"
+  local digests
+  digests=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$1:$2") || return 1
+  grep -m1 "^$1@sha256:" <<<"$digests"
 }
 
 verified() { # verified DIGEST: signed by this repository's release workflow (ADR 0006)
