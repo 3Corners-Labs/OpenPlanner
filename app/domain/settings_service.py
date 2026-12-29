@@ -17,22 +17,24 @@ Webex and updates follow with their secrets (step 6), the login mapping with its
 (step 7).
 """
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
 from enum import Enum
 
 from app.domain.admin import AdminService, require
 from app.domain.alert_farewell import Farewell, Held
+from app.domain.alert_model import AlertTarget
 from app.domain.alerts import mail_targets
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Role, Scope, scope_for
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import MODE_KEY, ApprovalMode, HeldKind, has_second, loosens
 from app.domain.login_domains import record_suffix_move, suffix_conflicts
 from app.domain.login_mapping import LOGIN_KEYS, validate_mapping
 from app.domain.organisations import organisation_by_slug
 from app.domain.platform_settings import usable
 from app.domain.ports import Clock, Transaction, UnitOfWork
-from app.domain.protection_watch import ALERT_MAIL, weakened
+from app.domain.protection_watch import ALERT_MAIL, APPROVAL, weakened
 from app.domain.scheduling import Organisation
 from app.domain.secret_shape import acceptable
 from app.domain.settings_registry import (
@@ -47,6 +49,7 @@ from app.domain.settings_registry import (
     is_mail_route,
     parse_rate,
 )
+from app.domain.staff import StaffFilter
 
 CLI_ACTOR = "system:cli"
 """The actor of changes made on the host (ADR 0042 §10)."""
@@ -191,6 +194,8 @@ class SettingsService:
             then refused as invalid (ADR 0067).
         farewell: Tells who gets alerts through the platform's mail server that it changes (ADR
             0162), read at each change; the host command has no senders and passes none.
+        confirmed: Whether a recipient of these alert targets confirmed that the alerts arrive,
+            for the choice of one administrator (ADR 0162 step 4).
     """
 
     def __init__(
@@ -205,6 +210,7 @@ class SettingsService:
         environment_value: Callable[[str], object] = lambda _: None,
         production: bool = False,
         farewell: Callable[[], Farewell | None] = lambda: None,
+        confirmed: Callable[[Sequence[AlertTarget]], bool] = lambda _: False,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
@@ -215,30 +221,71 @@ class SettingsService:
         self._environment_value = environment_value
         self._production = production
         self._farewell = farewell
+        self._confirmed = confirmed
         self._organisation_combination = organisation_combination or (
             lambda _, proposed: combination(proposed)
         )
 
     # --- superuser -----------------------------------------------------------------------
 
+    async def waits_as(self, wanted: Iterable[tuple[str, str | None]]) -> HeldKind | None:
+        """Return the heavy change a form of settings is, or ``None`` (ADR 0162 step 4).
+
+        Each item is a key and its text, or ``None`` to use the default. The text is read as
+        ``change`` reads it, so another spelling of the same value is the same change. A form
+        with a text that ``change`` refuses does not wait: it is refused at once.
+        """
+        async with self._uow.read() as tx:
+            stored = await tx.platform_settings()
+        found: list[HeldKind | None] = []
+        for key, raw in wanted:
+            if key not in BY_KEY:
+                continue
+            try:
+                new = self.wanted(key, raw)
+            except DomainError:
+                return None
+            found.append(self._heavy(stored, key, new))
+        return next((kind for kind in found if kind is not None), None)
+
+    def wanted(self, key: str, raw: str | None) -> object:
+        """Return the value that ``raw`` stands for; ``None`` is the value without a portal value.
+
+        Raises:
+            DomainError: ``setting_invalid``.
+        """
+        return self._fallback(key) if raw is None else parse(BY_KEY[key], raw)
+
     async def change(
-        self, principal: Principal, key: str, raw: str, *, hours: int | None = None
+        self,
+        principal: Principal,
+        key: str,
+        raw: str,
+        *,
+        hours: int | None = None,
+        approved: bool = False,
     ) -> None:
         """Change a setting in the portal; ``hours`` is the expiry of ``LOG_LEVEL``.
 
         Raises:
             DomainError: ``not_permitted``, ``setting_not_editable``, ``setting_locked``,
-                ``setting_invalid``, ``setting_expiry`` or ``setting_combination``.
+                ``setting_invalid``, ``setting_expiry``, ``setting_combination`` or
+                ``approval_required`` (``waits_as``, and not ``approved``).
         """
-        await self.change_all(principal, [(key, raw, hours)])
+        await self.change_all(principal, [(key, raw, hours)], approved=approved)
 
     async def change_all(
-        self, principal: Principal, wanted: Sequence[tuple[str, str, int | None]]
+        self,
+        principal: Principal,
+        wanted: Sequence[tuple[str, str, int | None]],
+        *,
+        approved: bool = False,
     ) -> None:
         """Change the settings of one form, each a key, its text and its hours, in this order.
 
-        The first refusal stops; what came before it stays. Who gets alerts through a mail server
-        that moves is told once, by the server from before the first change.
+        The first refusal stops; what came before it stays. Who
+        gets alerts through a mail server that moves is told once, by the server from before the
+        first change. ``approved`` says that a form that ``waits_as`` a heavy change waited for it.
 
         Raises:
             DomainError: As ``change``.
@@ -249,7 +296,9 @@ class SettingsService:
         try:
             for key, raw, hours in wanted:
                 try:
-                    other = await self._change(principal.subject, key, raw, hours)
+                    other = await self._change(
+                        principal.subject, key, raw, hours, approved=approved
+                    )
                 except DomainError as error:
                     await self._refused(principal.subject, error, f"set:{_known(key)}")
                     raise
@@ -258,17 +307,17 @@ class SettingsService:
             if moved:
                 await self._tell(held)
 
-    async def reset(self, principal: Principal, key: str) -> bool:
+    async def reset(self, principal: Principal, key: str, *, approved: bool = False) -> bool:
         """Remove the portal value, so the default applies; return whether there was one.
 
         Raises:
-            DomainError: ``not_permitted``, ``setting_not_editable``, ``setting_locked`` or
-                ``setting_combination``.
+            DomainError: ``not_permitted``, ``setting_not_editable``, ``setting_locked``,
+                ``setting_combination`` or ``approval_required``, as ``change``.
         """
         require(await self._admin.authorize(principal, _PERMISSION))
         held = await self._hold(key)
         try:
-            done = await self._reset(principal.subject, key)
+            done = await self._reset(principal.subject, key, approved=approved)
         except DomainError as error:
             await self._refused(principal.subject, error, f"reset:{_known(key)}")
             raise
@@ -459,20 +508,29 @@ class SettingsService:
         return spec
 
     async def _change(
-        self, actor: str, key: str, raw: str, hours: int | None, *, host: bool = False
+        self,
+        actor: str,
+        key: str,
+        raw: str,
+        hours: int | None,
+        *,
+        host: bool = False,
+        approved: bool = False,
     ) -> bool:
         """Validate and store one value, then audit it; return whether it is another value."""
         spec = self._spec(key, host=host)
         value = parse(spec, raw)
         if not spec.secret and not usable(spec, value, production=self._production):
             raise DomainError(ErrorCode.SETTING_INVALID, key)
+        free = host or approved
         now = self._clock.now()
         expires = self._expiry(spec, hours, now)
         if spec.secret:
-            await self._seal(actor, spec, str(value), "set")
+            await self._seal(actor, spec, str(value), "set", free=free)
             return True
         async with self._uow.locked() as tx:
             stored = await tx.platform_settings()
+            self._check_approved(stored, key, value, free=free)
             if value == TRACE_LEVEL and expires is not None:
                 cap = self._trace_cap(stored)
                 if expires > now + timedelta(hours=cap):
@@ -485,22 +543,29 @@ class SettingsService:
                 # ADR 0106 point 9: the suffix never overlaps an organisation's login domain.
                 raise DomainError(ErrorCode.IDP_DOMAIN_TAKEN, key)
             old = stored.get(key, spec.default)
+            if not host:
+                await self._check_choice(tx, actor, key, old, value)
             await tx.save_platform_setting(key, value, now, expires)
             await _suffix_moved(tx, key, old, value, now)
             await tx.bump_settings_version()
             await _audit(tx, now, actor, f"set:{key}:{_text(old)}->{_text(value)}")
             if old != value:
                 await _mail_moved(tx, now, actor, key)
+                await _approval_moved(tx, now, actor, key, old, value)
         return bool(old != value)
 
-    async def _seal(self, actor: str, spec: SettingSpec, value: str, verb: str) -> None:
+    async def _seal(
+        self, actor: str, spec: SettingSpec, value: str, verb: str, *, free: bool = True
+    ) -> None:
         """Seal one secret and audit that it was set, never its value.
 
         Raises:
-            DomainError: ``setting_no_key`` without ``SETTINGS_ENCRYPTION_KEY``.
+            DomainError: ``setting_no_key`` without ``SETTINGS_ENCRYPTION_KEY``, or
+                ``approval_required``.
         """
         now = self._clock.now()
         async with self._uow.locked() as tx:
+            self._check_approved(await tx.platform_settings(), spec.key, value, free=free)
             if not await tx.secrets_available():
                 raise DomainError(ErrorCode.SETTING_NO_KEY, spec.key)
             await tx.save_platform_secret(spec.key, value, now)
@@ -509,10 +574,14 @@ class SettingsService:
             if verb == "set":
                 await _mail_moved(tx, now, actor, spec.key)
 
-    async def _reset(self, actor: str, key: str, *, host: bool = False) -> _Reset:
+    async def _reset(
+        self, actor: str, key: str, *, host: bool = False, approved: bool = False
+    ) -> _Reset:
         """Remove the stored value of ``key``, then audit it."""
-        if self._spec(key, host=host).secret:
-            return await self._reset_secret(actor, key)
+        spec = self._spec(key, host=host)
+        free = host or approved
+        if spec.secret:
+            return await self._reset_secret(actor, key, free=free)
         now = self._clock.now()
         async with self._uow.locked() as tx:
             stored = await tx.platform_settings()
@@ -520,21 +589,89 @@ class SettingsService:
                 return _Reset.NOTHING
             if self._combination({k: v for k, v in stored.items() if k != key}):
                 raise DomainError(ErrorCode.SETTING_COMBINATION, key)
+            fallback = self._fallback(key)
+            self._check_approved(stored, key, fallback, free=free)
+            if not host:
+                await self._check_choice(tx, actor, key, stored[key], fallback)
             await tx.delete_platform_setting(key)
-            set_there = self._environment_value(key)
-            fallback = BY_KEY[key].default if set_there is None else set_there
             await _suffix_moved(tx, key, stored[key], fallback, now)
             await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
             changed = stored[key] != fallback
             if changed:
                 await _mail_moved(tx, now, actor, key)
+                await _approval_moved(tx, now, actor, key, stored[key], fallback)
             await tx.bump_settings_version()
         return _Reset.CHANGED if changed else _Reset.SAME
 
-    async def _reset_secret(self, actor: str, key: str) -> _Reset:
+    def _fallback(self, key: str) -> object:
+        """Return the value of a key without a portal value: the environment's, or the default."""
+        value = self._environment_value(key)
+        return BY_KEY[key].default if value is None else value
+
+    def _heavy(self, stored: Mapping[str, object], key: str, new: object) -> HeldKind | None:
+        """Return the heavy change that ``new`` is, while the installation has an approval.
+
+        The mail server is one: the messages that a change waits travel by it, so whoever moves
+        it decides whether they arrive. So is the first one: it can follow one that was removed.
+        """
+
+        def now(name: str) -> object:
+            if name in self._locked():
+                return self._fallback(name)
+            return stored.get(name, self._fallback(name))
+
+        if now(MODE_KEY) == ApprovalMode.NONE:
+            return None
+        if loosens(key, now(key), new):
+            return HeldKind.APPROVAL_LOOSEN
+        moves = is_mail_route(key) and (BY_KEY[key].secret or now(key) != new)
+        return HeldKind.MAIL_SERVER_CHANGE if moves else None
+
+    def _check_approved(
+        self, stored: Mapping[str, object], key: str, new: object, *, free: bool
+    ) -> None:
+        """Refuse a change that needs an approval and did not get one, whatever the route did.
+
+        It runs inside the write lock, so a choice of who approves that was just made counts.
+        ``free`` is a change that was approved, or one from the host.
+
+        Raises:
+            DomainError: ``approval_required``.
+        """
+        if not free and self._heavy(stored, key, new) is not None:
+            raise DomainError(ErrorCode.APPROVAL_REQUIRED, key)
+
+    async def _check_choice(
+        self, tx: Transaction, actor: str, key: str, old: object, new: object
+    ) -> None:
+        """Refuse a choice of who approves that leaves nobody who can, or that ends it.
+
+        Switching a protection off is never the portal's (ADR 0042); the host does that. Two
+        people need a second superuser with another known address; one administrator needs a
+        recipient who confirmed, because the waiting time starts when one was told.
+
+        Raises:
+            DomainError: ``approval_not_off``, ``setting_no_key``, ``approval_needs_second`` or
+                ``approval_needs_recipient``.
+        """
+        if key != MODE_KEY or old == new:
+            return
+        if new == ApprovalMode.NONE:
+            raise DomainError(ErrorCode.APPROVAL_NOT_OFF, key)
+        if not await tx.secrets_available():  # what waits is sealed
+            raise DomainError(ErrorCode.SETTING_NO_KEY, key)
+        if new == ApprovalMode.TWO_PEOPLE:
+            staff = await tx.list_staff(Scope(everything=True), StaffFilter(role=Role.SUPERUSER))
+            if not has_second(staff, actor):
+                raise DomainError(ErrorCode.APPROVAL_NEEDS_SECOND, key)
+        elif not self._confirmed(await tx.alert_targets_of(None)):
+            raise DomainError(ErrorCode.APPROVAL_NEEDS_RECIPIENT, key)
+
+    async def _reset_secret(self, actor: str, key: str, *, free: bool) -> _Reset:
         """Remove a sealed portal secret, then audit it without a value."""
         now = self._clock.now()
         async with self._uow.locked() as tx:
+            self._check_approved(await tx.platform_settings(), key, None, free=free)
             if not await tx.delete_platform_secret(key):
                 return _Reset.NOTHING
             await _audit(tx, now, actor, f"reset:{key}:secret")
@@ -650,6 +787,14 @@ async def _mail_moved(tx: Transaction, now: datetime, actor: str, key: str) -> N
     """Raise the signal when a changed setting moves the mail server that alerts travel by."""
     if is_mail_route(key) and await mail_targets(tx, None):
         await tx.add_audit_event(weakened(now, actor, ALERT_MAIL, f"mail_server.{key}"))
+
+
+async def _approval_moved(
+    tx: Transaction, now: datetime, actor: str, key: str, old: object, new: object
+) -> None:
+    """Raise the signal when a heavy change gets through more easily from now on (ADR 0162)."""
+    if loosens(key, old, new) or (key == MODE_KEY and new == ApprovalMode.NONE):
+        await tx.add_audit_event(weakened(now, actor, APPROVAL, f"{key}.{_text(new)}"))
 
 
 async def _audit(

@@ -2,6 +2,7 @@
   "admin",
   "agent_docs",
   "alert",
+  "approval",
   "audit",
   "authz",
   "book",

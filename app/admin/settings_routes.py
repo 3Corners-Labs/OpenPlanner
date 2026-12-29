@@ -52,7 +52,7 @@ The block *Configuration package* carries the JSON document (ADR 0099, see
 from the form and never echoed, logged or stored.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated
@@ -66,6 +66,8 @@ from app.adapters.live_settings import LiveSettings
 from app.adapters.settings_report import SettingState
 from app.admin.address_view import address_view
 from app.admin.alert_routes import alert_service
+from app.admin.approval_gate import approved_change, wait_for_approval
+from app.admin.approval_routes import approval_sentence
 from app.admin.authz import (
     AdminContext,
     RequirePermission,
@@ -87,6 +89,7 @@ from app.config import Settings
 from app.domain.authorization import Permission
 from app.domain.configuration_document import Scope
 from app.domain.errors import DomainError
+from app.domain.held_changes import MODE_KEY, WAIT_KEY, HeldKind, Line
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.key_rotation import RotationStatus
 from app.domain.log_destination_service import LogDestinationService
@@ -114,6 +117,7 @@ from app.web.locale import RequestLocale
 from app.web.navigation import screen, topic_anchor
 from app.web.protection import RejectedRequest
 from app.web.settings_labels import (
+    CHOICE_LABELS,
     CLASS_LABELS,
     PROBLEM_LABELS,
     SETTING_LABELS,
@@ -191,7 +195,7 @@ class SettingRow:
     key: str = ""
     editable: bool = False
     input: str = ""
-    choices: tuple[str, ...] = ()
+    choices: tuple[tuple[str, str], ...] = ()
     from_portal: bool = False
     expires: bool = False
     error: str | None = None
@@ -346,6 +350,13 @@ async def try_login_mapping(
         return await render_tab(
             request, locale, context, Tab.VALUES, (error.field or "", error), 422
         )
+    current = request.app.state.live_settings.settings
+    lines = [
+        Line(SETTING_LABELS[key], str(value), str(getattr(current, key)))
+        for key, value in values.items()
+        if str(value) != str(getattr(current, key))
+    ]
+    await wait_for_approval(request, context, HeldKind.LOGIN_MAPPING_CHANGE, lines)
     save_login_trial(request, context.principal.subject, values, request.app.state.clock.now())
     return RedirectResponse(f"/admin/login?next={VALUES_URL}&fresh=1", status_code=303)
 
@@ -369,8 +380,9 @@ async def change_topic(
         hours = _hours(form.text("hours")) if spec.key == LOG_LEVEL else None
         wanted.append((spec.key, raw, hours))
     _limit_needs_proof(request, *(key for key, _raw, _until in wanted))
+    approved = await _settings_wait(request, context, [(k, raw) for k, raw, _until in wanted])
     try:
-        await _service(request).change_all(context.principal, wanted)
+        await _service(request).change_all(context.principal, wanted, approved=approved)
     except DomainError as error:
         raise_refusal(error)
         key = error.field or wanted[0][0]
@@ -393,11 +405,14 @@ async def change_setting(
     if value is None:
         return redirect_done(_home(key), "unchanged", anchor=_anchor(key))  # write-only: kept
     hours = _hours(form.text("hours"))
+    approved = await _settings_wait(request, context, [(key, value)])
     try:
         if key == SOURCE_KEY:  # ADR 0070: `own` needs an upload, and the proxy is told at once
             await (await certificate_source(request)).choose(context.principal, value)
         else:
-            await _service(request).change(context.principal, key, value, hours=hours)
+            await _service(request).change(
+                context.principal, key, value, hours=hours, approved=approved
+            )
     except DomainError as error:
         raise_refusal(error)
         return await render_tab(request, locale, context, _tab(key), (key, error), 422)
@@ -410,8 +425,9 @@ async def reset_setting(
 ) -> Response:
     """Remove the portal value, so the default (or the environment) applies again."""
     _limit_needs_proof(request, key)
+    approved = await _settings_wait(request, context, [(key, None)])
     try:
-        await _service(request).reset(context.principal, key)
+        await _service(request).reset(context.principal, key, approved=approved)
     except DomainError as error:
         raise_refusal(error)
         return await render_tab(request, locale, context, _tab(key), (key, error), 409)
@@ -463,12 +479,48 @@ async def adopt_setting(
 
 
 def _limit_needs_proof(request: Request, *keys: str) -> None:
-    """Ask a real login before the limit changes that such a login is measured against.
+    """Ask a real login before what protects the heavy changes changes itself.
 
-    Raising it would let an old one count again (ADR 0162 point 5).
+    Raising the limit would let an old login count again (ADR 0162 point 5); the other two say
+    who approves (point 6).
     """
-    if PROOF_LIMIT in keys:
+    if not {PROOF_LIMIT, MODE_KEY, WAIT_KEY}.isdisjoint(keys):
         require_proven_login(request)
+
+
+async def _settings_wait(
+    request: Request, context: AdminContext, wanted: Sequence[tuple[str, str | None]]
+) -> bool:
+    """Let a form wait when it makes a heavy change easier or moves the mail server (ADR 0162).
+
+    Otherwise one of two people could end the need for the other, or send the messages that a
+    change waits somewhere else. The whole form waits, so who approves sees all of it. Returns
+    whether this is that form, approved.
+    """
+    live: LiveSettings = request.app.state.live_settings
+    await live.refresh()
+    kinds = (HeldKind.APPROVAL_LOOSEN, HeldKind.MAIL_SERVER_CHANGE)
+    held = next((k for k in kinds if approved_change(request, k) is not None), None)
+    kind = held or await _service(request).waits_as(wanted)
+    if kind is None:
+        return False
+    now = {s.spec.key: s.value for s in live.states()}
+    service = _service(request)
+    lines = [
+        _setting_line(key, service.wanted(key, raw), now[key]) for key, raw in wanted if key in now
+    ]
+    await wait_for_approval(request, context, kind, lines)
+    return held is not None
+
+
+def _setting_line(key: str, new: object, now: object) -> Line:
+    """Return the line of one changed setting."""
+    if BY_KEY[key].secret:
+        return Line(SETTING_LABELS[key], secret=True)
+    if (words := CHOICE_LABELS.get(key)) is not None:
+        return Line(SETTING_LABELS[key], words[str(new)], words[str(now)], keys=True)
+    after, before = (v if isinstance(v, bool) else "" if v is None else str(v) for v in (new, now))
+    return Line(SETTING_LABELS[key], after, before)
 
 
 def _hours(raw: str) -> int | None:
@@ -551,6 +603,7 @@ async def render_tab(
             "recipients": await alert_service(request).coverage(context.principal)
             if manage
             else None,
+            "approval": approval_sentence(request, locale) if manage else None,
             "identity": await identity_view(
                 request,
                 locale,
@@ -785,6 +838,7 @@ def setting_row_for(
 ) -> SettingRow:
     """Build the row of one class C or D setting (Advanced settings and the Updates card)."""
     _ = locale.gettext
+    words = CHOICE_LABELS.get(state.spec.key)
     return SettingRow(
         _(SETTING_LABELS[state.spec.key]),
         state.spec.env,
@@ -796,7 +850,9 @@ def setting_row_for(
         key=state.spec.key,
         editable=manage and editable(state.spec) and not state.locked,
         input=input_value(state),
-        choices=state.spec.choices,
+        choices=tuple(
+            (choice, _(words[choice]) if words else choice) for choice in state.spec.choices
+        ),
         from_portal=state.source.value in ("portal", "organisation"),
         expires=state.spec.key == LOG_LEVEL,
         error=error,
@@ -848,6 +904,8 @@ def _value(state: SettingState, locale: RequestLocale) -> str:
         return _("admin.settings.value.set") if state.is_set else _("admin.settings.value.not_set")
     if state.value is None:
         return _("admin.settings.value.empty")
+    if (words := CHOICE_LABELS.get(state.spec.key)) is not None:
+        return _(words[str(state.value)])
     if isinstance(state.value, bool):
         return _("admin.settings.value.on") if state.value else _("admin.settings.value.off")
     return str(state.value)

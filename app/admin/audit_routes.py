@@ -101,6 +101,16 @@ from app.domain.diagnostics import BRAKE_EVENT, DiagnosticsService
 from app.domain.errors import DomainError
 from app.domain.event_context import TRACE_ID
 from app.domain.event_schema import rfc3339
+from app.domain.held_change_service import (
+    BY_PROPOSER,
+    BY_RECIPIENT,
+    BY_SUPERUSER,
+    INTERRUPTED,
+    NOT_IN_TIME,
+    SECOND_PERSON,
+    TWO_PEOPLE_NOW,
+    WITHOUT_SECOND,
+)
 from app.domain.idp_mapping import EXPORTED_EVENT, GROUP_IDP_KEY_CHANGED
 from app.domain.integration_check import (
     CHECK_EVENT,
@@ -116,6 +126,7 @@ from app.domain.protection_watch import (
     ALERT_BOT,
     ALERT_MAIL,
     ALERT_TARGET,
+    APPROVAL,
     LOG_DESTINATION,
     PROTECTION_WEAKENED,
 )
@@ -503,6 +514,15 @@ REASON_LABELS: dict[str, str] = {
     ALERT_MAIL: "admin.audit.reason.alert_mail_changed",
     ALERT_TARGET: "admin.audit.reason.alert_target_weakened",
     ALERT_BOT: "admin.audit.reason.alert_bot_changed",
+    APPROVAL: "admin.audit.reason.approval_weakened",
+    SECOND_PERSON: "admin.audit.reason.second_person",
+    WITHOUT_SECOND: "admin.audit.reason.without_second_person",
+    BY_RECIPIENT: "admin.audit.reason.recipient",
+    BY_SUPERUSER: "admin.audit.reason.superuser",
+    BY_PROPOSER: "admin.audit.reason.proposer",
+    NOT_IN_TIME: "admin.audit.reason.not_in_time",
+    TWO_PEOPLE_NOW: "admin.audit.reason.two_people_now",
+    INTERRUPTED: "admin.audit.reason.interrupted",
     DATABASE_TOO_LARGE: "admin.audit.reason.database_too_large",
     INVALID_SIGNATURE: "admin.audit.reason.invalid_signature",
     "unauthorized": "admin.audit.reason.unauthorized",

@@ -533,6 +533,8 @@ class StaffDirectoryService:
     async def set_email(self, principal: Principal, subject: str, email: str) -> AddressChange:
         """Replace a person's address and mail the new one a link that confirms it.
 
+        That link also asks a new password (``_mail_link``).
+
         The address is where a password reset goes, so whoever sets it can become the person.
         An admin therefore changes it only for a person who works in no place outside their
         scope (the rule of disabling) and who holds no right there that the admin lacks (the
@@ -540,8 +542,7 @@ class StaffDirectoryService:
         name keeps working, so nobody locks themselves out.
 
         The provider holds the new address as unconfirmed until the person follows the link.
-        Who never logged in gets the invitation again, because a confirmation alone leaves them
-        without a password; a disabled person gets no mail. Asking for the address the person
+        A disabled person gets no mail. Asking for the address the person
         has, while it is still unconfirmed, sends the link again; when a stored address shows
         that the portal's own half of the change failed the first time (``_settle_address``),
         that half is done then.
@@ -639,11 +640,13 @@ class StaffDirectoryService:
         return address
 
     async def _mail_link(self, directory: StaffDirectory, subject: str) -> None:
-        """Mail the link that confirms an address; the invitation for who never logged in."""
-        known = await self._has_logged_in(subject)
-        await self._mail(
-            directory, subject, StaffAction.VERIFY_EMAIL if known else StaffAction.UPDATE_PASSWORD
-        )
+        """Mail the link to choose a new password, which confirms the address too.
+
+        Whoever held the account or the address in between can have set the old password, so an
+        address is never confirmed next to a password that may be another person's (ADR 0162).
+        It is also the invitation of who never logged in.
+        """
+        await self._mail(directory, subject, StaffAction.UPDATE_PASSWORD)
 
     async def _mail(self, directory: StaffDirectory, subject: str, action: StaffAction) -> None:
         """Have the provider mail the person a link for ``action``, valid as the setting says."""

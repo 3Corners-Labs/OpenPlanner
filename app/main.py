@@ -124,6 +124,8 @@ from app.domain.fallback import FallbackService
 from app.domain.flow_service import FlowService
 from app.domain.form_service import FormService
 from app.domain.global_text_service import GlobalTextService
+from app.domain.held_change_service import HeldChangeService
+from app.domain.held_changes import ApprovalMode
 from app.domain.holiday_service import HolidayService
 from app.domain.identity_provider_service import IdentityProviderService
 from app.domain.idp_mapping import IdpMappingService, MappingSettings
@@ -199,8 +201,7 @@ from app.keys import (
     agent_pseudonym_keys,
     client_pseudonym_key,
     guest_pseudonym_keys,
-    management_token_key,
-    management_token_key_previous,
+    management_token_keys,
     session_secret,
 )
 from app.logging import configure_logging, set_log_level, warn_loose_secret_files
@@ -416,7 +417,6 @@ def create_app(
     """
     settings = settings or Settings()
     clock = clock or SystemClock()
-    token_key = management_token_key(settings)
     http = httpx.AsyncClient(timeout=10.0, transport=traced_transport(None))
     # ADR 0124 point 12: the platform APIs, whose host an organisation types in the portal, are
     # reached through the outbound guard at every use; the rest keeps the plain client.
@@ -583,12 +583,11 @@ def create_app(
             lambda: app.state.chain_readiness_service,  # ADR 0139: built below
         )
         # ADR 0023 step 2: a bot's change request, confirmed by the participant.
-        previous_key = management_token_key_previous(settings)
         app.state.change_request_service = ChangeRequestService(
             uow,
             clock,
             app.state.booking_service,
-            (token_key, *([previous_key] if previous_key else [])),
+            management_token_keys(settings),
             policy=lambda org: _change_policy(per_organisation(org)),
             phone_region=lambda org: per_organisation(org).phone_default_region,
         )
@@ -745,6 +744,9 @@ def create_app(
             environment_value=app.state.live_settings.environment_value,
             production=settings.environment == "prod",
             farewell=lambda: app.state.alert_target_service.farewell,
+            confirmed=lambda targets: (
+                app.state.alert_target_service.check.coverage(targets).confirmed > 0
+            ),
         )
         # ADR 0099: the configuration as a JSON document, planned and applied in the portal;
         # the discovery document of a new or moved identity provider is fetched through the guard.
@@ -761,6 +763,7 @@ def create_app(
             ),
             guest_check=lambda organisation_id: app.state.guest_checks.of(organisation_id),
             farewell=lambda: app.state.alert_target_service.farewell,
+            approval=lambda: live().approval_policy.mode is not ApprovalMode.NONE,
         )
         app.state.reviewed_documents = ReviewedDocuments()
         app.state.certificate_status = CertificateStatus(uow)
@@ -1011,6 +1014,14 @@ def create_app(
             ),
             lambda: timedelta(days=live().alert_recipient_confirm_days),
             app.state.bot_tokens,
+        )
+        # ADR 0162 step 4: the heavy changes that wait for a second person or a waiting time.
+        app.state.held_change_service = HeldChangeService(
+            uow,
+            clock,
+            app.state.admin_service,
+            lambda: live().approval_policy,
+            management_token_keys(settings),
         )
         # ADR 0082 point 11: a group admin ends a fallback by hand; the worker switches it.
         app.state.fallback_service = FallbackService(

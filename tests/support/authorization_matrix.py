@@ -1928,6 +1928,19 @@ EXPECTED: dict[str, dict[str, dict[str, int]]] = {
     # ADR 0085 step 4: the log destinations of the platform. The list and a destination are
     # for the superuser and the auditor (logging.view); every change is the superuser's
     # (logging.manage is locked). No destination exists, so an id answers 404 to whoever may look.
+    # ADR 0162 step 4: who approves a heavy change is a superuser and nobody else.
+    "GET /admin/approvals": {
+        "/admin/approvals": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    "POST /admin/approvals/{change_id}/approve": {
+        "/admin/approvals/999/approve": statuses(409, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    "POST /admin/approvals/{change_id}/stop": {
+        "/admin/approvals/999/stop": statuses(409, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
+    "POST /admin/approvals/{change_id}/carry-out": {
+        "/admin/approvals/999/carry-out": statuses(409, 403, 403, 403, 403, 403, 403, 403, 403)
+    },
     "GET /admin/logging": {"/admin/logging": statuses(200, 403, 403, 403, 200, 403, 403, 403, 403)},
     "GET /admin/logging/new": {
         "/admin/logging/new": statuses(200, 403, 403, 403, 403, 403, 403, 403, 403)

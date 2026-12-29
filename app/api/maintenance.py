@@ -103,10 +103,12 @@ OPEN_ROUTES = frozenset(
         "/api/v1/instance",
         "/api/v1/widget/texts",
         "/widget/v1/openplanner-booking.js",
-        # ADR 0162 step 2: a recipient of the alerts confirms. Maintenance is when the alerts
-        # matter most, and the write changes no appointment.
+        # ADR 0162: a recipient of the alerts confirms, or stops a heavy change.
+        # Maintenance is when the alerts matter most, and the write changes no appointment.
         "/alerts/confirm/{token}",
         "/alerts/confirmed",
+        "/alerts/stop/{token}",
+        "/alerts/stopped",
         "/b/{token}",
         "/b/{token}/confirm",
         "/g/{slug}/booked",

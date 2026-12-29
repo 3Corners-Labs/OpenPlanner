@@ -1,10 +1,13 @@
 """The plan as the plan page shows it: rows, refusals and the warnings to read first."""
 
-from app.admin.configuration_view import plan_view
+from dataclasses import replace
+
+from app.admin.configuration_view import ACTION_LABELS, document_lines, plan_view
 from app.domain.configuration_changes import Change, ChangeAction, Refusal
 from app.domain.configuration_plan import Plan
 from app.domain.configuration_v1_names import PLATFORM_SECRET_KIND
 from app.domain.errors import ErrorCode
+from app.domain.held_changes import Line
 
 
 def _(key: str, **_values: object) -> str:
@@ -113,3 +116,47 @@ def test_pools_without_a_code_are_a_warning_with_their_own_count() -> None:
 
     assert view.warnings == ("admin.configuration.warning.pools_without_code",)
     assert view.counts == {"admin.configuration.warning.pools_without_code": 2}
+
+
+def test_who_approves_sees_everything_a_document_does() -> None:
+    """The lines are compared when it is carried out, so a change without a line would slip in."""
+    update = ChangeAction.UPDATE
+    moved = replace(
+        change("log_destination", update, ("Splunk",), "url", "token", "enabled"),
+        values={"url": "https://nieuw.example", "token": "geheim", "enabled": False},
+        was={"url": "https://oud.example", "token": None, "enabled": True},
+        secrets=frozenset({"token"}),
+    )
+    client = replace(
+        change("api_client", ChangeAction.CREATE, ("Bot",), "name", "secret"),
+        values={"name": "Bot", "networks": [], "enabled": True, "secret": "geheim", "other": None},
+        secrets=frozenset({"secret", "other"}),
+    )
+    changes = (
+        moved,
+        client,
+        change("log_destination", ChangeAction.CREATE, ("Leeg",)),
+        change("log_destination", ChangeAction.DELETE, ("Oud",), "url"),
+        change("group", update, ("acme", "team"), "name"),
+    )
+
+    lines = document_lines(Plan(changes, (), "abc"))
+
+    does, new, gone = (ACTION_LABELS[a] for a in (update, ChangeAction.CREATE, ChangeAction.DELETE))
+    assert lines == [
+        Line(
+            does,
+            "https://nieuw.example",
+            "https://oud.example",
+            detail="log_destination Splunk: url",
+        ),
+        Line(does, secret=True, detail="log_destination Splunk: token"),
+        Line(does, False, True, detail="log_destination Splunk: enabled"),
+        Line(new, "Bot", detail="api_client Bot: name"),
+        Line(new, secret=True, detail="api_client Bot: secret"),
+        Line(new, True, detail="api_client Bot: enabled"),
+        Line(new, detail="api_client Bot: networks", empty="admin.approvals.any_address"),
+        Line(new, "log_destination Leeg", about=True),
+        Line(gone, "log_destination Oud", about=True),
+        Line(does, "group acme/team: name", about=True),
+    ]

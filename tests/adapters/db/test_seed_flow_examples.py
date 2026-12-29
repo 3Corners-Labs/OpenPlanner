@@ -69,7 +69,7 @@ async def test_every_placeholder_of_the_pages_list_is_a_path_the_seed_command_wr
     """The resolver (``variants`` in ``e2e/pages.ts``) takes the keys of two files.
 
     ``seed-closures`` merges the closure and the flow examples, the immediate form and the
-    question of ADR 0162 into
+    two questions of ADR 0162 into
     ``fixtures.json``; the global set-up ``e2e/requests.ts`` writes ``requests.json`` (its keys
     are ``SETUP_KEYS`` in ``e2e/pages.ts``). A placeholder that names none of them would fail
     the page checks only when they run, so it fails here first.
@@ -90,7 +90,7 @@ async def test_every_placeholder_of_the_pages_list_is_a_path_the_seed_command_wr
     assert keys is not None
     set_up = set(re.findall(r"'(\w+)'", keys.group(1)))
     assert "immediate_request" in set_up
-    assert placeholders <= set(written) | {"immediate_form", "alert_confirm"} | set_up
+    assert placeholders <= set(written) | {"immediate_form", "alert_confirm", "alert_stop"} | set_up
     assert all(
         re.fullmatch(r"\{\w+\}", p["path"])
         for p in [*pages["pages"], *pages["admin"]]

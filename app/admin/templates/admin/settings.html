@@ -17,6 +17,10 @@
   <h3 id="recipients-heading">{{ _("admin.settings.recipients.title") }}</h3>
   <p>{% if recipients.lacking %}<span class="chip chip--warning">{{ _("admin.settings.recipients.chip") }}</span> {% endif %}{{ _("admin.alerts.recipients.count", confirmed=recipients.confirmed, needed=recipients.needed) }} <a href="/admin/integrations#alerts">{{ _("admin.settings.recipients.open") }}</a></p>
   {% endif %}
+  {% if approval %}
+  <h3 id="approval-heading">{{ _("admin.settings.approval.title") }}</h3>
+  <p>{% if not approval.chosen %}<span class="chip chip--warning">{{ _("admin.settings.approval.chip") }}</span> {% endif %}{{ approval.text }} <a href="/admin/approvals">{{ _("admin.settings.approval.open") }}</a></p>
+  {% endif %}
   <h3 id="provider-heading">{{ _("admin.settings.provider.title") }}</h3>
   <p>{{ identity.provider.text }}</p>
   {% if identity.provider.console_hint %}<p class="muted">{{ identity.provider.console_hint }}</p>{% endif %}

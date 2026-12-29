@@ -9169,7 +9169,7 @@ msgid "admin.form.error.log_destination_insecure"
 msgstr "Deze installatie draait in productie: gebruik https of syslog over TLS."
 
 msgid "admin.form.error.log_destination_name_taken"
-msgstr "Een andere logbestemming heeft deze naam al."
+msgstr "Er is al een logbestemming met deze naam."
 
 msgid "admin.form.error.identity_provider_limit"
 msgstr "Deze organisatie heeft het maximum aantal identity providers bereikt. Verwijder er eerst een, of verhoog het maximum bij Geavanceerde instellingen."
@@ -17601,3 +17601,444 @@ msgstr "Opnieuw inloggen"
 
 msgid "admin.done.login_first"
 msgstr "U bent opnieuw ingelogd. Wat u wilde doen, is nog niet gebeurd. Doe het nu nog een keer."
+
+msgid "admin.nav.approvals"
+msgstr "Goedkeuringen"
+
+msgid "admin.approvals.title"
+msgstr "Goedkeuringen"
+
+msgid "admin.approvals.lead"
+msgstr "Hier wachten wijzigingen aan wie meekijkt en wie veel rechten heeft, tot ze door mogen gaan. Wie de wijziging voorstelde, voert haar daarna zelf uit."
+
+msgid "admin.approvals.mode.none"
+msgstr "Er is nog niet gekozen wie zulke wijzigingen goedkeurt. Ze gaan nu meteen door."
+
+msgid "admin.approvals.mode.two_people"
+msgstr "Twee personen: een andere superuser keurt elke wijziging goed."
+
+msgid "admin.approvals.mode.one_administrator"
+msgstr "Eén beheerder: een wijziging wacht {hours} uur. Elke ontvanger van de meldingen kan haar stoppen zolang ze niet is uitgevoerd. Niemand anders keurt haar goed."
+
+msgid "admin.approvals.choose"
+msgstr "Kies wie goedkeurt"
+
+msgid "admin.approvals.open"
+msgstr "Wacht op goedkeuring of uitvoering"
+
+msgid "admin.approvals.none"
+msgstr "Er wacht niets."
+
+msgid "admin.approvals.closed"
+msgstr "Afgerond"
+
+msgid "admin.approvals.closed_lead"
+msgstr "Wat deze wijzigingen inhielden, is verwijderd. De auditlog bewaart dat ze er waren."
+
+msgid "admin.approvals.change"
+msgstr "Wijziging"
+
+msgid "admin.approvals.state"
+msgstr "Status"
+
+msgid "admin.approvals.state.waiting"
+msgstr "Wacht"
+
+msgid "admin.approvals.state.approved"
+msgstr "Mag doorgaan"
+
+msgid "admin.approvals.state.carried_out"
+msgstr "Uitgevoerd"
+
+msgid "admin.approvals.state.stopped"
+msgstr "Gestopt"
+
+msgid "admin.approvals.state.lapsed"
+msgstr "Vervallen"
+
+msgid "admin.approvals.next.mine"
+msgstr "U kunt de wijziging nu uitvoeren."
+
+msgid "admin.approvals.next.theirs"
+msgstr "Wie de wijziging voorstelde, kan haar nu uitvoeren."
+
+msgid "admin.approvals.next.second"
+msgstr "Een andere superuser moet de wijziging goedkeuren."
+
+msgid "admin.approvals.next.you"
+msgstr "Controleer de wijziging, het liefst samen met wie haar voorstelde. Keur haar goed of stop haar."
+
+msgid "admin.approvals.next.until"
+msgstr "De wachttijd duurt tot {time}, als niemand de wijziging stopt."
+
+msgid "admin.approvals.next.untold"
+msgstr "De wachttijd begint zodra het bericht een ontvanger van het platform heeft bereikt. Dat is nog niet gelukt."
+
+msgid "admin.approvals.proposer"
+msgstr "Voorgesteld door"
+
+msgid "admin.approvals.at"
+msgstr "Voorgesteld op"
+
+msgid "admin.approvals.organisation"
+msgstr "Organisatie"
+
+msgid "admin.approvals.lines"
+msgstr "Wat er verandert: {change}"
+
+msgid "admin.approvals.no_lines"
+msgstr "Er is niets te tonen: de gegevens veranderen niet, of ze zijn niet meer te lezen. Stop de wijziging als u haar niet vertrouwt."
+
+msgid "admin.approvals.line.what"
+msgstr "Wat"
+
+msgid "admin.approvals.line.before"
+msgstr "Nu"
+
+msgid "admin.approvals.line.after"
+msgstr "Wordt"
+
+msgid "admin.approvals.line.destination"
+msgstr "Logbestemming"
+
+msgid "admin.approvals.line.provider"
+msgstr "Identity provider"
+
+msgid "admin.approvals.line.domain"
+msgstr "E-maildomein"
+
+msgid "admin.approvals.line.person"
+msgstr "Persoon"
+
+msgid "admin.approvals.line.organisation"
+msgstr "Organisatie"
+
+msgid "admin.approvals.line.client"
+msgstr "API-client"
+
+msgid "admin.approvals.secret"
+msgstr "Een nieuwe geheime waarde"
+
+msgid "admin.approvals.on"
+msgstr "aan"
+
+msgid "admin.approvals.off"
+msgstr "uit"
+
+msgid "admin.approvals.approve"
+msgstr "Goedkeuren"
+
+msgid "admin.approvals.stop"
+msgstr "Stoppen"
+
+msgid "admin.approvals.carry_out"
+msgstr "Uitvoeren"
+
+msgid "admin.approvals.passphrase"
+msgstr "Wachtwoordzin"
+
+msgid "admin.approvals.passphrase_hint"
+msgstr "De wachtwoordzin is niet bewaard. Vul haar opnieuw in."
+
+msgid "admin.approvals.passphrase_repeat"
+msgstr "Wachtwoordzin (herhaling)"
+
+msgid "admin.done.change_waits"
+msgstr "De wijziging is nog niet gedaan. Ze wacht hieronder tot ze door mag gaan."
+
+msgid "admin.done.change_approved"
+msgstr "De wijziging is goedgekeurd. Wie haar voorstelde, kan haar nu uitvoeren."
+
+msgid "admin.done.change_stopped"
+msgstr "De wijziging is gestopt. Werd ze op dit moment al uitgevoerd, dan ziet u dat zo in de lijst."
+
+msgid "admin.settings.approval.title"
+msgstr "Goedkeuring van ingrijpende wijzigingen"
+
+msgid "admin.settings.approval.chip"
+msgstr "Kies wie goedkeurt"
+
+msgid "admin.settings.approval.open"
+msgstr "Naar Goedkeuringen"
+
+msgid "admin.overview.widget.status.approvals"
+msgstr "Goedkeuringen"
+
+msgid "admin.overview.widget.status.approvals.waiting"
+msgstr "Openstaande wijzigingen: {count}"
+
+msgid "settings.field.heavy_change_approval.label"
+msgstr "Wie een ingrijpende wijziging goedkeurt"
+
+msgid "settings.field.heavy_change_wait_hours.label"
+msgstr "Wachttijd bij één beheerder (uren)"
+
+msgid "settings.field.heavy_change_open_days.label"
+msgstr "Zo lang blijft een wijziging openstaan (dagen)"
+
+msgid "admin.form.error.approval_required"
+msgstr "Hier zit een wijziging in die eerst goedgekeurd moet worden. Voer haar in via het portaal."
+
+msgid "admin.form.error.approval_not_off"
+msgstr "De goedkeuring kan hier niet uit. Dat kan alleen op de server."
+
+msgid "admin.form.error.approval_needs_second"
+msgstr "Voor twee personen is een tweede superuser nodig die al eens is ingelogd, met een ander e-mailadres dan het uwe."
+
+msgid "admin.form.error.approval_needs_recipient"
+msgstr "Voor één beheerder moet eerst minstens één ontvanger van het platform hebben bevestigd dat de meldingen aankomen."
+
+msgid "admin.form.error.approval_same_person"
+msgstr "U kunt deze wijziging niet goedkeuren. Dat moet iemand anders doen, met een eigen account en een ander bekend e-mailadres."
+
+msgid "admin.form.error.held_change_gone"
+msgstr "Deze wijziging staat niet meer open. Stel haar opnieuw voor als ze nog nodig is."
+
+msgid "admin.form.error.held_change_not_yours"
+msgstr "Alleen wie de wijziging voorstelde, kan haar uitvoeren."
+
+msgid "admin.form.error.held_change_waits"
+msgstr "Deze wijziging is nog niet goedgekeurd."
+
+msgid "approval.kind.log_destination.create"
+msgstr "Logbestemming toevoegen"
+
+msgid "approval.kind.log_destination.update"
+msgstr "Logbestemming wijzigen"
+
+msgid "approval.kind.log_destination.enable"
+msgstr "Logbestemming aanzetten"
+
+msgid "approval.kind.log_destination.disable"
+msgstr "Logbestemming uitzetten"
+
+msgid "approval.kind.log_destination.delete"
+msgstr "Logbestemming verwijderen"
+
+msgid "approval.kind.alert_target.remove"
+msgstr "Ontvanger van meldingen verwijderen"
+
+msgid "approval.kind.alert_bot.change"
+msgstr "Meldingsbot vervangen of verwijderen"
+
+msgid "approval.kind.identity_provider.create"
+msgstr "Identity provider toevoegen"
+
+msgid "approval.kind.identity_provider.update"
+msgstr "Identity provider wijzigen"
+
+msgid "approval.kind.identity_provider.enable"
+msgstr "Identity provider aanzetten"
+
+msgid "approval.kind.identity_provider.delete"
+msgstr "Identity provider verwijderen"
+
+msgid "approval.kind.login_domain.claim"
+msgstr "E-maildomein koppelen aan het inloggen"
+
+msgid "approval.kind.login_domain.remove"
+msgstr "E-maildomein loskoppelen van het inloggen"
+
+msgid "approval.kind.login_mapping.change"
+msgstr "Koppeling van inloggegevens aan rollen wijzigen"
+
+msgid "approval.kind.superuser.invite"
+msgstr "Superuser uitnodigen"
+
+msgid "approval.kind.superuser.grant"
+msgstr "Iemand superuser maken"
+
+msgid "approval.kind.superuser.enable"
+msgstr "Account van een superuser aanzetten"
+
+msgid "approval.kind.superuser.address"
+msgstr "E-mailadres van een superuser wijzigen"
+
+msgid "approval.kind.superuser.reset"
+msgstr "Een superuser een nieuw wachtwoord laten kiezen"
+
+msgid "approval.kind.superuser.reinstate"
+msgstr "Schorsing van een superuser opheffen"
+
+msgid "approval.kind.superuser.erase"
+msgstr "Gegevens van een superuser verwijderen"
+
+msgid "approval.kind.organisation.delete"
+msgstr "Organisatie verwijderen"
+
+msgid "approval.kind.api.enable"
+msgstr "API aanzetten"
+
+msgid "approval.kind.api_client.create"
+msgstr "API-client toevoegen"
+
+msgid "approval.kind.api_client.update"
+msgstr "API-client wijzigen"
+
+msgid "approval.kind.api_client.rotate"
+msgstr "API-client een nieuw secret geven"
+
+msgid "approval.kind.api_client.enable"
+msgstr "API-client aanzetten"
+
+msgid "approval.kind.configuration.export"
+msgstr "Configuratie downloaden"
+
+msgid "approval.kind.configuration.apply"
+msgstr "Configuratiedocument toepassen"
+
+msgid "approval.kind.approval.loosen"
+msgstr "Goedkeuring versoepelen"
+
+msgid "alert.message.held.subject"
+msgstr "OpenPlanner: een ingrijpende wijziging wacht"
+
+msgid "alert.message.held.text"
+msgstr "Iemand heeft een wijziging voorgesteld aan wie meekijkt of wie veel rechten heeft."
+
+msgid "alert.message.held.what"
+msgstr "Wijziging: {change}"
+
+msgid "alert.message.held.when"
+msgstr "Voorgesteld op: {time}"
+
+msgid "alert.message.held.two_people"
+msgstr "Een andere superuser moet haar eerst goedkeuren."
+
+msgid "alert.message.held.one_administrator"
+msgstr "Ze kan doorgaan vanaf {hours} uur na het eerste bericht hierover, zonder dat een tweede persoon meekijkt. U kunt haar stoppen zolang ze niet is uitgevoerd."
+
+msgid "alert.message.held.stop"
+msgstr "Verwacht u dit niet? Open deze link en kies Wijziging stoppen: {link}"
+
+msgid "alert.message.held.portal"
+msgstr "Superusers zien de wijziging hier: {link}"
+
+msgid "alert.stop.title"
+msgstr "Wilt u deze wijziging stoppen?"
+
+msgid "alert.stop.text"
+msgstr "Er wacht een ingrijpende wijziging in OpenPlanner:"
+
+msgid "alert.stop.advice"
+msgstr "Weet u niet of dit klopt? Stop haar. Er gaat niets verloren: wie haar voorstelde, kan dat opnieuw doen. Vraag het na bij de beheerder. Bel of spreek die persoon; antwoord niet op het bericht zelf."
+
+msgid "alert.stop.submit"
+msgstr "Wijziging stoppen"
+
+msgid "alert.stop.done.title"
+msgstr "De wijziging is gestopt"
+
+msgid "alert.stop.done.text"
+msgstr "Ze gaat niet door. Werd ze op dit moment al uitgevoerd, dan ziet de beheerder dat in de lijst. Vertel het de beheerder als u haar niet vertrouwde. U kunt deze pagina sluiten."
+
+msgid "alert.stop.gone.title"
+msgstr "Er is niets te stoppen"
+
+msgid "alert.stop.gone.text"
+msgstr "Deze link klopt niet, of de wijziging is al uitgevoerd, gestopt of verlopen. Vertrouwt u het niet? Neem dan meteen contact op met de beheerder."
+
+msgid "log.event.heavy_change.proposed"
+msgstr "Ingrijpende wijziging voorgesteld"
+
+msgid "log.event.heavy_change.approved"
+msgstr "Ingrijpende wijziging mag doorgaan"
+
+msgid "log.event.heavy_change.stopped"
+msgstr "Ingrijpende wijziging gestopt"
+
+msgid "log.event.heavy_change.carried_out"
+msgstr "Ingrijpende wijziging uitgevoerd"
+
+msgid "log.event.heavy_change.lapsed"
+msgstr "Ingrijpende wijziging vervallen"
+
+msgid "admin.audit.reason.approval_weakened"
+msgstr "De goedkeuring van ingrijpende wijzigingen is versoepeld of beëindigd"
+
+msgid "admin.audit.reason.second_person"
+msgstr "Goedgekeurd door een tweede persoon"
+
+msgid "admin.audit.reason.without_second_person"
+msgstr "Zonder tweede persoon, na de wachttijd"
+
+msgid "admin.audit.reason.recipient"
+msgstr "Door een ontvanger van de meldingen"
+
+msgid "admin.audit.reason.superuser"
+msgstr "Door een andere superuser"
+
+msgid "admin.audit.reason.proposer"
+msgstr "Door wie de wijziging voorstelde"
+
+msgid "admin.audit.reason.not_in_time"
+msgstr "Niet op tijd goedgekeurd of uitgevoerd"
+
+msgid "admin.form.error.held_change_limit"
+msgstr "U hebt vandaag al 20 ingrijpende wijzigingen voorgesteld. Probeer het morgen opnieuw."
+
+msgid "admin.approvals.state.carrying_out"
+msgstr "Wordt nu uitgevoerd"
+
+msgid "admin.approvals.state.interrupted"
+msgstr "Onderbroken: controleer of ze is gedaan"
+
+msgid "admin.audit.reason.interrupted"
+msgstr "onderbroken, dus niet zeker of de wijziging is gedaan"
+
+msgid "approval.kind.mail_server.change"
+msgstr "Mailserver van het platform wijzigen"
+
+msgid "admin.form.error.held_change_stale"
+msgstr "Wat er nu zou gebeuren, is niet meer wat er is goedgekeurd: er is intussen iets veranderd. Stop de wijziging en stel haar opnieuw voor."
+
+msgid "admin.approvals.refused"
+msgstr "De wijziging is niet uitgevoerd en staat nog open. Probeer het opnieuw, of stop haar en stel haar opnieuw voor."
+
+msgid "admin.approvals.passphrase_differs"
+msgstr "De twee wachtwoordzinnen zijn niet gelijk."
+
+msgid "admin.approvals.line.name"
+msgstr "Naam"
+
+msgid "admin.approvals.line.days"
+msgstr "Geldigheid van het secret (dagen)"
+
+msgid "admin.approvals.line.bot"
+msgstr "Webex-bot van de meldingen"
+
+msgid "admin.approvals.bot.removed"
+msgstr "wordt verwijderd"
+
+msgid "admin.approvals.line.export"
+msgstr "Bestand"
+
+msgid "admin.approvals.export.secrets"
+msgstr "met alle geheimen, versleuteld met een wachtwoordzin"
+
+msgid "admin.approvals.export.plain"
+msgstr "leesbaar voor iedereen die het heeft, zonder geheimen"
+
+msgid "admin.audit.reason.two_people_now"
+msgstr "Er zijn nu twee personen nodig"
+
+msgid "settings.choice.heavy_change_approval.none"
+msgstr "Nog niet gekozen"
+
+msgid "settings.choice.heavy_change_approval.two_people"
+msgstr "Twee personen"
+
+msgid "settings.choice.heavy_change_approval.one_administrator"
+msgstr "Eén beheerder"
+
+msgid "admin.approvals.any_address"
+msgstr "elk adres"
+
+msgid "admin.approvals.every_team"
+msgstr "alle teams"
+
+msgid "admin.approvals.line.confirmed"
+msgstr "Heeft deze persoon het adres bevestigd?"
+
+msgid "admin.approvals.unconfirmed"
+msgstr "Nee, vraag het na bij de persoon zelf"

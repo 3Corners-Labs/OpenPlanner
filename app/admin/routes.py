@@ -36,6 +36,7 @@ from app.admin import (
     alert_routes,
     alerts,
     api_routes,
+    approval_routes,
     audit_routes,
     branding_routes,
     call_routes,
@@ -96,6 +97,7 @@ from app.admin import (
     webex_webhook_routes,
 )
 from app.admin.alert_routes import alert_view
+from app.admin.approval_gate import ChangeHeld
 from app.admin.authz import (
     AccessDenied,
     AdminContext,
@@ -978,6 +980,10 @@ def register_admin(app: FastAPI) -> None:
             unsaved=isinstance(exc, ProvenLoginRequired) and exc.held_back,
         )
 
+    async def change_held(request: Request, exc: Exception) -> Response:
+        """Show the page where a heavy change waits, once it is kept (ADR 0162 step 4)."""
+        return redirect_done(approval_routes.URL, "change_waits")
+
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {
         LoginProofRequired: proven_login_required,
         ProvenLoginRequired: proven_login_required,
@@ -985,6 +991,7 @@ def register_admin(app: FastAPI) -> None:
         AccessDenied: access_denied,
         MaintenanceRefused: maintenance_refused,
         ReauthRequired: reauth_required,
+        ChangeHeld: change_held,
     }
     for exc_type, handler in handlers.items():
         app.add_exception_handler(exc_type, handler)  # type: ignore[arg-type]
@@ -1059,6 +1066,7 @@ def register_admin(app: FastAPI) -> None:
         simulator_routes.router,
         update_routes.router,
         maintenance_routes.router,
+        approval_routes.router,
         help_routes.router,
         preference_routes.router,
         alerts.router,

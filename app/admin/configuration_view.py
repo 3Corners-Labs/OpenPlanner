@@ -8,17 +8,22 @@ working). Texts come from the catalogue; the kinds and fields are the document's
 which the admin edits in their file.
 """
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from app.admin.approval_gate import EMPTY_MEANS
 from app.admin.forms import CODE_MESSAGES
 from app.config import Settings
 from app.domain.configuration_changes import ChangeAction
 from app.domain.configuration_document import Scope
 from app.domain.configuration_document_service import MIN_PASSPHRASE_LENGTH
+from app.domain.configuration_heavy import heavy
 from app.domain.configuration_plan import Plan
-from app.domain.configuration_v1_names import PLATFORM_SECRET_KIND
+from app.domain.configuration_v1_names import API_CLIENT_KIND, PLATFORM_SECRET_KIND
 from app.domain.configuration_v1_platform import WEBEX_SERVICE_APP
+from app.domain.configuration_values import Value
+from app.domain.held_changes import Line
 from app.i18n import BoundGettext
 
 DOCUMENT_KEY = "document"
@@ -121,6 +126,42 @@ def plan_view(plan: Plan, _: BoundGettext) -> PlanView:
     return PlanView(
         changes, refusals, tuple(warnings), deletes, plan.digest, bool(changes) and plan.ok, counts
     )
+
+
+def document_lines(plan: Plan) -> list[Line]:
+    """Return what a document does, for who approves it (ADR 0162).
+
+    A heavy change is shown field by field with its values, a secret only by its name. The rest
+    of the document, which would not wait by itself, is shown as the plan page shows it. At the end
+    the lines are made again and compared, so nothing the document does is left out.
+    """
+    lines: list[Line] = []
+    watched = {id(change) for change in heavy(plan.changes)}
+    for change in plan.changes:
+        label = ACTION_LABELS[change.action]
+        what = f"{change.kind} {'/'.join(change.address)}".strip()
+        names = "" if change.action is ChangeAction.DELETE else ", ".join(change.fields)
+        if not names or id(change) not in watched:
+            lines.append(Line(label, f"{what}: {names}" if names else what, about=True))
+            continue
+        filled_in = sorted(change.values) if change.action is ChangeAction.CREATE else []
+        for name in dict.fromkeys((*change.fields, *filled_in)):  # what it leaves out counts too
+            if name not in change.secrets:
+                after, before = _shown(change.values.get(name)), _shown(change.was.get(name))
+                empty = EMPTY_MEANS.get(name, "") if change.kind == API_CLIENT_KIND else ""
+                lines.append(Line(label, after, before, detail=f"{what}: {name}", empty=empty))
+            elif name in change.fields:
+                lines.append(Line(label, secret=True, detail=f"{what}: {name}"))
+    return lines
+
+
+def _shown(value: Value) -> str | bool:
+    """Return a field's value as a line shows it."""
+    if isinstance(value, bool | str):
+        return value
+    if value is None or value == []:
+        return ""
+    return str(json.dumps(value, ensure_ascii=False, default=str))
 
 
 def organisation_home(org: str) -> str:

@@ -39,7 +39,6 @@ _PROFILE_FIELDS = ("username", "email", "firstName", "lastName")
 
 _ACTIONS = {
     StaffAction.UPDATE_PASSWORD: "UPDATE_PASSWORD",
-    StaffAction.VERIFY_EMAIL: "VERIFY_EMAIL",
 }
 _PAGE = 500
 """How many people one request of a listing asks for."""

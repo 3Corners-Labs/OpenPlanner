@@ -32,6 +32,7 @@ from app.domain.calls import JOIN_CLOSES_AFTER_MINUTES
 from app.domain.connection_health import HealthPolicy
 from app.domain.database_url import POSTGRESQL, DatabaseUrl, dialect, masked, tls_parameters
 from app.domain.event_schema import Envelope
+from app.domain.held_change_service import ApprovalPolicy
 from app.domain.login_mapping import LOGIN_KEYS
 from app.domain.operations_client import Declaration, declaration_of
 from app.domain.privacy_statement import valid_privacy_url
@@ -522,6 +523,11 @@ class Settings(BaseSettings):
     # most this many sessions at once (the one idle longest lapses). Class C, platform.
     admin_idle_minutes: int = Field(default=60, ge=15, le=120)
     admin_max_sessions_per_person: int = Field(default=5, ge=1, le=20)
+    # ADR 0162 step 4: who approves a heavy change, how long one administrator waits, and how
+    # long a change stays open. Class C; the portal never ends the approval.
+    heavy_change_approval: Literal["none", "two_people", "one_administrator"] = "none"
+    heavy_change_wait_hours: int = Field(default=24, ge=4, le=168)
+    heavy_change_open_days: int = Field(default=7, ge=1, le=30)
     # ADR 0093: how long a participant's browser keeps the right to use a booking after it last
     # did. At least 20 hours, so no form has a time limit in practice (WCAG 2.2.1). Class C.
     participant_link_session_hours: int = Field(default=24, ge=20, le=168)
@@ -1363,6 +1369,13 @@ class Settings(BaseSettings):
                 f"PROXY_UNTRUSTED_NETWORKS must be at most {MAX_NETWORKS} addresses or networks"
             )
         return value
+
+    @property
+    def approval_policy(self) -> ApprovalPolicy:
+        """Who approves a heavy change, and how long it waits (ADR 0162 step 4)."""
+        return ApprovalPolicy.of(
+            self.heavy_change_approval, self.heavy_change_wait_hours, self.heavy_change_open_days
+        )
 
     @field_validator("phone_default_region")
     @classmethod

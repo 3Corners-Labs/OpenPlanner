@@ -1,10 +1,10 @@
 # 0162. Weakening a protection is never silent, and who approves a heavy change
 
 Status: accepted (2026-12-28), requested by the product owner in the conversation of 2026-12-28.
-Partly built: steps 0 to 3; step 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
-destinations) and ADR 0156 (signals). Reopens decision B5 of ADR 0039 and point 9 of ADR 0100 (no
-second approver, no step-up per action): the step-up is built in step 3, no second approver stays
-in force until step 4 is built.
+Built: steps 0 to 4. Extends ADR 0082 (alert targets), ADR 0085 (log
+destinations) and ADR 0156 (signals). Supersedes decision B5 of ADR 0039 and point 9 of ADR 0100 (no
+second approver, no step-up per action): step 3 builds the step-up, step 4 the approval, for an
+installation that chooses it.
 
 ## Context
 
@@ -98,11 +98,40 @@ Three facts limit what software can do here:
 
    Going from *two people* to *one administrator* needs the approval of the second person.
    An emergency closure never waits: there a delay does more harm than a mistake.
+   How it is built (`app/domain/held_changes.py`, `app/admin/approval_gate.py`):
+   - The change is kept as it was sent, sealed, in `held_changes`. Nothing happens by itself: after
+     the approval the person who proposed it carries it out. The portal then takes the same route
+     again, so rights, proven login and every check count at that moment. A refused change stays.
+   - The approver sees what is saved, not what was posted, with the values of now. When that is no
+     longer the same at the end, such as another address of the person, the change is refused.
+     Of a person it says whether they confirmed their address: an account can be taken over before it
+     is proposed as superuser, and then nobody confirmed the address that is shown. So an address
+     that is changed also asks the person a new password; until now a confirmation was enough.
+   - It covers the changes of point 5 and the platform's mail server, by which the messages travel
+     (also the first one, which can follow one that was removed), except what closes access off, an extra recipient, a test and
+     a plan. Those never wait. A test holds every route of point 5 to waiting or to a stated reason.
+   - A document waits for what it does. The approver sees the values of its heavy changes. When it would do something else at the end, it is refused.
+     Once an installation chose, a document through the machine API that does something heavy is
+     refused with `approval_required`: a program cannot wait.
+     On the host nothing waits.
+   - The waiting time runs from the first message that reached a recipient of the platform. Every
+     recipient gets the link, whatever level they take and in the shipped words, also for *two
+     people*. Opening the link stops nothing; its button does, also after the approval.
+     One person can propose 20 changes a day, so nobody buries a message under others. That number is
+     fixed: it holds back exactly who could raise it.
+   - An installation starts with nothing chosen: no change waits, and *System status* says so. The
+     portal cannot go back to that. *Two people* can be chosen when a second active superuser with
+     another address exists, *one administrator* when one recipient of the platform confirmed.
+   - Making it weaker (from two people to one administrator, or a shorter wait) waits itself, and
+     raises `protection.weakened`. So does a change of it on the host. `SettingsService` refuses it
+     without an approval, whatever a route did.
+   - A change that is being made has a state of its own. When the process stops at that moment, the
+     change says *interrupted*: whether it was made is for a person to look up.
+   - After a change to *two people*, what still waited under one administrator is over.
 
 ## Settings
 
-None in step 1. The signal cannot be switched off, as with every signal of ADR 0156. Step 4 brings
-its settings (the waiting time, the mode) in the pull request that builds it. Step 2:
+None in step 1. The signal cannot be switched off, as with every signal of ADR 0156. Step 2:
 
 | Key | Class | Default | Bounds | Permission | Meaning |
 |---|---|---|---|---|---|
@@ -115,6 +144,16 @@ Step 3:
 | `ADMIN_PROVEN_LOGIN_REQUIRED` | B deployment | `true` | bool | environment | Ask a real login before a heavy change. Class B because it switches a protection off, and because it is the way out for a provider that sends no `auth_time`: its administrators could not make these changes at all. |
 
 How long the login counts is the setting there was, `admin_reauth_minutes` (class C, 60, 5–60).
+
+Step 4:
+
+| Key | Class | Default | Bounds | Permission | Meaning |
+|---|---|---|---|---|---|
+| `heavy_change_approval` | C platform | `none` | `none`, `two_people`, `one_administrator` | `settings.platform.manage` | Who approves a heavy change. The portal can choose, and never go back to `none`: switching a protection off is for the host. |
+| `heavy_change_wait_hours` | C platform | 24 | 4–168 | `settings.platform.manage` | How long a change of one administrator waits. |
+| `heavy_change_open_days` | C platform | 7 | 1–30 | `settings.platform.manage` | How long a change stays open for its approval, and after that to be carried out. A closed row is deleted after the same time. |
+
+A configuration document does not carry these three: it would be a way around the approval.
 
 **Fixed on purpose:** which changes are heavy; which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
 out would switch a protection off, and that is never a portal setting (ADR 0042). Also fixed: that
@@ -129,7 +168,7 @@ follows the setting.
 | 1 | The signal `protection.weakened` for log destinations, alert targets, the alerts' bot and mail server; a last message to who loses the alerts | #1299 | merged |
 | 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | #1308 | merged |
 | 3 | A real login before a heavy change | #1311 | merged |
-| 4 | Two modes of approval: two people, or one administrator with a waiting period | | planned |
+| 4 | Two modes of approval: two people, or one administrator with a waiting period | #1314 | merged |
 
 ## Consequences
 
@@ -156,7 +195,24 @@ follows the setting.
   `admin_reauth_minutes` after that login.
 - A provider that sends a new `auth_time` without asking anything defeats it. The go-live check in
   the runbook looks at this once per provider.
-- Not asked: an ordinary setting, a custom role (it can never hold a superuser's rights) and the
-  mail server of the alerts, where the signal and the last message of step 1 apply.
+- Not asked: an ordinary setting, a custom role (it can never hold a superuser's rights) and, for
+  the login of step 3, the mail server of the alerts, where the signal and the last message of step 1
+  apply.
+- Step 4 protects nothing until an installation chooses. It is not on by default, because an
+  installation with one superuser and no confirmed recipient could then change nothing.
+- With two people one of them can be away. The way out is the host: `settings set
+  heavy_change_approval` there works at once and tells the recipients (runbook).
+- One person with two logins and two addresses approves their own change. Nobody sees that but the
+  organisation.
+- Rights as superuser that are given at an external identity provider never pass this portal, so
+  they do not wait. The log shows the login.
+- Some mistakes show only at the end, when the change is carried out: it stays, and is stopped and
+  proposed again.
+- An export or a new secret comes at the moment of carrying out, so the approver never sees it.
+- The previous release does not know the table: after a rollback a heavy change goes ahead at once.
+  So an installation chooses once the update has proven itself (runbook).
+- With one administrator and no message that arrives, repairing the mail server waits too. A recipient
+  on another channel does not wait, and the host repairs it at once (runbook).
+- Step 4 adds the table `held_changes` (migration 0138). No new dependency.
 - Step 2 adds three nullable columns to `alert_targets` (migration 0137). They are state: a
   configuration document does not carry them, so an address it adds must confirm. No new dependency.

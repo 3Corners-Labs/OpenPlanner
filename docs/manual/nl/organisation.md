@@ -52,6 +52,8 @@ wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt.
 een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
 inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
 superuser een kortere tijd koos.
+Heeft uw installatie gekozen wie zulke wijzigingen goedkeurt, dan wachten de meeste daarna op
+[Goedkeuringen](approvals.md).
 
 Onderaan het bewerkformulier staat **Organisatie verwijderen…**, alleen voor de superuser
 (het recht `organisation.delete` staat los van het beheren van organisaties). De

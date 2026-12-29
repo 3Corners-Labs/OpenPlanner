@@ -1,0 +1,108 @@
+{#- The heavy changes that wait for approval, and those lately over (ADR 0162 step 4). -#}
+{% extends "admin/layout.html" %}
+{% from "_error_message.html" import error_message %}
+{% block title %}{{ _("admin.approvals.title") }} – {{ _("admin.title") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ _("admin.approvals.title") }}</h1>
+    <p class="page-header__lead">{{ _("admin.approvals.lead") }}</p>
+  </div>
+</div>
+{% if done %}<div class="alert alert--success" role="status"><p>{{ done }}</p></div>{% endif %}
+{% if errors %}<div class="alert alert--error" role="alert">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+<div class="notice{% if not chosen %} notice--warning{% endif %}">
+  <p>{{ mode }}</p>
+  <p><a href="/admin/settings/values#setting-heavy_change_approval">{{ _("admin.approvals.choose") }}</a></p>
+</div>
+<section aria-labelledby="open-heading">
+  <h2 id="open-heading">{{ _("admin.approvals.open") }}</h2>
+  {% if open %}
+  {% include "admin/_login_first.html" %}
+  {% for c in open %}
+  <article class="card" id="change-{{ c.id }}" aria-labelledby="change-{{ c.id }}-heading">
+    <div class="card__header">
+      <h3 id="change-{{ c.id }}-heading">{{ c.name }}</h3>
+      <p class="card__lead"><span class="chip{% if c.tone %} chip--{{ c.tone }}{% endif %}">{{ c.state }}</span> {{ c.next }}</p>
+    </div>
+    <dl class="facts">
+      <div><dt>{{ _("admin.approvals.proposer") }}</dt><dd>{{ c.proposer }}</dd></div>
+      <div><dt>{{ _("admin.approvals.at") }}</dt><dd>{{ c.at }}</dd></div>
+      {% if c.organisation %}<div><dt>{{ _("admin.approvals.organisation") }}</dt><dd>{{ c.organisation }}</dd></div>{% endif %}
+      {% for line in c.about %}<div><dt>{{ line.label }}</dt><dd>{{ line.after }}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if c.lines %}
+    <div class="table-scroll" role="region" aria-label="{{ _("admin.approvals.lines", change=c.name) }}" tabindex="0">
+    <table class="data-table">
+      <caption class="visually-hidden">{{ _("admin.approvals.lines", change=c.name) }}</caption>
+      <thead><tr><th scope="col">{{ _("admin.approvals.line.what") }}</th><th scope="col">{{ _("admin.approvals.line.before") }}</th><th scope="col">{{ _("admin.approvals.line.after") }}</th></tr></thead>
+      <tbody>
+        {% for line in c.lines %}
+        <tr><th scope="row">{{ line.label }}</th><td>{{ line.before or "–" }}</td><td>{{ line.after or "–" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% elif not c.about %}
+    <p>{{ _("admin.approvals.no_lines") }}</p>
+    {% endif %}
+    {% if c.can_carry_out and c.passphrase %}
+    <form id="carry-out-{{ c.id }}" method="post" action="/admin/approvals/{{ c.id }}/carry-out">
+      <div class="field">
+        <label for="passphrase-{{ c.id }}">{{ _("admin.approvals.passphrase") }}</label>
+        <input id="passphrase-{{ c.id }}" name="passphrase" type="password" autocomplete="off" aria-describedby="passphrase-{{ c.id }}-hint">
+        <p class="hint" id="passphrase-{{ c.id }}-hint">{{ _("admin.approvals.passphrase_hint") }}</p>
+      </div>
+      {% if c.repeat %}
+      <div class="field{% if c.mistyped %} field--error{% endif %}">
+        <label for="passphrase-repeat-{{ c.id }}">{{ _("admin.approvals.passphrase_repeat") }}</label>
+        <input id="passphrase-repeat-{{ c.id }}" name="passphrase_repeat" type="password" autocomplete="off"{% if c.mistyped %} aria-invalid="true" aria-describedby="passphrase-repeat-{{ c.id }}-error"{% endif %}>
+        {{ error_message(_("admin.approvals.passphrase_differs") if c.mistyped else none, "passphrase-repeat-" ~ c.id ~ "-error") }}
+      </div>
+      {% endif %}
+    </form>
+    {% endif %}
+    <div class="inline-forms">
+      {% if c.can_approve %}
+      <form method="post" action="/admin/approvals/{{ c.id }}/approve">
+        <button type="submit" class="button">{{ _("admin.approvals.approve") }}<span class="visually-hidden"> {{ c.name }}</span></button>
+      </form>
+      {% endif %}
+      {% if c.can_carry_out and c.passphrase %}
+      <button type="submit" form="carry-out-{{ c.id }}" class="button">{{ _("admin.approvals.carry_out") }}<span class="visually-hidden"> {{ c.name }}</span></button>
+      {% elif c.can_carry_out %}
+      <form method="post" action="/admin/approvals/{{ c.id }}/carry-out">
+        <button type="submit" class="button">{{ _("admin.approvals.carry_out") }}<span class="visually-hidden"> {{ c.name }}</span></button>
+      </form>
+      {% endif %}
+      <form method="post" action="/admin/approvals/{{ c.id }}/stop">
+        <button type="submit" class="button button--secondary">{{ _("admin.approvals.stop") }}<span class="visually-hidden"> {{ c.name }}</span></button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+  {% else %}
+  <p class="empty-state">{{ _("admin.approvals.none") }}</p>
+  {% endif %}
+</section>
+{% if closed %}
+<section class="card" aria-labelledby="closed-heading">
+  <div class="card__header">
+    <h2 id="closed-heading">{{ _("admin.approvals.closed") }}</h2>
+    <p class="card__lead">{{ _("admin.approvals.closed_lead") }}</p>
+  </div>
+  <div class="table-scroll" role="region" aria-labelledby="closed-heading" tabindex="0">
+  <table class="data-table">
+    <caption class="visually-hidden">{{ _("admin.approvals.closed") }}</caption>
+    <thead><tr><th scope="col">{{ _("admin.approvals.change") }}</th><th scope="col">{{ _("admin.approvals.organisation") }}</th><th scope="col">{{ _("admin.approvals.proposer") }}</th><th scope="col">{{ _("admin.approvals.at") }}</th><th scope="col">{{ _("admin.approvals.state") }}</th></tr></thead>
+    <tbody>
+      {% for c in closed %}
+      <tr><th scope="row">{{ c.name }}</th><td>{{ c.organisation or "–" }}</td><td>{{ c.proposer }}</td><td>{{ c.at }}</td><td><span class="chip{% if c.tone %} chip--{{ c.tone }}{% endif %}">{{ c.state }}</span></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

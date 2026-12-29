@@ -2480,6 +2480,46 @@ class RequestPersonalDataRow(Base):
     form_answers: Mapped[str | None] = mapped_column(Text)
 
 
+class HeldChangeRow(Base):
+    """A heavy change that waits for approval, or what is left of one that is over (ADR 0162).
+
+    What it holds is sealed with AES-256-GCM under ``held:<id>:request`` (ADR 0008) and NULL once
+    the change is over. ``organisation`` is a slug, as in an audit event: no foreign key, because
+    a change may be to delete it. ``told`` holds ids of alert targets.
+    """
+
+    __tablename__ = "held_changes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    organisation: Mapped[str | None] = mapped_column(String(63))
+    mode: Mapped[str] = mapped_column(String(20))
+    wait_hours: Mapped[int] = mapped_column(Integer)
+    proposer: Mapped[str] = mapped_column(String(255))
+    proposed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    salt: Mapped[str] = mapped_column(String(64))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    state: Mapped[str] = mapped_column(String(16))
+    told: Mapped[str] = mapped_column(Text, server_default="")
+    told_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    tries: Mapped[int] = mapped_column(Integer, server_default="0")
+    tell_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    claimed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    request_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
+    request_ciphertext: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+    __table_args__ = (
+        CheckConstraint("mode IN ('two_people', 'one_administrator')", name="mode"),
+        CheckConstraint(
+            "state IN ('waiting', 'approved', 'carrying_out', 'carried_out', 'interrupted', "
+            "'stopped', 'lapsed')",
+            name="state",
+        ),
+    )
+
+
 class ContactCenterProvisioningRow(Base):
     """The prefix an organisation's contact-center objects carry (ADR 0132 point 2).
 

@@ -50,6 +50,8 @@ yourself a short while ago, even when you are working in the portal already. Thi
 with a stolen session from doing it. You go to the login screen first, or the page shows **Log in
 again**: use that before you fill in the form. The login then counts for 60 minutes, unless the
 superuser chose a shorter time.
+If your installation chose who approves such changes, changes to superusers wait under
+[Approvals](approvals.md) after that.
 
 If this platform uses the bundled Keycloak (test and lab installations) you manage staff here.
 With an identity provider of your own, such as PingFederate, you do not see these buttons: the
@@ -76,8 +78,8 @@ IdP team changes rights there.
   with a place, disable or enable the person, and send a password reset. A change takes effect at
   the next login.
 - **Change e-mail address** (button on a person's page and in the list *Invited, not logged in
-  yet*): enter the new address. The staff member gets an e-mail there with a link to confirm
-  the address; until then it reads *Not confirmed yet*. Someone who has not logged in yet gets
+  yet*): enter the new address. The staff member gets an e-mail there with a link to choose
+  a new password, which also confirms the address; until then it reads *Not confirmed yet*. Someone who has not logged in yet gets
   the invitation again at the new address: this is how you repair a typing error in an
   invitation. Someone who is disabled gets no e-mail. The user name does not change. If the
   e-mail did not arrive, enter the current address again: while it is not confirmed, the link

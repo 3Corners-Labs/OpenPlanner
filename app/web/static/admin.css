@@ -1146,7 +1146,7 @@ fieldset.card {
   margin-bottom: var(--adm-space-l);
 }
 
-.card__header h2 {
+.card__header :is(h2, h3) {
   margin: 0;
 }
 

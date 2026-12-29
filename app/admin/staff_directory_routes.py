@@ -26,11 +26,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.admin.approval_gate import approval_on, wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission, admin_service
 from app.admin.forms import (
     Field,
     FormData,
     Option,
+    note_refusal,
     raise_refusal,
     read_form,
     redirect_done,
@@ -38,7 +40,8 @@ from app.admin.forms import (
 from app.admin.pages import Locale, SameOrigin
 from app.admin.pages import page as _page
 from app.domain.authorization import Grant, Permission, Principal, Role
-from app.domain.errors import DomainError
+from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import HeldKind, Line
 from app.domain.scheduling import GroupSummary
 from app.domain.staff_directory import (
     AddressChange,
@@ -50,6 +53,7 @@ from app.domain.staff_directory_service import StaffDirectoryService
 from app.web.authz_labels import ROLE_LABELS
 from app.web.errors import FormError
 from app.web.locale import RequestLocale
+from app.web.protection import RejectedRequest
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
 
@@ -332,6 +336,9 @@ async def invite(request: Request, locale: Locale, _: SameOrigin, context: _MANA
     if wish is None:
         form.errors.append(FormError("role", locale.gettext("admin.staff.invite.error.role")))
     if not form.errors and wish is not None:
+        if wish.role == Role.SUPERUSER:
+            who = [Line(name, form.text(field)) for field, name in _INVITED.items()]
+            await wait_for_approval(request, context, HeldKind.SUPERUSER_INVITE, who)
         new = NewStaffMember(form.text("email"), form.text("first_name"), form.text("last_name"))
         local_part = form.text("user_name").strip().lower()
         try:
@@ -342,6 +349,50 @@ async def invite(request: Request, locale: Locale, _: SameOrigin, context: _MANA
         else:
             return redirect_done(STAFF_URL, "staff_invited")
     return await _invite_response(request, locale, context, form, 422)
+
+
+_INVITED = {
+    "user_name": "admin.staff.invite.user_name",
+    "email": "admin.staff.invite.email",
+    "first_name": "admin.staff.invite.first_name",
+    "last_name": "admin.staff.invite.last_name",
+}
+"""What who approves a new superuser sees of them, with the labels of the form."""
+
+
+async def _superuser_waits(
+    request: Request, context: AdminContext, kind: HeldKind, subject: str, *lines: Line
+) -> None:
+    """Let a change of a superuser wait for approval; of anybody else it goes on (ADR 0162).
+
+    Whoever can take over or bring back a superuser's account has a superuser's rights.
+    """
+    if not await approval_on(request):
+        return
+    person = await directory_service(request).person(context.principal, subject)
+    if person is None:  # also when the directory does not answer: then nobody knows who it is
+        raise RejectedRequest(409)
+    if any(g.role == Role.SUPERUSER for g in person.grants):
+        await wait_for_approval(request, context, kind, [*_who(person), *lines])
+
+
+def _who(person: ManagedPerson) -> list[Line]:
+    """Return the lines that say who a person is.
+
+    The address is one of them: who holds it gets the mail that sets the password. When it
+    changes while the change waits, what was approved is no longer what would happen. Whether the
+    person confirmed it is another: an admin can give an account another address, take it over
+    and put the address back, and then nobody confirmed the address that is shown.
+    """
+    user = person.user
+    name = f"{user.first_name} {user.last_name}".strip()
+    confirmed = "admin.yes" if user.email_verified else "admin.approvals.unconfirmed"
+    return [
+        Line("admin.approvals.line.person", user.username, about=True),
+        Line("admin.approvals.line.name", name, about=True),
+        Line("admin.staff.invite.email", user.email, about=True),
+        Line("admin.approvals.line.confirmed", confirmed, about=True, keys=True),
+    ]
 
 
 async def _act(
@@ -391,7 +442,10 @@ async def grant_role(request: Request, locale: Locale, _: SameOrigin, context: _
     person = await service.person(context.principal, subject)
     wish = wish_of(form)
     if person is None or wish is None:
+        note_refusal(DomainError(ErrorCode.STAFF_NOT_FOUND))
         return redirect_done(back, "staff_unchanged")
+    if wish.role == Role.SUPERUSER:
+        await wait_for_approval(request, context, HeldKind.SUPERUSER_GRANT, _who(person))
     return await _act(
         request,
         locale,
@@ -430,6 +484,8 @@ async def set_enabled(
     """Enable or disable a person."""
     form, subject, back = await _subject_and_back(request, locale)
     enabled = form.text("enabled") == "yes"
+    if enabled:
+        await _superuser_waits(request, context, HeldKind.SUPERUSER_ENABLE, subject)
     return await _act(
         request,
         locale,
@@ -495,6 +551,8 @@ async def change_email(
     """Replace a person's address; a refused address comes back at its input."""
     form, subject, back = await _subject_and_back(request, locale)
     service = directory_service(request)
+    address = Line("admin.staff.email.new", form.text("email"))
+    await _superuser_waits(request, context, HeldKind.SUPERUSER_ADDRESS, subject, address)
     try:
         changed = await service.set_email(context.principal, subject, form.text("email"))
     except DomainError as error:
@@ -511,6 +569,7 @@ async def change_email(
 async def send_reset(request: Request, locale: Locale, _: SameOrigin, context: _RESET) -> Response:
     """Mail a person a link to choose a new password."""
     _form, subject, back = await _subject_and_back(request, locale)
+    await _superuser_waits(request, context, HeldKind.SUPERUSER_RESET, subject)
     return await _act(
         request,
         locale,

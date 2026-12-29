@@ -11,27 +11,8 @@ from app.domain.api_access import ApiAccessService
 from app.domain.api_clients import OPERATIONS_CLIENT_ID, ApiClient, credential_hash, new_secret
 from app.domain.operations_client import Declaration, OperationsClient
 from tests.support.admin_site import ORG_ADMIN, SAME_ORIGIN, SUPER, Site, site_uow
-
-NEW_CLIENT = {
-    "name": "WxCC AI Agent",
-    "organisation": "demo",
-    "lifetime_days": "90",
-    "scope.availability:read": "on",
-    "group.demo": "on",
-    "networks": "198.51.100.0/24",
-}
-
-
-async def register(site: Site) -> tuple[str, str]:
-    """Create a client through the form; return its id and the secret from the page."""
-    response = await site.client.post("/admin/api/clients", data=NEW_CLIENT, headers=SAME_ORIGIN)
-    assert response.status_code == 200, response.text
-    assert response.headers["cache-control"] == "no-store"
-    client_id = re.search(r"opc_[A-Za-z0-9_-]+", response.text)
-    secret = re.search(r"ops_[A-Za-z0-9_-]+", response.text)
-    assert client_id is not None
-    assert secret is not None
-    return client_id.group(0), secret.group(0)
+from tests.support.heavy_changes import NEW_CLIENT
+from tests.support.heavy_changes import register_client as register
 
 
 def service(site: Site) -> ApiAccessService:

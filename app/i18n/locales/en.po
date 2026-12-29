@@ -9156,7 +9156,7 @@ msgid "admin.form.error.log_destination_insecure"
 msgstr "This installation runs in production: use https or syslog over TLS."
 
 msgid "admin.form.error.log_destination_name_taken"
-msgstr "Another log destination already has this name."
+msgstr "There is already a log destination with this name."
 
 msgid "admin.form.error.identity_provider_limit"
 msgstr "This organisation has reached its maximum number of identity providers. Remove one first, or raise the maximum under Advanced settings."
@@ -17588,3 +17588,444 @@ msgstr "Log in again"
 
 msgid "admin.done.login_first"
 msgstr "You have logged in again. What you wanted to do has not been done yet. Please do it once more."
+
+msgid "admin.nav.approvals"
+msgstr "Approvals"
+
+msgid "admin.approvals.title"
+msgstr "Approvals"
+
+msgid "admin.approvals.lead"
+msgstr "Changes to who watches and who has far-reaching rights wait here until they may go ahead. Whoever proposed the change then carries it out."
+
+msgid "admin.approvals.mode.none"
+msgstr "Nobody has chosen yet who approves such changes. They now go ahead at once."
+
+msgid "admin.approvals.mode.two_people"
+msgstr "Two people: another superuser approves every change."
+
+msgid "admin.approvals.mode.one_administrator"
+msgstr "One administrator: a change waits {hours} hours. Every recipient of the alerts can stop it as long as it has not been carried out. Nobody else approves it."
+
+msgid "admin.approvals.choose"
+msgstr "Choose who approves"
+
+msgid "admin.approvals.open"
+msgstr "Waiting to be approved or carried out"
+
+msgid "admin.approvals.none"
+msgstr "Nothing is waiting."
+
+msgid "admin.approvals.closed"
+msgstr "Closed"
+
+msgid "admin.approvals.closed_lead"
+msgstr "What these changes held is deleted. The audit log keeps that they existed."
+
+msgid "admin.approvals.change"
+msgstr "Change"
+
+msgid "admin.approvals.state"
+msgstr "Status"
+
+msgid "admin.approvals.state.waiting"
+msgstr "Waiting"
+
+msgid "admin.approvals.state.approved"
+msgstr "May go ahead"
+
+msgid "admin.approvals.state.carried_out"
+msgstr "Carried out"
+
+msgid "admin.approvals.state.stopped"
+msgstr "Stopped"
+
+msgid "admin.approvals.state.lapsed"
+msgstr "Lapsed"
+
+msgid "admin.approvals.next.mine"
+msgstr "You can carry out the change now."
+
+msgid "admin.approvals.next.theirs"
+msgstr "Whoever proposed the change can carry it out now."
+
+msgid "admin.approvals.next.second"
+msgstr "Another superuser has to approve the change."
+
+msgid "admin.approvals.next.you"
+msgstr "Check the change, preferably together with whoever proposed it. Approve it or stop it."
+
+msgid "admin.approvals.next.until"
+msgstr "The waiting time lasts until {time}, if nobody stops the change."
+
+msgid "admin.approvals.next.untold"
+msgstr "The waiting time starts once the message has reached a recipient of the platform. That has not happened yet."
+
+msgid "admin.approvals.proposer"
+msgstr "Proposed by"
+
+msgid "admin.approvals.at"
+msgstr "Proposed on"
+
+msgid "admin.approvals.organisation"
+msgstr "Organisation"
+
+msgid "admin.approvals.lines"
+msgstr "What changes: {change}"
+
+msgid "admin.approvals.no_lines"
+msgstr "There is nothing to show: the values do not change, or they can no longer be read. Stop the change if you do not trust it."
+
+msgid "admin.approvals.line.what"
+msgstr "What"
+
+msgid "admin.approvals.line.before"
+msgstr "Now"
+
+msgid "admin.approvals.line.after"
+msgstr "Becomes"
+
+msgid "admin.approvals.line.destination"
+msgstr "Log destination"
+
+msgid "admin.approvals.line.provider"
+msgstr "Identity provider"
+
+msgid "admin.approvals.line.domain"
+msgstr "Email domain"
+
+msgid "admin.approvals.line.person"
+msgstr "Person"
+
+msgid "admin.approvals.line.organisation"
+msgstr "Organisation"
+
+msgid "admin.approvals.line.client"
+msgstr "API client"
+
+msgid "admin.approvals.secret"
+msgstr "A new secret value"
+
+msgid "admin.approvals.on"
+msgstr "on"
+
+msgid "admin.approvals.off"
+msgstr "off"
+
+msgid "admin.approvals.approve"
+msgstr "Approve"
+
+msgid "admin.approvals.stop"
+msgstr "Stop"
+
+msgid "admin.approvals.carry_out"
+msgstr "Carry out"
+
+msgid "admin.approvals.passphrase"
+msgstr "Passphrase"
+
+msgid "admin.approvals.passphrase_hint"
+msgstr "The passphrase was not kept. Enter it again."
+
+msgid "admin.approvals.passphrase_repeat"
+msgstr "Passphrase (repeat)"
+
+msgid "admin.done.change_waits"
+msgstr "The change has not been made yet. It waits below until it may go ahead."
+
+msgid "admin.done.change_approved"
+msgstr "The change is approved. Whoever proposed it can carry it out now."
+
+msgid "admin.done.change_stopped"
+msgstr "The change is stopped. If it was being carried out at this moment, the list shows that shortly."
+
+msgid "admin.settings.approval.title"
+msgstr "Approval of far-reaching changes"
+
+msgid "admin.settings.approval.chip"
+msgstr "Choose who approves"
+
+msgid "admin.settings.approval.open"
+msgstr "Go to Approvals"
+
+msgid "admin.overview.widget.status.approvals"
+msgstr "Approvals"
+
+msgid "admin.overview.widget.status.approvals.waiting"
+msgstr "Changes waiting: {count}"
+
+msgid "settings.field.heavy_change_approval.label"
+msgstr "Who approves a far-reaching change"
+
+msgid "settings.field.heavy_change_wait_hours.label"
+msgstr "Waiting time with one administrator (hours)"
+
+msgid "settings.field.heavy_change_open_days.label"
+msgstr "How long a change stays open (days)"
+
+msgid "admin.form.error.approval_required"
+msgstr "This holds a change that has to be approved first. Make it in the portal."
+
+msgid "admin.form.error.approval_not_off"
+msgstr "Approval cannot be switched off here. That is only possible on the server."
+
+msgid "admin.form.error.approval_needs_second"
+msgstr "Two people needs a second superuser who has logged in before, with another email address than yours."
+
+msgid "admin.form.error.approval_needs_recipient"
+msgstr "One administrator first needs at least one recipient of the platform who confirmed that the alerts arrive."
+
+msgid "admin.form.error.approval_same_person"
+msgstr "You cannot approve this change. Somebody else has to do that, with their own account and another known email address."
+
+msgid "admin.form.error.held_change_gone"
+msgstr "This change is no longer open. Propose it again if it is still needed."
+
+msgid "admin.form.error.held_change_not_yours"
+msgstr "Only whoever proposed the change can carry it out."
+
+msgid "admin.form.error.held_change_waits"
+msgstr "This change is not approved yet."
+
+msgid "approval.kind.log_destination.create"
+msgstr "Add a log destination"
+
+msgid "approval.kind.log_destination.update"
+msgstr "Change a log destination"
+
+msgid "approval.kind.log_destination.enable"
+msgstr "Switch a log destination on"
+
+msgid "approval.kind.log_destination.disable"
+msgstr "Switch a log destination off"
+
+msgid "approval.kind.log_destination.delete"
+msgstr "Remove a log destination"
+
+msgid "approval.kind.alert_target.remove"
+msgstr "Remove a recipient of the alerts"
+
+msgid "approval.kind.alert_bot.change"
+msgstr "Replace or remove the alert bot"
+
+msgid "approval.kind.identity_provider.create"
+msgstr "Add an identity provider"
+
+msgid "approval.kind.identity_provider.update"
+msgstr "Change an identity provider"
+
+msgid "approval.kind.identity_provider.enable"
+msgstr "Switch an identity provider on"
+
+msgid "approval.kind.identity_provider.delete"
+msgstr "Remove an identity provider"
+
+msgid "approval.kind.login_domain.claim"
+msgstr "Connect an email domain to the login"
+
+msgid "approval.kind.login_domain.remove"
+msgstr "Disconnect an email domain from the login"
+
+msgid "approval.kind.login_mapping.change"
+msgstr "Change how login details map to roles"
+
+msgid "approval.kind.superuser.invite"
+msgstr "Invite a superuser"
+
+msgid "approval.kind.superuser.grant"
+msgstr "Make somebody a superuser"
+
+msgid "approval.kind.superuser.enable"
+msgstr "Switch a superuser's account on"
+
+msgid "approval.kind.superuser.address"
+msgstr "Change the email address of a superuser"
+
+msgid "approval.kind.superuser.reset"
+msgstr "Let a superuser choose a new password"
+
+msgid "approval.kind.superuser.reinstate"
+msgstr "Lift the suspension of a superuser"
+
+msgid "approval.kind.superuser.erase"
+msgstr "Erase the record of a superuser"
+
+msgid "approval.kind.organisation.delete"
+msgstr "Delete an organisation"
+
+msgid "approval.kind.api.enable"
+msgstr "Switch the API on"
+
+msgid "approval.kind.api_client.create"
+msgstr "Add an API client"
+
+msgid "approval.kind.api_client.update"
+msgstr "Change an API client"
+
+msgid "approval.kind.api_client.rotate"
+msgstr "Give an API client a new secret"
+
+msgid "approval.kind.api_client.enable"
+msgstr "Switch an API client on"
+
+msgid "approval.kind.configuration.export"
+msgstr "Download the configuration"
+
+msgid "approval.kind.configuration.apply"
+msgstr "Apply a configuration document"
+
+msgid "approval.kind.approval.loosen"
+msgstr "Loosen the approval"
+
+msgid "alert.message.held.subject"
+msgstr "OpenPlanner: a far-reaching change is waiting"
+
+msgid "alert.message.held.text"
+msgstr "Somebody proposed a change to who watches or who has far-reaching rights."
+
+msgid "alert.message.held.what"
+msgstr "Change: {change}"
+
+msgid "alert.message.held.when"
+msgstr "Proposed on: {time}"
+
+msgid "alert.message.held.two_people"
+msgstr "Another superuser has to approve it first."
+
+msgid "alert.message.held.one_administrator"
+msgstr "It can go ahead from {hours} hours after the first message about it, without a second person looking at it. You can stop it as long as it has not been carried out."
+
+msgid "alert.message.held.stop"
+msgstr "Do you not expect this? Open this link and choose Stop the change: {link}"
+
+msgid "alert.message.held.portal"
+msgstr "Superusers can see the change here: {link}"
+
+msgid "alert.stop.title"
+msgstr "Do you want to stop this change?"
+
+msgid "alert.stop.text"
+msgstr "A far-reaching change is waiting in OpenPlanner:"
+
+msgid "alert.stop.advice"
+msgstr "Not sure whether this is right? Stop it. Nothing is lost: whoever proposed it can do so again. Ask the administrator. Call them or speak to them; do not reply to the message itself."
+
+msgid "alert.stop.submit"
+msgstr "Stop the change"
+
+msgid "alert.stop.done.title"
+msgstr "The change is stopped"
+
+msgid "alert.stop.done.text"
+msgstr "It will not go ahead. If it was being carried out at this moment, the administrator sees that in the list. Tell the administrator if you did not trust it. You can close this page."
+
+msgid "alert.stop.gone.title"
+msgstr "There is nothing to stop"
+
+msgid "alert.stop.gone.text"
+msgstr "This link is not right, or the change has already been carried out, stopped or has lapsed. Do you not trust it? Then contact the administrator at once."
+
+msgid "log.event.heavy_change.proposed"
+msgstr "Far-reaching change proposed"
+
+msgid "log.event.heavy_change.approved"
+msgstr "Far-reaching change may go ahead"
+
+msgid "log.event.heavy_change.stopped"
+msgstr "Far-reaching change stopped"
+
+msgid "log.event.heavy_change.carried_out"
+msgstr "Far-reaching change carried out"
+
+msgid "log.event.heavy_change.lapsed"
+msgstr "Far-reaching change lapsed"
+
+msgid "admin.audit.reason.approval_weakened"
+msgstr "The approval of far-reaching changes was loosened or ended"
+
+msgid "admin.audit.reason.second_person"
+msgstr "Approved by a second person"
+
+msgid "admin.audit.reason.without_second_person"
+msgstr "Without a second person, after the waiting time"
+
+msgid "admin.audit.reason.recipient"
+msgstr "By a recipient of the alerts"
+
+msgid "admin.audit.reason.superuser"
+msgstr "By another superuser"
+
+msgid "admin.audit.reason.proposer"
+msgstr "By whoever proposed the change"
+
+msgid "admin.audit.reason.not_in_time"
+msgstr "Not approved or carried out in time"
+
+msgid "admin.form.error.held_change_limit"
+msgstr "You already proposed 20 far-reaching changes today. Try again tomorrow."
+
+msgid "admin.approvals.state.carrying_out"
+msgstr "Being carried out now"
+
+msgid "admin.approvals.state.interrupted"
+msgstr "Interrupted: check whether it was made"
+
+msgid "admin.audit.reason.interrupted"
+msgstr "interrupted, so it is not certain that the change was made"
+
+msgid "approval.kind.mail_server.change"
+msgstr "Change the platform's mail server"
+
+msgid "admin.form.error.held_change_stale"
+msgstr "What would happen now is no longer what was approved: something changed in the meantime. Stop the change and propose it again."
+
+msgid "admin.approvals.refused"
+msgstr "The change was not carried out and is still open. Try again, or stop it and propose it again."
+
+msgid "admin.approvals.passphrase_differs"
+msgstr "The two passphrases are not the same."
+
+msgid "admin.approvals.line.name"
+msgstr "Name"
+
+msgid "admin.approvals.line.days"
+msgstr "Validity of the secret (days)"
+
+msgid "admin.approvals.line.bot"
+msgstr "Webex bot of the alerts"
+
+msgid "admin.approvals.bot.removed"
+msgstr "is removed"
+
+msgid "admin.approvals.line.export"
+msgstr "File"
+
+msgid "admin.approvals.export.secrets"
+msgstr "with all secrets, encrypted with a passphrase"
+
+msgid "admin.approvals.export.plain"
+msgstr "readable by anybody who has it, without secrets"
+
+msgid "admin.audit.reason.two_people_now"
+msgstr "Two people are needed now"
+
+msgid "settings.choice.heavy_change_approval.none"
+msgstr "Not chosen yet"
+
+msgid "settings.choice.heavy_change_approval.two_people"
+msgstr "Two people"
+
+msgid "settings.choice.heavy_change_approval.one_administrator"
+msgstr "One administrator"
+
+msgid "admin.approvals.any_address"
+msgstr "any address"
+
+msgid "admin.approvals.every_team"
+msgstr "all teams"
+
+msgid "admin.approvals.line.confirmed"
+msgstr "Has this person confirmed the address?"
+
+msgid "admin.approvals.unconfirmed"
+msgstr "No, check with the person"

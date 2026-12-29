@@ -548,7 +548,7 @@ async def test_a_changed_address_is_unconfirmed_and_the_person_is_mailed_to_conf
     changed = directory.users["kc-mine"]
     assert (changed.email, changed.email_verified) == ("new@x.test", False)
     assert changed.username == "kc-mine@x.test"
-    assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
+    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
     [(actor, action, _, detail, _)] = audit_rows(uow)
     assert (actor, action, detail) == ("o-1", "staff.manage", "directory.email_changed:kc-mine")
     assert "x.test" not in repr(uow.state.audit)
@@ -853,7 +853,7 @@ async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
     done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
 
     assert done is AddressChange.LINK_SENT
-    assert directory.mails == [("kc-mine", {StaffAction.VERIFY_EMAIL}, 7 * 86400)]
+    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
     assert [row[3] for row in audit_rows(uow)] == [
         "directory.email_changed:kc-mine",
         "directory.email_link_sent:kc-mine",

@@ -1,0 +1,22 @@
+{#- A recipient of the alerts stops a heavy change that waits (ADR 0162 step 4). state: ask, done or gone. -#}
+{% extends "base.html" %}
+{% set title = {"ask": _("alert.stop.title"), "done": _("alert.stop.done.title"), "gone": _("alert.stop.gone.title")}[state] %}
+{% block title %}{{ title }} – {{ _("site.product_name") }}{% endblock %}
+{% block site_name %}{{ _("site.product_name") }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if state == "ask" %}
+<p>{{ _("alert.stop.text") }}</p>
+<p><strong>{{ change }}</strong>{% if organisation %} ({{ organisation }}){% endif %}</p>
+<p>{{ _("alert.stop.advice") }}</p>
+<form method="post">
+  <button type="submit" class="button button--large">{{ _("alert.stop.submit") }}</button>
+</form>
+{% elif state == "done" %}
+<div class="notice notice--success" role="status">
+  <p>{{ _("alert.stop.done.text") }}</p>
+</div>
+{% else %}
+<p>{{ _("alert.stop.gone.text") }}</p>
+{% endif %}
+{% endblock %}

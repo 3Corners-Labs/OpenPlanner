@@ -44,6 +44,8 @@ _DOMAIN_STATUS: dict[ErrorCode, int] = {
     # ADR 0099: the configuration document over the API.
     ErrorCode.CONFIGURATION_PLAN_STALE: 409,
     ErrorCode.CONFIGURATION_PLAINTEXT_DISABLED: 403,
+    # ADR 0162: a heavy change waits for a person in the portal, so a program cannot make it.
+    ErrorCode.APPROVAL_REQUIRED: 403,
     ErrorCode.INTEGRATION_NOT_READY: 503,
     # ADR 0023 step 2: change requests.
     ErrorCode.SLOT_UNAVAILABLE: 409,

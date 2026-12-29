@@ -25,6 +25,7 @@ from app.domain.alert_farewell import DEFAULT_LOCALE, delivery_failure
 from app.domain.alert_model import AlertTarget, RenderedAlert
 from app.domain.alerts import Alert, AlertLevel
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
+from app.domain.held_changes import HeldChange
 from app.domain.ports import AlertSenders, Clock, IntegrationError, UnitOfWork
 from app.domain.tokens import hash_token
 from app.domain.tunable import value_of
@@ -55,6 +56,10 @@ class AlertWriter(Protocol):
 
     def question(self, token: str, locale: str) -> RenderedAlert:
         """Return the test message with the link that confirms its recipient."""
+        ...
+
+    def held(self, change: HeldChange, token: str, locale: str) -> RenderedAlert:
+        """Return the message that a heavy change waits, with the link that stops it."""
         ...
 
 

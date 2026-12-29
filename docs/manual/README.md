@@ -60,6 +60,7 @@ organisatiebeheerder, groepsbeheerder).
 | Platform integrations / integraties van het platform | [Integraties](nl/integrations.md) | [Integrations](en/integrations.md) |
 | API clients / API-clients (ADR 0023) | [API-clients](nl/api-clients.md) | [API clients](en/api-clients.md) |
 | Holiday calendars / feestdagenkalenders (ADR 0025) | [Feestdagenkalenders](nl/holidays.md) | [Holiday calendars](en/holidays.md) |
+| Approvals / goedkeuringen (ADR 0162) | [Goedkeuringen](nl/approvals.md) | [Approvals](en/approvals.md) |
 | Updates / updates (ADR 0029) | [Updates](nl/updates.md) | [Updates](en/updates.md) |
 | Overview of a group / overzicht van een groep | [Overzicht van een groep](nl/group-overview.md) | [A group's overview](en/group-overview.md) |
 | Staffing, exceptions and holidays of a team / bezetting, uitzonderingen en feestdagen van een team | [Bezetting, uitzonderingen en feestdagen van een team](nl/group-staffing.md) | [Staffing, exceptions and holidays of a team](en/group-staffing.md) |

@@ -23,6 +23,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.admin.approval_gate import wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission, admin_service
 from app.admin.forms import (
     Field,
@@ -38,6 +39,7 @@ from app.admin.readiness_view import checklist_view, readiness_service
 from app.domain.authorization import Permission, scope_for
 from app.domain.entitlements import IDP_KEY_PATTERN
 from app.domain.errors import DomainError
+from app.domain.held_changes import HeldKind, Line
 from app.domain.organisations import (
     NewOrganisation,
     Occupancy,
@@ -351,6 +353,9 @@ async def delete_organisation(
     current = await service.get(context.principal, org)
     form = await read_form(request, locale)
     try:
+        await service.check_delete(context.principal, org, form.text(CONFIRMATION_FIELD))
+        which = [Line("admin.approvals.line.organisation", current.name, about=True)]
+        await wait_for_approval(request, context, HeldKind.ORGANISATION_DELETE, which, org)
         await service.delete(context.principal, org, form.text(CONFIRMATION_FIELD))
     except DomainError as error:
         raise_refusal(error)

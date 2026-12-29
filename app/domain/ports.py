@@ -86,6 +86,7 @@ from app.domain.embedding import AllowedOrigins
 from app.domain.entitlements import Directory, LoginClaims
 from app.domain.form_fields import FormDefinition
 from app.domain.guest_access import GuestAccess
+from app.domain.held_changes import HeldChange
 from app.domain.holidays import GroupHolidays, Holiday, HolidayCalendar
 from app.domain.identity_providers import GeneratedKey, OrganisationProvider, SigningKey
 from app.domain.images import ImageFile, ImageText
@@ -2595,6 +2596,34 @@ class Transaction(Protocol):
 
     async def delete_alert_target(self, target_id: int) -> None:
         """Remove an alert target and what was sent to it."""
+        ...
+
+    async def add_held_change(self, change: HeldChange) -> int:
+        """Store a heavy change that waits, its request sealed; return its id (ADR 0162)."""
+        ...
+
+    async def held_changes(self) -> list[HeldChange]:
+        """Return every held change that is kept, the newest first."""
+        ...
+
+    async def count_open_held_changes(self) -> int:
+        """Return how many held changes can still happen, without opening one."""
+        ...
+
+    async def held_change(self, change_id: int) -> HeldChange | None:
+        """Return one held change."""
+        ...
+
+    async def held_change_by_token(self, token_hash: str) -> HeldChange | None:
+        """Return the held change whose stop link hashes to ``token_hash``."""
+        ...
+
+    async def save_held_change(self, change: HeldChange) -> None:
+        """Store where a held change is; what a closed one held is deleted."""
+        ...
+
+    async def delete_held_change(self, change_id: int) -> None:
+        """Remove a held change."""
         ...
 
     async def alert_delivery_states(self) -> list[DeliveryState]:

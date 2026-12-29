@@ -78,6 +78,7 @@ UNLINKED: Mapping[str, str] = {
     "db_load_hour": "load of the installation's database, no rows of an organisation",
     "diagnostic_modes": "installation-wide switch",
     "global_texts": "the platform layer of texts, the same for every organisation",
+    "held_changes": "proposals of the installation's superusers (ADR 0162); a slug, no owner",
     "holiday_calendars": "shared catalogue (ADR 0138 point 17); an organisation links to it",
     "holidays": "days of a shared calendar",
     "instance": "the installation's processes",

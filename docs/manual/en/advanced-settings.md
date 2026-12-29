@@ -307,6 +307,8 @@ items again within about ten seconds. Set the client id, client secret and refre
   goes into the audit log naming who it was and how often. The changes and requests themselves
   still go ahead: a stolen session or misuse stands out without stopping a planner. They cannot
   be switched off.
+- **Who approves a far-reaching change**, with the waiting time and how long such a change stays
+  open, is explained under [Approvals](approvals.md).
 
 You need a recent login to change a setting. Every change is recorded in the audit log with
 the old and the new value; a refused change is recorded too.
@@ -318,6 +320,8 @@ or second factor yourself a short while ago, even when you are working in the po
 keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
 shows **Log in again**: use that before you fill in the form. The login then counts for 60
 minutes, unless the superuser chose a shorter time.
+If your installation chose who approves such changes, most of them wait under
+[Approvals](approvals.md) after that.
 
 **As a JSON document.** The top block of this tab exports the whole configuration, or reads a
 document in. A document is a JSON file you can edit by hand: objects are named by their own

@@ -29,13 +29,14 @@ on the callback (``routes.callback``) without starting a session.
     GET  /admin/jwks.json                                          public (the JWK Set)
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.admin.approval_gate import Words, draft_lines, wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import secret_field
 from app.admin.forms import (
@@ -61,6 +62,7 @@ from app.admin.session import save_login_start, save_login_test
 from app.domain.authorization import Permission, Principal, Role
 from app.domain.entitlements import Resolution
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import HeldKind, Line
 from app.domain.identity_provider_service import IdentityProviderService, ProviderDetail
 from app.domain.identity_providers import (
     DEFAULT_SCOPES,
@@ -377,6 +379,28 @@ def _draft(request: Request, form: FormData, key: str | None = None) -> Provider
     )
 
 
+_WHICH = "admin.approvals.line.provider"
+_DOMAIN = "admin.approvals.line.domain"
+"""What names a provider and a domain for who approves a change of them (ADR 0162)."""
+
+
+def _lines(
+    draft: ProviderDraft, form: FormData, current: OrganisationProvider | None
+) -> list[Line]:
+    """Return what saving the draft changes, for who approves it."""
+    lines = [] if current is None else [Line(_WHICH, current.name, about=True)]
+    words: Words = {"client_auth": AUTH_LABELS, "mfa_policy": MFA_LABELS}
+    names = [f.name for f in fields(ProviderDraft)]
+    lines += draft_lines("admin.idp.", names, draft, current, words)
+    return lines + ([Line("admin.idp.client_secret", secret=True)] if _secret(form) else [])
+
+
+async def _which(request: Request, context: AdminContext, org: str, idp_key: str) -> list[Line]:
+    """Return the line that names the provider."""
+    detail = await service(request).provider(context.principal, org, idp_key)
+    return [Line(_WHICH, detail.provider.name, about=True)]
+
+
 def _secret(form: FormData) -> str | None:
     """Return the submitted secret, or ``None`` when the field was left blank."""
     return form.secret("client_secret")
@@ -653,9 +677,10 @@ async def create_provider(
     """Register a provider, switched off, after the discovery check."""
     form = await read_form(request, locale)
     try:
-        provider = await service(request).create(
-            context.principal, org, _draft(request, form), _secret(form)
-        )
+        draft = _draft(request, form)
+        lines = _lines(draft, form, None)
+        await wait_for_approval(request, context, HeldKind.PROVIDER_CREATE, lines, org)
+        provider = await service(request).create(context.principal, org, draft, _secret(form))
     except DomainError as error:
         raise_refusal(error)
         form.refusal(error)
@@ -680,8 +705,11 @@ async def update_provider(
     detail = await service(request).provider(context.principal, org, idp_key)
     form = await read_form(request, locale)
     try:
+        draft = _draft(request, form, idp_key)
+        lines = _lines(draft, form, detail.provider)
+        await wait_for_approval(request, context, HeldKind.PROVIDER_UPDATE, lines, org)
         changed = await service(request).update(
-            context.principal, org, idp_key, _draft(request, form, idp_key), _secret(form)
+            context.principal, org, idp_key, draft, _secret(form)
         )
     except DomainError as error:
         raise_refusal(error)
@@ -697,6 +725,9 @@ async def enable_provider(
     """Switch the provider on (``enabled=on``) or off."""
     form = await read_form(request, locale)
     enabled = form.text("enabled") == "on"
+    if enabled:
+        which = await _which(request, context, org, idp_key)
+        await wait_for_approval(request, context, HeldKind.PROVIDER_ENABLE, which, org)
     try:
         changed = await service(request).set_enabled(context.principal, org, idp_key, enabled)
     except DomainError as error:
@@ -712,6 +743,8 @@ async def delete_provider(
     request: Request, locale: Locale, org: str, idp_key: str, _: SameOrigin, context: Manage
 ) -> Response:
     """Remove the provider with its secret and keys."""
+    which = await _which(request, context, org, idp_key)
+    await wait_for_approval(request, context, HeldKind.PROVIDER_DELETE, which, org)
     try:
         await service(request).delete(context.principal, org, idp_key)
     except DomainError as error:
@@ -741,6 +774,9 @@ async def claim_domain(
 ) -> Response:
     """Claim an e-mail domain for the provider; it routes once its TXT record is found."""
     form = await read_form(request, locale)
+    which = await _which(request, context, org, idp_key)
+    which.append(Line(_DOMAIN, form.text("domain"), about=True))
+    await wait_for_approval(request, context, HeldKind.LOGIN_DOMAIN_CLAIM, which, org)
     try:
         await service(request).claim_domain(context.principal, org, idp_key, form.text("domain"))
     except DomainError as error:
@@ -789,6 +825,12 @@ async def remove_domain(
     context: Manage,
 ) -> Response:
     """Release the domain; its logins go to the platform provider again."""
+    detail = await service(request).provider(context.principal, org, idp_key)
+    which = [Line(_WHICH, detail.provider.name, about=True)]
+    which += [
+        Line(_DOMAIN, claim.domain, about=True) for claim in detail.domains if claim.id == claim_id
+    ]
+    await wait_for_approval(request, context, HeldKind.LOGIN_DOMAIN_REMOVE, which, org)
     try:
         await service(request).remove_domain(context.principal, org, idp_key, claim_id)
     except DomainError as error:

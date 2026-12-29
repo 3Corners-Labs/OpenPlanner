@@ -25,6 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 
+from app.admin.approval_gate import Words, draft_lines, wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import secret_field
 from app.admin.forms import (
@@ -40,9 +41,9 @@ from app.admin.pages import Locale, SameOrigin, admin_moment, with_manual
 from app.admin.pages import page as _page
 from app.domain.authorization import Permission
 from app.domain.errors import DomainError
+from app.domain.held_changes import HeldKind, Line
 from app.domain.log_destination_service import LogDestinationService
 from app.domain.log_destinations import (
-    DEFAULT_CATEGORIES,
     LEVELS,
     SHIPPED_CATEGORIES,
     DestinationDraft,
@@ -51,6 +52,7 @@ from app.domain.log_destinations import (
     LogDestination,
     Reason,
     State,
+    validate_draft,
 )
 from app.domain.log_events import LogCategory
 from app.web.errors import FormError
@@ -85,6 +87,9 @@ REASON_LABELS: dict[str, str] = {
     Reason.NOT_READY.value: "admin.logging.reason.not_ready",
 }
 """Explanation per reason; a test checks every reason has one."""
+
+_WHICH = "admin.approvals.line.destination"
+"""Names the destination for who approves a change of it."""
 
 CATEGORY_LABELS: dict[LogCategory, str] = {
     LogCategory.AUDIT: "admin.logging.category.audit",
@@ -289,32 +294,36 @@ def _fields(
     return with_manual(request, locale, filled)
 
 
+def _boxes() -> dict[str, str]:
+    """Return the label of every checkbox by its name: the categories, then the two opt-ins."""
+    return {f"category_{c.value}": CATEGORY_LABELS[c] for c in SHIPPED_CATEGORIES} | {
+        "include_trace": "admin.logging.include_trace",
+        "include_diagnostic": "admin.logging.include_diagnostic",
+    }
+
+
+def _ticked(of: LogDestination | DestinationDraft) -> dict[str, bool]:
+    """Return which checkboxes are ticked for a destination, by name."""
+    return {f"category_{c.value}": c in of.categories for c in SHIPPED_CATEGORIES} | {
+        "include_trace": of.include_trace,
+        "include_diagnostic": of.include_diagnostic,
+    }
+
+
 def _choices(
     locale: RequestLocale, form: FormData, current: LogDestination | None
 ) -> dict[str, object]:
     """Return the checkboxes: the audit categories and the two opt-ins."""
-    _ = locale.gettext
-    posted = bool(form.values)
-
-    def checked(name: str, stored: bool) -> bool:
-        return form.text(name) == "on" if posted else stored
-
-    return {
+    if form.values:
+        ticked = {name: form.text(name) == "on" for name in _boxes()}
+    else:
+        ticked = _ticked(current or DestinationDraft("", DestinationKind.HTTP, ""))
+    return ticked | {
         "categories": [
-            {
-                "name": f"category_{c.value}",
-                "label": _(CATEGORY_LABELS[c]),
-                "checked": checked(
-                    f"category_{c.value}",
-                    c in (current.categories if current else DEFAULT_CATEGORIES),
-                ),
-            }
-            for c in SHIPPED_CATEGORIES
+            {"name": name, "label": locale.gettext(label), "checked": ticked[name]}
+            for name, label in _boxes().items()
+            if name.startswith("category_")
         ],
-        "include_trace": checked("include_trace", current.include_trace if current else False),
-        "include_diagnostic": checked(
-            "include_diagnostic", current.include_diagnostic if current else False
-        ),
     }
 
 
@@ -342,6 +351,38 @@ def _draft(form: FormData) -> DestinationDraft:
         include_trace=form.text("include_trace") == "on",
         ca_pem=form.text("ca_pem"),
     )
+
+
+def _checked(request: Request, form: FormData) -> DestinationDraft:
+    """Return the draft, refused before it waits for somebody's approval (ADR 0162)."""
+    draft = _draft(form)
+    validate_draft(draft, production=request.app.state.settings.environment == "prod")
+    return draft
+
+
+_TEXTS = ("name", "kind", "address", "index", "source", "min_level", "ca_pem")
+"""The fields of a destination that are not a checkbox or the credential."""
+
+
+def _lines(draft: DestinationDraft, form: FormData, current: LogDestination | None) -> list[Line]:
+    """Return what saving the draft changes, for who approves it."""
+    lines = [] if current is None else [Line(_WHICH, current.name, about=True)]
+    words: Words = {"kind": KIND_LABELS, "min_level": LEVEL_LABELS}
+    lines += draft_lines("admin.logging.", _TEXTS, draft, current, words)
+    if _secret(form):
+        lines.append(Line("admin.logging.secret", secret=True))
+    after, before = _ticked(draft), _ticked(current) if current else None
+    return lines + [
+        Line(label, after[name], "" if before is None else before[name])
+        for name, label in _boxes().items()
+        if before is None or after[name] != before[name]
+    ]
+
+
+async def _which(request: Request, context: AdminContext, destination_id: int) -> list[Line]:
+    """Return the line that names the destination."""
+    found, _status_of = await service(request).destination(context.principal, destination_id)
+    return [Line(_WHICH, found.name, about=True)]
 
 
 def _secret(form: FormData) -> str | None:
@@ -440,7 +481,10 @@ async def create_destination(
     """Add a destination, switched off and untested."""
     form = await read_form(request, locale)
     try:
-        created = await service(request).create(context.principal, _draft(form), _secret(form))
+        draft = _checked(request, form)
+        lines = _lines(draft, form, None)
+        await wait_for_approval(request, context, HeldKind.LOG_DESTINATION_CREATE, lines)
+        created = await service(request).create(context.principal, draft, _secret(form))
     except DomainError as error:
         raise_refusal(error)
         _refuse(form, error)
@@ -465,8 +509,11 @@ async def update_destination(
     detail = await service(request).destination(context.principal, destination_id)
     form = await read_form(request, locale)
     try:
+        draft = _checked(request, form)
+        lines = _lines(draft, form, detail[0])
+        await wait_for_approval(request, context, HeldKind.LOG_DESTINATION_UPDATE, lines)
         changed = await service(request).update(
-            context.principal, destination_id, _draft(form), _secret(form)
+            context.principal, destination_id, draft, _secret(form)
         )
     except DomainError as error:
         raise_refusal(error)
@@ -482,6 +529,8 @@ async def enable_destination(
     """Switch the destination on (``enabled=on``) or off."""
     form = await read_form(request, locale)
     enabled = form.text("enabled") == "on"
+    kind = HeldKind.LOG_DESTINATION_ENABLE if enabled else HeldKind.LOG_DESTINATION_DISABLE
+    await wait_for_approval(request, context, kind, await _which(request, context, destination_id))
     try:
         changed = await service(request).set_enabled(context.principal, destination_id, enabled)
     except DomainError as error:
@@ -497,6 +546,8 @@ async def delete_destination(
     request: Request, locale: Locale, destination_id: int, _: SameOrigin, context: Manage
 ) -> Response:
     """Remove the destination with its credential and status."""
+    which = await _which(request, context, destination_id)
+    await wait_for_approval(request, context, HeldKind.LOG_DESTINATION_DELETE, which)
     try:
         await service(request).delete(context.principal, destination_id)
     except DomainError as error:

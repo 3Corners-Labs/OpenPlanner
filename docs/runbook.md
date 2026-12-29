@@ -864,6 +864,40 @@ answers, so read the warning. "The link no longer works": it was used, replaced 
 is older than a tenth of the period; send a new test alert. After a change of the mail server or
 the bot, every recipient on that route confirms again.
 
+### Who approves a heavy change (ADR 0162)
+
+Choose this before go-live, after the recipients above, under *Advanced settings*, setting
+`heavy_change_approval`. Until then nothing waits and *System status* says so. After the update that
+brings this, choose once you no longer want to go back to the version before (the portal offers that
+for 24 hours): that one does not know the choice.
+
+- `two_people`: take this when there are two superusers who are two people. Each needs an email
+  address of their own in the identity provider and has logged in once.
+- `one_administrator`: take this when there is one superuser. It is worth something only when a
+  recipient of the alerts is somebody else.
+
+Then try it: switch a test destination off, approve or wait, and carry it out.
+
+**The other person is away, or no message arrives.** On the host the choice changes at once, and the
+recipients get the signal `protection.weakened`:
+
+```sh
+docker compose exec web python -m app.cli settings set heavy_change_approval one_administrator
+docker compose exec web python -m app.cli settings set heavy_change_approval none
+```
+
+What already waited for two people keeps waiting for two people: stop it and propose it again. Go
+back to the stricter choice when the reason is over. Do not lose the superusers' second factor and
+the host at the same time: the host is the only way out.
+
+**A configuration document through the machine API is refused with `approval_required`.** It does
+something heavy. Apply it in the portal, or on the host with `config apply`.
+
+**The mail server is broken and its repair waits.** With one administrator the waiting time starts
+only when a message arrives. Add a recipient on another channel, or repair the server on the host with
+`settings set smtp_host` and the other `smtp_` settings. A password cannot be set there: set
+`heavy_change_approval` to `none`, enter it in the portal, and choose again.
+
 ## The trial booking of a test group (ADR 0139)
 
 `python -m app.cli flow-check` books a test group as a participant and says which step failed,

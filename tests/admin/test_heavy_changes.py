@@ -52,13 +52,20 @@ API_ACCESS = {
 """What lets a machine in, which may then export the configuration."""
 
 
+APPROVALS = {
+    "POST /admin/approvals/{change_id}/approve",
+    "POST /admin/approvals/{change_id}/carry-out",
+}
+"""Approving and carrying out a heavy change (ADR 0162 point 6); stopping one is no heavy change."""
+
+
 def _declared(route: APIRoute) -> RequirePermission | None:
     calls = [d.call for d in dependants(route.dependant)]
     return next((c for c in calls if isinstance(c, RequirePermission)), None)
 
 
 def _expected(name: str, declared: RequirePermission) -> Proof | None:
-    if declared.permission in EVERYONE or name in API_ACCESS:
+    if declared.permission in EVERYONE or name in API_ACCESS | APPROVALS:
         return Proof.EVERYONE
     if name.startswith("POST") and any(part in name for part in HEAVY_PATHS):
         return Proof.EVERYONE

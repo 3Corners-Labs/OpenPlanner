@@ -43,6 +43,13 @@ SEALED: tuple[tuple[str, str, str, str], ...] = (
         "FROM log_destinations WHERE secret_ciphertext IS NOT NULL",
     ),
     (
+        "held_changes",
+        "request_nonce",
+        "request_ciphertext",
+        "SELECT rowid, 'held:' || id || ':request', request_nonce, request_ciphertext "
+        "FROM held_changes WHERE request_ciphertext IS NOT NULL",
+    ),
+    (
         "identity_provider_keys",
         "key_nonce",
         "key_ciphertext",

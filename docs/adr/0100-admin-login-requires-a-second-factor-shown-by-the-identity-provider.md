@@ -5,7 +5,8 @@ step-up and four-eyes during ADR 0095. Refines ADR 0013 (OIDC) and ADR 0090 (bun
 provider). Built: steps 1 and 3 in PR #357, step 2 (the reset flow that asks for the second
 factor, realm SMTP from ADR 0106 step 5) in PR #1127. Later on request, on purpose: self-service
 limited to the domain suffix, step-up per action, four-eyes and an MFA step of OpenPlanner's own
-(points 5, 7 and 9); see *Build status*.
+(points 5, 7 and 9); see *Build status*. Point 9 superseded by ADR 0162: steps 3 and 4 build a real
+login and an approval before a heavy change.
 
 ## Context
 

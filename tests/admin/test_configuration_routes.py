@@ -1,7 +1,6 @@
 """The configuration document in the portal: export, plan, apply (ADR 0099 point 13)."""
 
 import json
-import re
 from datetime import timedelta
 
 from tests.support.admin_site import (
@@ -13,31 +12,9 @@ from tests.support.admin_site import (
     goes_to_provider,
 )
 from tests.support.group_settings import SETTINGS_FORM, save_settings
+from tests.support.heavy_changes import PASSPHRASE, PLATFORM, export, plan, token_of
 
-PLATFORM = "/admin/settings/configuration"
 ORGANISATION = "/admin/organisations/demo/configuration"
-PASSPHRASE = "a long enough passphrase"
-
-
-async def export(site: Site, prefix: str = PLATFORM, **form: str) -> dict[str, object]:
-    response = await site.client.post(f"{prefix}/export", data=form, headers=SAME_ORIGIN)
-    assert response.status_code == 200, response.text
-    return json.loads(response.content)  # type: ignore[no-any-return]
-
-
-async def plan(site: Site, document: dict[str, object], prefix: str = PLATFORM, **form: str):
-    return await site.client.post(
-        f"{prefix}/plan",
-        files={"document": ("config.json", json.dumps(document).encode(), "application/json")},
-        data=form,
-        headers=SAME_ORIGIN,
-    )
-
-
-def token_of(page: str) -> str:
-    match = re.search(r'name="token" value="([^"]+)"', page)
-    assert match, page
-    return match.group(1)
 
 
 async def test_an_exported_document_planned_again_changes_nothing(site: Site) -> None:

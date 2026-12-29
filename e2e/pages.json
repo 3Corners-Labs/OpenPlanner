@@ -140,6 +140,22 @@
       ]
     },
     {
+      "name": "stop a heavy change",
+      "path": "{alert_stop}",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
+      "name": "heavy change stopped",
+      "path": "/alerts/stopped",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "suspended booking",
       "path": "{suspended_booking}",
       "locales": [
@@ -423,6 +439,15 @@
       ],
       "user": "super",
       "island": true
+    },
+    {
+      "name": "approvals of heavy changes",
+      "path": "/admin/approvals",
+      "user": "super",
+      "locales": [
+        "nl",
+        "en"
+      ]
     },
     {
       "name": "advanced settings: proxy",

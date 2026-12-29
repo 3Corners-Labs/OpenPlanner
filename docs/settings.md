@@ -209,6 +209,9 @@ On the host, `python -m app.cli settings list` shows every setting with its sour
 | `ADMIN_REAUTH_MINUTES` | int | `60` | 5–60 | `settings.platform.manage` | Maximum login age for a change (ADR 0015) and for showing contact details (ADR 0156). |
 | `ADMIN_IDLE_MINUTES` | int | `60` | 15–120 | `settings.platform.manage` | Idle time after which an admin session ends (ADR 0098). |
 | `ADMIN_MAX_SESSIONS_PER_PERSON` | int | `5` | 1–20 | `settings.platform.manage` | Admin sessions one person may hold at once; the one idle longest lapses (ADR 0098). |
+| `HEAVY_CHANGE_APPROVAL` | enum | `none` | none, two_people, one_administrator | `settings.platform.manage` | Who approves a heavy change (ADR 0162): two_people, another superuser; one_administrator, after a waiting time in which every recipient of the alerts can stop it; none, not chosen yet, so nothing waits. The portal cannot go back to none. |
+| `HEAVY_CHANGE_WAIT_HOURS` | int | `24` | 4–168 | `settings.platform.manage` | How long a heavy change of one administrator waits, from the first message that reached a recipient of the platform's alerts (ADR 0162). |
+| `HEAVY_CHANGE_OPEN_DAYS` | int | `7` | 1–30 | `settings.platform.manage` | How long a heavy change stays open for its approval, and after that to be carried out; then it lapses (ADR 0162). |
 | `OIDC_ROLE_CLAIM` | string | `roles` | — | `settings.login.manage` | Claim holding the roles. |
 | `OIDC_ORGANISATION_CLAIM` | string | `organisations` | — | `settings.login.manage` | Claim holding the organisations. |
 | `OIDC_GROUP_CLAIM` | string | `groups` | — | `settings.login.manage` | Claim holding the groups. |

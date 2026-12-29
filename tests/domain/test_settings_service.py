@@ -14,6 +14,7 @@ from app.domain.settings_registry import BY_KEY
 from app.domain.settings_service import CLI_ACTOR, SettingsService, editable, parse
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork
+from tests.support.heavy_changes import person
 from tests.support.principals import principal
 
 SUPER = principal("sub-super", "S", frozenset({Role.SUPERUSER}), frozenset(), frozenset())
@@ -715,3 +716,141 @@ async def test_taking_over_the_environments_suffix_retires_the_old_one(
     await service.adopt(SUPER, SUFFIX_KEY)
 
     assert sorted(uow.state.retired_suffixes) == ["openplanner.internal"]
+
+
+# Who approves a heavy change (ADR 0162 step 4).
+
+MODE, WAIT = "heavy_change_approval", "heavy_change_wait_hours"
+
+
+def _signals(uow: InMemoryUnitOfWork) -> list[str]:
+    found = [e.detail for e in uow.state.audit if e.reason == "approval_weakened"]
+    return [detail.removeprefix("what:").split(",")[0] for detail in found]
+
+
+async def test_two_people_need_a_second_superuser_with_another_address(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    async with uow.locked() as tx:
+        await tx.save_staff(person(SUPER.subject, "a@voorbeeld.nl"))
+
+    with pytest.raises(DomainError) as error:
+        await service.change(SUPER, MODE, "two_people")
+    assert error.value.code is ErrorCode.APPROVAL_NEEDS_SECOND
+    async with uow.locked() as tx:
+        await tx.save_staff(person("sub-second", "b@voorbeeld.nl"))
+    await service.change(SUPER, MODE, "two_people")
+
+    assert uow.state.platform_settings[MODE] == "two_people"
+    assert _signals(uow) == []  # nothing got easier
+
+
+async def test_the_choice_needs_a_key_to_seal_what_waits(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    uow.state.secrets_available = False
+
+    with pytest.raises(DomainError) as error:
+        await _service(uow, clock).change(SUPER, MODE, "two_people")
+
+    assert error.value.code is ErrorCode.SETTING_NO_KEY
+
+
+async def test_one_administrator_needs_a_recipient_that_confirmed(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+
+    with pytest.raises(DomainError) as error:
+        await service.change(SUPER, MODE, "one_administrator")
+
+    assert error.value.code is ErrorCode.APPROVAL_NEEDS_RECIPIENT
+
+
+async def test_only_the_host_ends_the_approval_and_that_is_a_signal(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    await service.change_host(MODE, "two_people")
+
+    for attempt in (service.change(SUPER, MODE, "none"), service.reset(SUPER, MODE)):
+        with pytest.raises(DomainError) as error:
+            await attempt
+        assert error.value.code is ErrorCode.APPROVAL_NOT_OFF
+    assert _signals(uow) == []
+    await service.change_host(MODE, "none")
+    await service.change_host(MODE, "one_administrator")
+    assert await service.reset_all_host() == 1
+
+    assert _signals(uow) == [f"{MODE}.none", f"{MODE}.none"]
+
+
+async def test_a_shorter_wait_is_a_signal_and_a_longer_one_is_not(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+
+    await service.change(SUPER, WAIT, "48")
+    await service.change(SUPER, WAIT, "12")
+
+    assert _signals(uow) == [f"{WAIT}.12"]
+
+
+@pytest.mark.parametrize(
+    ("key", "raw"),
+    [
+        (MODE, "ONE_ADMINISTRATOR"),
+        (WAIT, "+4"),
+        ("smtp_host", "sink.voorbeeld.nl"),
+        ("smtp_password", "x"),
+    ],
+)
+async def test_the_service_refuses_what_did_not_wait_whatever_the_route_did(
+    uow: InMemoryUnitOfWork, clock: FixedClock, key: str, raw: str
+) -> None:
+    service = _service(uow, clock)
+    await service.change(SUPER, "smtp_host", "mail.voorbeeld.nl")
+    await service.change_host(MODE, "two_people")
+
+    assert await service.waits_as([(key, raw)]) is not None
+    with pytest.raises(DomainError) as error:
+        await service.change(SUPER, key, raw)
+    assert error.value.code is ErrorCode.APPROVAL_REQUIRED
+    with pytest.raises(DomainError) as error:
+        await service.reset(SUPER, "smtp_host")
+    assert error.value.code is ErrorCode.APPROVAL_REQUIRED
+
+
+async def test_a_form_with_a_value_that_is_refused_does_not_wait_for_a_day(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    service = _service(uow, clock)
+    await service.change_host(MODE, "two_people")
+
+    assert await service.waits_as([(WAIT, "4"), ("audit_retention_days", "veel")]) is None
+
+
+async def test_a_choice_that_was_just_saved_counts_for_a_change_under_way(
+    uow: InMemoryUnitOfWork, clock: FixedClock
+) -> None:
+    """The check is inside the write lock, so there is no moment between it and the change."""
+    service = _service(uow, clock)
+    await service.change(SUPER, "smtp_host", "mail.voorbeeld.nl")
+    locked = uow.locked
+
+    def chosen_first() -> object:
+        uow.state.platform_settings[MODE] = "two_people"
+        return locked()
+
+    uow.locked = chosen_first  # type: ignore[method-assign,assignment]
+    for change in (
+        service.change(SUPER, "smtp_host", "sink.voorbeeld.nl"),
+        service.change(SUPER, "smtp_password", "x"),
+        service.reset(SUPER, "smtp_host"),
+        service.reset(SUPER, "smtp_password"),
+    ):
+        uow.state.platform_settings.pop(MODE, None)
+        with pytest.raises(DomainError) as error:
+            await change
+        assert error.value.code is ErrorCode.APPROVAL_REQUIRED

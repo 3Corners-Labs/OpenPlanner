@@ -340,6 +340,14 @@ SECTIONS = (
                 Permission.SYSTEM_UPDATE,
                 "refresh",
             ),
+            # ADR 0162 step 4: the heavy changes that wait; its settings are in Advanced settings.
+            Screen(
+                "platform.approvals",
+                "admin.nav.approvals",
+                "/admin/approvals",
+                Permission.SETTINGS_PLATFORM_MANAGE,
+                "check",
+            ),
             Screen(
                 "platform.maintenance",
                 "admin.nav.maintenance",

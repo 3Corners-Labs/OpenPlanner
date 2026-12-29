@@ -25,11 +25,13 @@ from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
 from app.adapters.configuration_json import document_response
+from app.admin.approval_gate import approval_on, approved_change, wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission, can_function
 from app.admin.configuration_view import (
     DOCUMENT_KEY,
     block_home,
     document_block,
+    document_lines,
     plan_view,
 )
 from app.admin.forms import CODE_MESSAGES, done_message, raise_refusal, read_form, redirect_done
@@ -41,8 +43,14 @@ from app.admin.uploads import read_upload
 from app.config import Settings
 from app.domain.authorization import Permission
 from app.domain.configuration_document import Scope, document_filename
-from app.domain.configuration_document_service import Actor, ConfigurationDocumentService
+from app.domain.configuration_document_service import (
+    Actor,
+    ApplyResult,
+    ConfigurationDocumentService,
+)
+from app.domain.configuration_heavy import heavy
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import HeldKind, Line
 from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -175,6 +183,11 @@ async def _export(
             raise DomainError(ErrorCode.CONFIGURATION_PLAINTEXT_UNCONFIRMED, DOCUMENT_KEY)
         if secrets and passphrase != form.text("passphrase_repeat"):
             raise DomainError(ErrorCode.CONFIRMATION_MISMATCH, DOCUMENT_KEY)
+        if secrets or plain:  # every secret leaves, or everything leaves unsealed
+            what = "admin.approvals.export.secrets" if secrets else "admin.approvals.export.plain"
+            line = Line("admin.approvals.line.export", what, about=True, keys=True)
+            kind, lines = HeldKind.CONFIGURATION_EXPORT, [line]
+            await wait_for_approval(request, context, kind, lines, scope.organisation)
         document = await _service(request).export(
             _actor(context), scope, passphrase if secrets else None, secrets=secrets, plain=plain
         )
@@ -231,28 +244,62 @@ async def _plan(
 async def _apply(
     request: Request, locale: RequestLocale, context: AdminContext, scope: Scope
 ) -> Response:
-    """Apply the document that was reviewed, if it is the one the token names."""
+    """Apply the document that was reviewed, or the one that waited and is approved (ADR 0162).
+
+    The configuration may have moved on while it waited. So its plan is made again, and the gate
+    refuses it when it does not do what was approved.
+    """
     form = await read_form(request, locale)
-    subject = context.principal.subject
-    reviewed = _reviewed(request)
-    entry = reviewed.find(subject, scope, form.text("token"), request.app.state.clock.now())
-    if entry is None:
-        stale = DomainError(ErrorCode.CONFIGURATION_PLAN_STALE)
-        return await _fail(request, locale, context, scope, stale, 409)
+    held = approved_change(request, HeldKind.CONFIGURATION_APPLY)
+    approved = held.request if held is not None else None
+    subject, reviewed = context.principal.subject, _reviewed(request)
+    if approved is not None:
+        data, digest = approved.document or b"", None
+    else:
+        now = request.app.state.clock.now()
+        entry = reviewed.find(subject, scope, form.text("token"), now)
+        if entry is None:
+            stale = DomainError(ErrorCode.CONFIGURATION_PLAN_STALE)
+            return await _fail(request, locale, context, scope, stale, 409)
+        data, digest = entry.data, entry.plan_hash
+    passphrase = form.text("passphrase") or None
+    service, actor = _service(request), _actor(context)
     try:
-        result = await _service(request).apply(
-            _actor(context),
-            entry.data,
-            form.text("passphrase") or None,
-            entry.plan_hash,
-            scope=scope,
+        if approved is not None or await approval_on(request):
+            plan = await service.plan(actor, data, passphrase, scope=scope)
+            if digest not in (None, plan.digest):
+                raise DomainError(ErrorCode.CONFIGURATION_PLAN_STALE)
+            if approved is not None or (plan.ok and heavy(plan.changes)):
+                await wait_for_approval(
+                    request,
+                    context,
+                    HeldKind.CONFIGURATION_APPLY,
+                    document_lines(plan),
+                    scope.organisation,
+                    document=data,
+                )
+            digest = plan.digest
+        result = await service.apply(
+            actor, data, passphrase, digest, scope=scope, approved=approved is not None
         )
     except DomainError as error:
         raise_refusal(error)
-        if error.code is ErrorCode.CONFIGURATION_PLAN_STALE:
+        if approved is None and error.code is ErrorCode.CONFIGURATION_PLAN_STALE:
             reviewed.discard(subject, scope)
         return await _fail(request, locale, context, scope, error, 409)
-    reviewed.discard(subject, scope)
+    if approved is None:
+        reviewed.discard(subject, scope)
+    return await _applied(request, locale, context, scope, result)
+
+
+async def _applied(
+    request: Request,
+    locale: RequestLocale,
+    context: AdminContext,
+    scope: Scope,
+    result: ApplyResult,
+) -> Response:
+    """Answer an apply: done, or the plan with what was refused inside the write lock."""
     if not result.applied:
         shown = {
             "plan": plan_view(result.plan, locale.gettext),

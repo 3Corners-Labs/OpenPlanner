@@ -63,6 +63,7 @@ from app.domain.embedding import AllowedOrigins
 from app.domain.entitlements import Directory, GroupRef, OrganisationRef
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.form_fields import Answers, FormDefinition, raise_to_pii
+from app.domain.held_changes import HeldChange
 from app.domain.identity_providers import (
     KEY_OVERLAP,
     GeneratedKey,
@@ -229,6 +230,7 @@ class State:
     worker_heartbeat: WorkerHeartbeat | None = None
     health: tuple[HealthEntry, ...] = ()
     alert_targets: dict[int, AlertTarget] = field(default_factory=dict)
+    held_changes: dict[int, HeldChange] = field(default_factory=dict)
     alert_deliveries: dict[tuple[int, str], DeliveryState] = field(default_factory=dict)
     inbound: dict[Platform, InboundEvent] = field(default_factory=dict)
     skills: dict[int, Skill] = field(default_factory=dict)
@@ -540,6 +542,31 @@ class InMemoryTransaction(ServiceRequestStore):
         self.state.alert_targets.pop(target_id, None)
         for key in [k for k in self.state.alert_deliveries if k[0] == target_id]:
             del self.state.alert_deliveries[key]
+
+    async def add_held_change(self, change: HeldChange) -> int:
+        change_id = max(self.state.held_changes, default=0) + 1
+        self.state.held_changes[change_id] = replace(change, id=change_id)
+        return change_id
+
+    async def held_changes(self) -> list[HeldChange]:
+        return [self.state.held_changes[i] for i in sorted(self.state.held_changes, reverse=True)]
+
+    async def count_open_held_changes(self) -> int:
+        return sum(c.state.open for c in self.state.held_changes.values())
+
+    async def held_change(self, change_id: int) -> HeldChange | None:
+        return self.state.held_changes.get(change_id)
+
+    async def held_change_by_token(self, token_hash: str) -> HeldChange | None:
+        found = (c for c in self.state.held_changes.values() if c.token_hash == token_hash)
+        return next(found, None)
+
+    async def save_held_change(self, change: HeldChange) -> None:
+        if change.id in self.state.held_changes:
+            self.state.held_changes[change.id] = change
+
+    async def delete_held_change(self, change_id: int) -> None:
+        self.state.held_changes.pop(change_id, None)
 
     async def alert_delivery_states(self) -> list[DeliveryState]:
         return list(self.state.alert_deliveries.values())
