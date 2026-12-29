@@ -89,15 +89,10 @@ The two add transitive packages under MIT, ISC, BSD-2-Clause, BSD-3-Clause, Blue
 PSF-2.0 and `(MPL-2.0 OR Apache-2.0)` to `e2e/package-lock.json`, all on the allowed list or an
 allowed choice; `npm audit` covers them with the rest of `e2e/`.
 
-`e2e/package.json` overrides `glob` (14.0.3) and `minimatch` (11.0.3) since 2026-10-31. `npm audit`
-(CI job *lockfile, audit, licenses*) began to fail on two moderate advisories,
-GHSA-3g3m-2fjr-6pw4 (glob) and GHSA-g3hv-75wg-m249 (minimatch), reached through
-lighthouse 13.6.0, @sentry/node and @sentry/bundler-plugins; only the patched majors fix them, and
-`npm audit fix` would downgrade lighthouse. Both packages are by the same maintainer and
-BlueOak-1.0.0/ISC, like before; the new transitive `@isaacs/nonrecursive-glob-match` and
-`path-scurry` 3 are BlueOak-1.0.0 too. They run in CI only, and only to upload source maps in a
-code path lighthouse does not use here. Remove the overrides when lighthouse ships with patched
-dependencies (Renovate's weekly lock file maintenance will show it).
+`e2e/package.json` pinned `glob` and `minimatch` by an override from 2026-10-31, for two advisories
+(GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249) reached through lighthouse. The override is gone: only
+allure still brings the two in, and it asks for the patched versions itself. `npm audit` in the CI
+job *lockfile, audit, licenses* keeps watch.
 
 ## Widget build (npm, CI and image build only)
 

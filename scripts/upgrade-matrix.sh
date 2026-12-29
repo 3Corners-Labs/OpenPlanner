@@ -263,13 +263,14 @@ rollback() {
   # No table lost a row (the gated records survived the previous image) and every invariant
   # holds; the one finding expected is the live booking the previous image just made.
   export DATABASE_URL="sqlite+aiosqlite:///$work/$name"
-  local live expected report
+  local live expected report broken
   live="$("${PY[@]}" -c 'import json,sys; print(json.load(open(sys.argv[1]))["live_with_data"])' "$work/before.json")"
   expected="FAIL live bookings with personal data: $live before, $((live + 1)) after"
   report="$(cli upgrade-check --compare "$work/before.json" || true)"
   unset DATABASE_URL
   echo "$report"
-  if grep '^FAIL' <<<"$report" | grep -qvxF "$expected"; then
+  broken="$(grep -vxF "$expected" <<<"$report" | grep '^FAIL' || true)"
+  if [[ -n $broken ]]; then
     echo "::error::the database broke an invariant after $image ran on the gated records" >&2
     return 1
   fi

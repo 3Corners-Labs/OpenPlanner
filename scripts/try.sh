@@ -43,7 +43,7 @@ check_docker() {
     || fail "Docker Compose ${compose} is too old; ${COMPOSE_MIN} or newer is needed. Update Docker."
   # Podman answers to the docker command too, but its compose does not read this project's files
   # (env_file path/required, fixed networks); say so before it fails halfway.
-  if docker version 2>/dev/null | grep -qi podman; then
+  if grep -qi podman <<<"$(docker version 2>/dev/null)"; then
     say "Warning: this looks like Podman, which OpenPlanner does not support (docs/try-it.md). Install Docker Desktop, Colima or Rancher Desktop (dockerd mode) if the start fails."
   fi
 }

@@ -354,8 +354,8 @@ ensure_packages() {
   fi
   ensure_cosign
   # The session's groups, then the account's: a new membership counts only after a new login.
-  if ! id -nG | tr ' ' '\n' | grep -qx docker; then
-    id -nG "$(id -un)" | tr ' ' '\n' | grep -qx docker || sudo usermod -aG docker "$(id -un)"
+  if ! grep -qx docker <<<"$(id -nG | tr ' ' '\n')"; then
+    grep -qx docker <<<"$(id -nG "$(id -un)" | tr ' ' '\n')" || sudo usermod -aG docker "$(id -un)"
     die "$(id -un) is now in the docker group: log out and in again, then run this script again"
   fi
 }
@@ -979,8 +979,8 @@ pull_verified() {
   log "pulling $image:$version"
   docker pull -q "$image:$version" >/dev/null 2>&1 \
     || die "cannot pull $image:$version; for a private package run: docker login ghcr.io -u <github user> (token with read:packages)"
-  ref=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$version" \
-    | grep -m1 "^$image@sha256:") || die "no registry digest for $image:$version"
+  ref=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$version") || ref=""
+  ref=$(grep -m1 "^$image@sha256:" <<<"$ref") || die "no registry digest for $image:$version"
   cosign verify "$ref" --certificate-identity-regexp "$(identity_regexp)" \
     --certificate-oidc-issuer "$OIDC_ISSUER" >/dev/null 2>&1 \
     || die "$ref is not signed by a release of $REPOSITORY; nothing was changed"
