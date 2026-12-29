@@ -10,6 +10,7 @@ from app.domain.audit import Source
 from app.domain.booking import Booking, BookingStatus, MeetingRef
 from app.domain.contact_center import Registration
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.trial_account import TrialAccount
 from app.domain.webex_connection import (
     GroupLink,
     MeetingsVia,
@@ -304,6 +305,23 @@ async def test_the_hosts_are_the_video_hosts_of_the_organisations_own_groups(
     uow.state.groups[2] = replace(uow.state.groups[2], video_host_email="other@voorbeeld.nl")
 
     assert await service.meeting_hosts(SUPER, "demo") == ("host@voorbeeld.nl",)
+
+
+async def test_the_organisations_trial_account_is_one_of_its_hosts(
+    uow: InMemoryUnitOfWork, clock: FixedClock, connections: FakeWebexConnections
+) -> None:
+    uow.state.groups[1] = replace(uow.state.groups[1], video_host_email="host@voorbeeld.nl")
+    service = WebexConnectionService(
+        uow,
+        clock,
+        AdminService(uow, clock),
+        connections,
+        trial_account_of=lambda _: TrialAccount("proef@voorbeeld.nl"),
+    )
+
+    hosts = await service.meeting_hosts(SUPER, "demo")
+
+    assert hosts == ("host@voorbeeld.nl", "proef@voorbeeld.nl")
 
 
 async def test_registering_makes_the_secret_registers_both_and_audits_the_outcome(
