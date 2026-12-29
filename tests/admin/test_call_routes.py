@@ -645,7 +645,7 @@ async def test_above_the_limit_only_a_real_login_shows_the_contact_details_again
             assert silent.status_code == 401
             assert "echt opnieuw inloggen" in silent.text
             assert "ada@example.org" not in (await site.client.get(show, headers=_from(page))).text
-            await site.login_as(GROUP_ADMIN)  # an ordinary login still opens the page
+            await site.login_through_sso(GROUP_ADMIN)  # an ordinary login still opens the page
             again = await site.client.get(show, headers=_from(page))
             assert goes_to_provider(again)
 
