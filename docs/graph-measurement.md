@@ -35,7 +35,8 @@ These are the first numbers, one question, one session. Add rows here when anoth
 ## The sweep of unused routines (ADR 0127 point 4)
 
 At each minor release, and when a session works in an area, the 60% candidates of vulture
-(`uvx --from vulture==2.14 vulture app --min-confidence 60`) are checked one by one: callers in
+(`uvx --from vulture==X vulture app --min-confidence 60`, with `VULTURE_VERSION` of the `Makefile`
+for X) are checked one by one: callers in
 `graphify_callers`, then a text search over `app/` (templates included), `migrations/`,
 `scripts/` and `tests/` for the name as a word. Vulture matches by name, so a candidate is only a
 candidate; and a name written as a string annotation (`source: "OneTarget"`) is invisible to it.

@@ -4,7 +4,14 @@ Status: accepted (2026-10-29), requested by the product owner. Amends ADR 0006 (
 how updates arrive) and the "Weekly: Renovate" line of CLAUDE.md. Built in the repository, checked on 2026-10-30; the Renovate app and the branch protection are settings outside the code (status was *proposed*; `docs/adr-status.md`).
 §7 (no automerge) amended by ADR 0078 (§1–2: Renovate updates are build work and merge on
 green). Note (2026-11-01 review): §3: `no deprecation warnings` is not a required check of
-`main` as of 2026-11-01.
+`main` as of 2026-11-01. Note (2026-12-28): §7: an open update PR changes only on Monday
+morning, like new ones are opened (`updateNotScheduled: false` in `renovate.json`), or when someone
+asks Renovate for a rebase. Before, each release went into the open PR as soon as it was 3 days old,
+on any day; where the update is a decision (`.github/`, `Makefile`; ADR 0078 point 1) that push took
+the approval back (ADR 0104 point 3). What Renovate knows as a vulnerability fix (GitHub alerts and
+OSV: packages from PyPI, npm and Go, the CI tools among them) still comes at any time. Images and tools
+pinned by image tag or GitHub release (uv, syft, grype) have no such feed: they wait for Monday or a
+hand.
 
 ## Context
 

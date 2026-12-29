@@ -1933,13 +1933,15 @@ identifier or a host actor, times and a reason code.
 
 ## Flow: build supply chain and dependency updates (ADR 0051)
 
-Renovate proposes every update as a PR; CI builds, scans and tests it; a human approves it.
+Renovate proposes every update as a PR; CI builds, scans and tests it. An
+update that touches `.github/` or the `Makefile` waits for the product owner; any other merges when every
+check is green (ADR 0078).
 Actions are pinned by commit SHA, images by digest, Python and npm packages by lock file.
 
 | STRIDE | Threat | Mitigation | Test |
 |---|---|---|---|
 | Tampering | An action's tag is moved to malicious code after we started using it | Every remote action pinned to a full commit SHA with a `# vX.Y.Z` comment; Renovate moves SHA and comment together | `tests/scripts/test_check_pins.py::test_action_on_a_tag_or_without_version_comment_fails`, `make pins` in CI |
-| Tampering | A freshly hijacked release is pulled in by the next update | `minimumReleaseAge` 3 days in `renovate.json` (security fixes excepted); every update still needs green CI (pip-audit, npm audit, trivy, grype) and human approval | `renovate-config-validator --strict` in `make pins`; review |
+| Tampering | A freshly hijacked release is pulled in by the next update | `minimumReleaseAge` 3 days in `renovate.json` (security fixes excepted); every update still needs green CI (pip-audit, npm audit, trivy, grype), and one that touches `.github/` or the `Makefile` the product owner's approval | `renovate-config-validator --strict` in `make pins`; review |
 | Elevation | A known-vulnerable or deprecated module stays because nobody sees the warning | Every pinned version tracked by Renovate (`make pins`); any deprecation annotation fails CI (`no deprecation warnings`); `freshness` fails when Renovate stops or an update PR rots | `tests/scripts/test_check_pins.py::test_repository_has_no_untracked_pins`; `scripts/check-deprecations.sh` (manual run against CI run 40849795763 found the Node 20 warning in all 7 jobs) |
 | Information disclosure | A CI job token is left on disk for later steps | The new jobs check out with `persist-credentials: false` and hold read-only permissions | review of `.github/workflows/` |
 | Elevation | A file name under `.claude/skills/<skill>/scripts/` carries shell code that the lint step `make shellcheck` runs in CI, in the merge queue and on `main` as well, added in a build-work PR that merges on green CI without a person | The shell expands the skill pattern, so a name reaches shellcheck as one argument and is never parsed as a command (make's `$(wildcard)` would paste it into the command as text); a skill script that fails shellcheck fails the fast lane like a host script | `tests/test_makefile.py::test_a_skill_script_name_is_never_run_as_code`, `test_the_scripts_that_skills_ship_are_linted`, `test_a_shellcheck_failure_fails_the_target` |
