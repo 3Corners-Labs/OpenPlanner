@@ -128,7 +128,7 @@ follows the setting.
 | 0 | ADR accepted | #1299 | merged |
 | 1 | The signal `protection.weakened` for log destinations, alert targets, the alerts' bot and mail server; a last message to who loses the alerts | #1299 | merged |
 | 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | #1308 | merged |
-| 3 | A real login before a heavy change | #PRNUM | merged |
+| 3 | A real login before a heavy change | #1311 | merged |
 | 4 | Two modes of approval: two people, or one administrator with a waiting period | | planned |
 
 ## Consequences
