@@ -19,7 +19,7 @@ from typing import Protocol
 
 from app.domain.admin import AdminService
 from app.domain.alert_farewell import Farewell, Held
-from app.domain.alert_model import AlertChannelKind, AlertTarget
+from app.domain.alert_model import AlertTarget
 from app.domain.audit import AuditEvent, Outcome
 from app.domain.authorization import Permission, Principal, Target, decide
 from app.domain.configuration_changes import (
@@ -468,13 +468,12 @@ class ConfigurationDocumentService:
         seen: set[Place] = set()
         held = []
         for loss in lost if farewell is not None else ():
-            targets = []
+            targets: list[AlertTarget] = []
             for slug, (kind, address) in (p for p in loss.told if p not in seen):
                 async with self._uow.read() as tx:
                     owner = await tx.get_organisation(slug) if slug else None
-                targets.append(
-                    AlertTarget(None, owner.id if owner else None, AlertChannelKind(kind), address)
-                )
+                    stored = await tx.alert_targets_of(owner.id if owner else None)
+                targets += [t for t in stored if (t.kind.value, t.address) == (kind, address)]
             seen.update(loss.told)
             if farewell is not None:
                 held.append((loss, await farewell.hold(targets)))

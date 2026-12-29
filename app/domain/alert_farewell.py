@@ -112,21 +112,19 @@ class Farewell:
         if not held:
             return
         now = self._clock.now()
-        async with self._uow.locked() as tx:
+        async with self._uow.read() as tx:
             owner = await tx.get_organisation(organisation) if organisation else None
-            for one in held:  # nothing happens for a target that is gone
-                await tx.save_alert_question(
-                    replace(one.target, confirmed_at=None, asked_at=None, question_hash=None)
-                )
         locale = owner.default_locale if owner else DEFAULT_LOCALE
         alert = Alert(LAST_ALERT, AlertLevel.WARNING, reason, organisation, None, "", now, now)
         errors = await asyncio.gather(*(self._send(one, alert, locale) for one in held))
-        failed = [(one, e) for one, e in zip(held, errors, strict=True) if e is not None]
-        if not failed:
-            return
         async with self._uow.locked() as tx:
-            for one, error in failed:
-                await tx.add_audit_event(delivery_failure(one.target, alert, error, now))
+            for one, error in zip(held, errors, strict=True):
+                # The confirmation came by the old route; nothing happens for a target that is gone.
+                await tx.save_alert_question(
+                    replace(one.target, confirmed_at=None, asked_at=None, question_hash=None)
+                )
+                if error is not None:
+                    await tx.add_audit_event(delivery_failure(one.target, alert, error, now))
 
     async def _send(self, held: Held, alert: Alert, locale: str) -> str | None:
         """Send to one target; return ``None`` on success, else the error code."""

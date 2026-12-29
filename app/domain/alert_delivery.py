@@ -348,7 +348,10 @@ class AlertTargetService:
         first = min(known, key=lambda m: m.first_seen_at, default=None)
         if first is None or first.email is None:
             return None
-        proposed = AlertTarget(None, None, AlertChannelKind.EMAIL, first.email)
+        try:
+            proposed = AlertTarget(None, None, AlertChannelKind.EMAIL, first.email)
+        except DomainError:  # a login can have an address that takes no alerts (admin@localhost)
+            return None
         return None if proposed.mailbox in {t.mailbox for t in targets} else first.email
 
     async def coverage(self, principal: Principal) -> Coverage:

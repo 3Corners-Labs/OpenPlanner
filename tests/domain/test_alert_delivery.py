@@ -547,6 +547,11 @@ async def test_the_first_superuser_is_proposed_until_that_address_is_a_target(
     assert await service.proposal(SUPER) is None
 
 
+async def test_an_address_that_takes_no_alerts_is_not_proposed(uow: InMemoryUnitOfWork) -> None:
+    await _logged_in(uow, "first", 1, "admin@localhost")
+    assert await make_service(uow).proposal(SUPER) is None
+
+
 async def test_a_suspended_superuser_is_not_proposed(uow: InMemoryUnitOfWork) -> None:
     await _logged_in(uow, "gone", 0, "gone@voorbeeld.nl")
     async with uow.locked() as tx:

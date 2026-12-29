@@ -264,6 +264,7 @@ class RecipientCheck:
         """Send the question that was just stored; on a failure what was there ``before`` counts.
 
         A message that never left must not end the link of one that arrived, nor count as asked.
+        Two overlapping questions that both fail leave the first; a new test alert repairs that.
         """
         error = await send(self._senders, before, self._writer.question(token, locale))
         if error is not None:
