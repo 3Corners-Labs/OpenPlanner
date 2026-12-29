@@ -1,7 +1,7 @@
 # 0162. Weakening a protection is never silent, and who approves a heavy change
 
 Status: accepted (2026-12-28), requested by the product owner in the conversation of 2026-12-28.
-Partly built: steps 0 and 1; steps 2 to 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
+Partly built: steps 0 to 2; steps 3 and 4 planned. Extends ADR 0082 (alert targets), ADR 0085 (log
 destinations) and ADR 0156 (signals). Reopens decision B5 of ADR 0039 and point 9 of ADR 0100 (no
 second approver, no step-up per action), which stay in force until steps 3 and 4 are built.
 
@@ -56,6 +56,17 @@ Three facts limit what software can do here:
    the link in a test message, and is asked again after a period. An installation with fewer than
    two confirmed recipients shows a finding on *System status*, and the go-live checklist asks for
    both. Nothing is blocked: an installation must stay operable when a person leaves.
+   How it is built (`app/domain/alert_recipients.py`):
+   - Every test alert holds the link, also to an organisation's recipient or a Webex space. The
+     finding counts the platform's recipients only.
+   - Opening the link shows a page with one button. Only the button confirms, because mail
+     scanners open links in advance. The administrator who sends the test never sees the link.
+   - A link works once, until a newer test replaces it, and for a tenth of the period. Only the
+     hash of its token is stored. Its message keeps the shipped words, as the last message does.
+   - The worker asks a confirmed recipient again in the last tenth of the period, and once more
+     when it is over. It never sends the first question by itself.
+   - One address written with other capitals counts once. The proposal is the first superuser who
+     still has that role and has a verified address.
 5. **A real login before a heavy change, step 3.** For the rights of a superuser, identity
    providers, log destinations, alert targets and the export of the configuration, the provider is
    asked to log the person in anew (`prompt=login`, `max_age=0`, as ADR 0158 does), because a live
@@ -72,12 +83,17 @@ Three facts limit what software can do here:
 
 ## Settings
 
-None in step 1. The signal cannot be switched off, as with every signal of ADR 0156. Steps 2 and 4
-bring their settings (the period after which a recipient is asked again, the waiting time, the
-mode) in the pull request that builds them.
+None in step 1. The signal cannot be switched off, as with every signal of ADR 0156. Step 4 brings
+its settings (the waiting time, the mode) in the pull request that builds it. Step 2:
+
+| Key | Class | Default | Bounds | Permission | Meaning |
+|---|---|---|---|---|---|
+| `alert_recipient_confirm_days` | C platform | 180 | 30–365 | `settings.platform.manage` | How many days a recipient's confirmation counts before it is asked again. |
 
 **Fixed on purpose:** which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
-out would switch a protection off, and that is never a portal setting (ADR 0042).
+out would switch a protection off, and that is never a portal setting (ADR 0042). Also fixed: that
+two confirmed recipients are needed, and that a question is open for a tenth of the period, which
+follows the setting.
 
 ## Build status
 
@@ -85,7 +101,7 @@ out would switch a protection off, and that is never a portal setting (ADR 0042)
 |---|---|---|---|
 | 0 | ADR accepted | #1299 | merged |
 | 1 | The signal `protection.weakened` for log destinations, alert targets, the alerts' bot and mail server; a last message to who loses the alerts | #1299 | merged |
-| 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | | planned |
+| 2 | Two confirmed recipients, asked again after a period, and the finding on *System status* | #1307 | merged |
 | 3 | A real login before a heavy change | | planned |
 | 4 | Two modes of approval: two people, or one administrator with a waiting period | | planned |
 
@@ -93,9 +109,15 @@ out would switch a protection off, and that is never a portal setting (ADR 0042)
 
 - An administrator with bad intentions is seen, not stopped. The message is only worth something
   when it reaches a person who is not that administrator, which is why step 2 follows.
+- A confirmation proves that somebody opened a message at that address and pressed the button. It
+  does not prove that two addresses are two people: one administrator can confirm two mailboxes.
+  The card says so. Who the two are belongs in the go-live record.
+- Every recipient there was before step 2 starts unconfirmed, so an existing installation shows the
+  finding after the update until two of them confirm.
 - An installation without any alert target sends nothing; the portal and the log still show it.
 - When mail itself does not work, only a Webex space, the log and the log destinations tell it.
-  Step 2 brings the check that a recipient can still be reached.
+  Step 2 brings the check that a recipient can still be reached: who does not answer the question
+  shows as lapsed.
 - Somebody with access to the host is outside the reach of this decision.
 - A form that changes several fields of the platform's mail server raises a signal per field and
   sends one last message. An admin waits at most 15 seconds for a mail server that is dead.
@@ -103,4 +125,5 @@ out would switch a protection off, and that is never a portal setting (ADR 0042)
   one message for a rare change, and the price of having no gap.
 - The waiting period helps against a stolen account, because its owner can stop the change. It does
   not help against the only administrator; there only a log outside their reach does.
-- No migration and no new dependency.
+- Step 2 adds three nullable columns to `alert_targets` (migration 0137). They are state: a
+  configuration document does not carry them, so an address it adds must confirm. No new dependency.

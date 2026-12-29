@@ -846,6 +846,23 @@ certificate source or domain:
 |---|---|---|---|---|
 | (none yet) | | | | |
 
+### Go-live check of the alert recipients (ADR 0162)
+
+Before the first real participant, and again when one of them leaves:
+
+1. Name two people who get the platform's alerts. They are different people, and at least one of
+   them is not the administrator who does the daily work: an alert can be about that person.
+2. Add both under *Platform → Integrations → Alerts to administrators*. The page proposes the
+   first superuser who logged in.
+3. Choose **Send a test alert** for each. Each opens the link in the message and chooses
+   **Confirm**. The page then says *Confirmed recipients: 2 of 2*.
+4. Write the two names in the go-live record. OpenPlanner sees two addresses, not two people.
+
+*System status* and the overview show a warning while fewer than two are confirmed. A recipient is
+asked again before `alert_recipient_confirm_days` (180) are over. Nothing stops working when nobody
+answers, so read the warning. "The link no longer works": it was used, replaced by a newer test, or
+is older than a tenth of the period; send a new test alert.
+
 ## The trial booking of a test group (ADR 0139)
 
 `python -m app.cli flow-check` books a test group as a participant and says which step failed,

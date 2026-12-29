@@ -463,7 +463,9 @@ records.
 Where OpenPlanner sends alerts when something goes wrong with this organisation's connections or
 its groups' tasks: an administrators' email address or a Webex space. Per address you choose
 **From**: all warnings and outages, or outages only. At most ten addresses. **Send a test
-alert** checks an address at once.
+alert** checks an address at once. The recipient opens the link in that message and chooses
+**Confirm**; the column **Confirmed** shows until when that counts. After that OpenPlanner asks
+again. An address that did not confirm gets the alerts too.
 
 A lasting alert comes again after the repeat interval (setting *Send an alert again after*,
 four hours by default); in between OpenPlanner only counts, and the next message says how often.

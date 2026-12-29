@@ -11197,6 +11197,90 @@ msgstr "OpenPlanner: test alert"
 msgid "alert.message.test.text"
 msgstr "This is a test alert. If it arrives, this address receives OpenPlanner's alerts."
 
+msgid "alert.message.test.confirm"
+msgstr "Confirm that you read this: open this link and choose Confirm. {link}"
+
+msgid "alert.message.test.again"
+msgstr "The link works once and for a limited time. We ask again after a period."
+
+msgid "alert.confirm.title"
+msgstr "Do you get the alerts of OpenPlanner?"
+
+msgid "alert.confirm.text"
+msgstr "An administrator has set this address for alerts about outages and security. Confirm that they arrive here and that somebody reads them."
+
+msgid "alert.confirm.not_you"
+msgstr "Did you not expect these alerts? Then do not confirm, and tell your organisation's administrator."
+
+msgid "alert.confirm.submit"
+msgstr "Confirm"
+
+msgid "alert.confirm.done.title"
+msgstr "Thank you, this address is confirmed"
+
+msgid "alert.confirm.done.text"
+msgstr "OpenPlanner now knows that the alerts arrive here. We ask again after a period. You can close this page."
+
+msgid "alert.confirm.gone.title"
+msgstr "This link no longer works"
+
+msgid "alert.confirm.gone.text"
+msgstr "The link has been used, replaced by a newer one, or is too old. If the address is not confirmed yet, ask the administrator for a new test alert."
+
+msgid "admin.alerts.target.state"
+msgstr "Confirmed"
+
+msgid "admin.alerts.target.state.unconfirmed"
+msgstr "Not confirmed yet"
+
+msgid "admin.alerts.target.state.asked"
+msgstr "Waiting for an answer"
+
+msgid "admin.alerts.target.state.confirmed"
+msgstr "Confirmed"
+
+msgid "admin.alerts.target.state.lapsed"
+msgstr "Confirmation lapsed"
+
+msgid "admin.alerts.target.state.until"
+msgstr "until {time}"
+
+msgid "admin.alerts.recipients.count"
+msgstr "Confirmed recipients: {confirmed} of {needed}."
+
+msgid "admin.alerts.recipients.lacking"
+msgstr "Send a test alert and let the recipient open the link in that message."
+
+msgid "admin.alerts.recipients.people"
+msgstr "Choose two different people. OpenPlanner sees two addresses, not whether two people are behind them."
+
+msgid "admin.alerts.recipients.proposal"
+msgstr "Proposal, the first superuser who logged in:"
+
+msgid "admin.alerts.recipients.proposal_add"
+msgstr "Add this address"
+
+msgid "admin.overview.widget.status.recipients"
+msgstr "Recipients of alerts"
+
+msgid "admin.overview.widget.status.recipients.lacking"
+msgstr "{confirmed} of {needed} confirmed"
+
+msgid "admin.settings.recipients.title"
+msgstr "Recipients of alerts"
+
+msgid "admin.settings.recipients.open"
+msgstr "Open the alert addresses"
+
+msgid "admin.settings.recipients.chip"
+msgstr "Too few"
+
+msgid "log.event.alert.recipient_confirmed"
+msgstr "Recipient of alerts confirmed"
+
+msgid "settings.field.alert_recipient_confirm_days.label"
+msgstr "A recipient's confirmation counts for (days)"
+
 msgid "admin.alerts.targets.title"
 msgstr "Alerts to administrators"
 
@@ -11264,13 +11348,13 @@ msgid "admin.alerts.bot.no_key"
 msgstr "A bot token can only be stored once the installation has a key for secrets (SETTINGS_ENCRYPTION_KEY)."
 
 msgid "admin.done.alert_target_added"
-msgstr "The alert address was added."
+msgstr "The alert address was added. Send a test alert, so that the recipient can confirm it."
 
 msgid "admin.done.alert_target_removed"
 msgstr "The alert address was removed."
 
 msgid "admin.done.alert_test_sent"
-msgstr "The test alert was sent."
+msgstr "The test alert was sent. The recipient confirms with the link in that message."
 
 msgid "admin.done.alert_test_failed"
 msgstr "The test alert could not be sent. Check the mail channel, or the bot token and the room id."

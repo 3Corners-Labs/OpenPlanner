@@ -67,7 +67,7 @@ weer onder de grens is.
   aan de beheerder van de installatie.
 - **Systeemstatus**: de draaiende versie en of er een update is, of onderhoud aan staat, of
   het achtergrondproces recent een hartslag gaf, hoeveel schijfruimte er vrij is en hoe groot de
-  database is, of de diagnosemodus aan staat en in welke omgeving de installatie draait. De regels openen de pagina's die er meer over weten, voor
+  database is, of de diagnosemodus aan staat en in welke omgeving de installatie draait. Zijn er minder dan twee bevestigde ontvangers van meldingen, dan staat dat er voor de superuser ook bij. De regels openen de pagina's die er meer over weten, voor
   zover uw rol die mag openen.
 
 ## De balk bij storingen

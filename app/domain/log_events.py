@@ -1384,6 +1384,15 @@ _OPERATIONS = (
         "token. `rejected_404`: the bot is not in the space, or the room id is wrong.",
     ),
     _e(
+        "alert.recipient_confirmed",
+        _SYS,
+        "outcome",
+        "target kind",
+        "The recipient of alert target {target} ({kind}) confirmed that the alerts arrive.",
+        "Somebody followed the link in a test alert and confirmed (ADR 0162); who it was is not "
+        "known, only that the message was read.",
+    ),
+    _e(
         "integration.health_watch_failed",
         _OPS,
         "warning",

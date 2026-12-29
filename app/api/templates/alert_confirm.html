@@ -1,0 +1,20 @@
+{#- A recipient of the alerts confirms that they arrive (ADR 0162). state: ask, done or gone. -#}
+{% extends "base.html" %}
+{% set title = {"ask": _("alert.confirm.title"), "done": _("alert.confirm.done.title"), "gone": _("alert.confirm.gone.title")}[state] %}
+{% block title %}{{ title }} – {{ _("site.name") }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if state == "ask" %}
+<p>{{ _("alert.confirm.text") }}</p>
+<p>{{ _("alert.confirm.not_you") }}</p>
+<form method="post">
+  <button type="submit" class="button button--large">{{ _("alert.confirm.submit") }}</button>
+</form>
+{% elif state == "done" %}
+<div class="notice notice--success" role="status">
+  <p>{{ _("alert.confirm.done.text") }}</p>
+</div>
+{% else %}
+<p>{{ _("alert.confirm.gone.text") }}</p>
+{% endif %}
+{% endblock %}

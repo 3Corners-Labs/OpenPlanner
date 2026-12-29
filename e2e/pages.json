@@ -124,6 +124,22 @@
       ]
     },
     {
+      "name": "confirm that the alerts arrive",
+      "path": "{alert_confirm}",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
+      "name": "alerts confirmed",
+      "path": "/alerts/confirmed",
+      "locales": [
+        "nl",
+        "en"
+      ]
+    },
+    {
       "name": "suspended booking",
       "path": "{suspended_booking}",
       "locales": [

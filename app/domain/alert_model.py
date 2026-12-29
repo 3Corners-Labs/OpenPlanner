@@ -6,7 +6,7 @@ email address or a Webex room id.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -36,6 +36,11 @@ class AlertTarget:
         address: The email address, or the Webex room id.
         min_level: The least urgent level it gets: ``warning`` or ``outage`` (an
             ``AlertLevel`` value; kept a string so this module needs nothing of the alerts).
+        confirmed_at: When the recipient last said that the alerts arrive (ADR 0162), ``None``
+            while it never did.
+        asked_at: When it was last asked, ``None`` while it never was.
+        question_hash: SHA-256 of the token in the open question's link; the token itself is
+            in the message only.
     """
 
     id: int | None
@@ -43,6 +48,9 @@ class AlertTarget:
     kind: AlertChannelKind
     address: str
     min_level: str = "warning"
+    confirmed_at: datetime | None = None
+    asked_at: datetime | None = None
+    question_hash: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         """Validate the address for its kind and the level."""

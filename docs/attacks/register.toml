@@ -428,10 +428,11 @@ actor = "admin"
 goal = "Act without anybody noticing"
 how = "First switching off the log, an alert address, the bot or the mail server, also through a configuration document"
 stopped = "Allowed, never silent: one rule for the screens and the document"
-seen = "The other targets of the same organisation or platform get the alert, whatever level they take, and who may stop getting alerts gets a last message by the old route"
+seen = "The other targets of the same organisation or platform get the alert, whatever level they take, and who may stop getting alerts gets a last message by the old route; the portal warns while fewer than two recipients confirmed that the alerts arrive"
 checks = [
   "tests/domain/test_alert_delivery.py",
   "tests/domain/test_alert_farewell.py",
+  "tests/domain/test_alert_recipients.py",
   "tests/domain/test_log_destination_service.py",
   "tests/adapters/db/test_configuration_witness.py",
 ]

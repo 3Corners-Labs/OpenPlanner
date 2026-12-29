@@ -257,11 +257,11 @@ class SettingsService:
         require(await self._admin.authorize(principal, _PERMISSION))
         held = await self._hold(key)
         try:
-            removed = await self._reset(principal.subject, [key])
+            removed, moved = await self._reset(principal.subject, [key])
         except DomainError as error:
             await self._refused(principal.subject, error, f"reset:{_known(key)}")
             raise
-        if removed:
+        if moved:
             await self._tell(held)
         return removed
 
@@ -416,7 +416,7 @@ class SettingsService:
             DomainError: ``setting_not_editable``, ``setting_locked`` or
                 ``setting_combination``.
         """
-        return await self._reset(CLI_ACTOR, [key], host=True)
+        return (await self._reset(CLI_ACTOR, [key], host=True))[0]
 
     async def reset_all_host(self) -> int:
         """Remove every portal value this step can change; return how many were removed."""
@@ -425,7 +425,7 @@ class SettingsService:
         keys = [k for k in stored if k in BY_KEY and editable(BY_KEY[k])]
         removed = 0
         for key in keys:
-            removed += await self._reset(CLI_ACTOR, [key], host=True)
+            removed += (await self._reset(CLI_ACTOR, [key], host=True))[0]
         return removed
 
     # --- shared --------------------------------------------------------------------------
@@ -498,30 +498,38 @@ class SettingsService:
             if verb == "set":
                 await _mail_moved(tx, now, actor, spec.key)
 
-    async def _reset(self, actor: str, keys: list[str], *, host: bool = False) -> bool:
-        """Remove the values of ``keys`` (one, in practice), then audit it."""
+    async def _reset(self, actor: str, keys: list[str], *, host: bool = False) -> tuple[bool, bool]:
+        """Remove the values of ``keys`` (one, in practice), then audit it.
+
+        Returns:
+            Whether a value was removed, and whether that changed a value in use: a stored value
+            can be the same as the one it falls back to.
+        """
         specs = [self._spec(key, host=host) for key in keys]
         if any(spec.secret for spec in specs):
-            return await self._reset_secrets(actor, keys)
+            removed = await self._reset_secrets(actor, keys)
+            return removed, removed
         now = self._clock.now()
         async with self._uow.locked() as tx:
             stored = await tx.platform_settings()
             present = [k for k in keys if k in stored]
             if not present:
-                return False
+                return False, False
             rest = {k: v for k, v in stored.items() if k not in present}
             if self._combination(rest):
                 raise DomainError(ErrorCode.SETTING_COMBINATION, present[0])
+            moved = False
             for key in present:
                 await tx.delete_platform_setting(key)
-                fallback = self._environment_value(key)
-                await _suffix_moved(
-                    tx, key, stored[key], BY_KEY[key].default if fallback is None else fallback, now
-                )
+                set_there = self._environment_value(key)
+                fallback = BY_KEY[key].default if set_there is None else set_there
+                await _suffix_moved(tx, key, stored[key], fallback, now)
                 await _audit(tx, now, actor, f"reset:{key}:{_text(stored[key])}")
-                await _mail_moved(tx, now, actor, key)
+                if stored[key] != fallback:
+                    moved = True
+                    await _mail_moved(tx, now, actor, key)
             await tx.bump_settings_version()
-        return True
+        return True, moved
 
     async def _reset_secrets(self, actor: str, keys: list[str]) -> bool:
         """Remove sealed portal secrets, then audit it without a value."""

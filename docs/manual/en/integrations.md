@@ -93,6 +93,22 @@ background process, requests of no organisation). They work as for an organisati
 [the organisation's Integrations](organisation-integrations.md). Creating the bot is step 11 of
 [Setting up the contact center](contact-center-setup.md).
 
+### Two confirmed recipients
+
+An address on the list does not prove that somebody reads the alerts. So OpenPlanner asks:
+
+1. Add two addresses, of two different people. The card proposes the address of the first
+   superuser who logged in.
+2. Choose **Send a test alert** next to each address.
+3. The recipient opens the link in that message and chooses **Confirm**. The column **Confirmed**
+   shows until when that counts.
+
+The link works once and for a limited time. Before the confirmation ends, OpenPlanner asks the
+recipient again by itself (setting *A recipient's confirmation counts for*, 180 days by default).
+While fewer than two are confirmed, this card, the overview and **System status** show a warning.
+Nothing is blocked: an address that did not confirm gets the alerts too. OpenPlanner sees two
+addresses, not whether two people are behind them.
+
 When you remove an address, it gets one last message and the other addresses are told too. The same
 goes for the Webex spaces when you replace or remove the bot, and for the email addresses when you
 change the mail server: they get the message by the old route. The words of that last message are fixed.

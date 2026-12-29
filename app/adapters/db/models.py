@@ -1896,6 +1896,10 @@ class AlertTargetRow(Base):
     kind: Mapped[str] = mapped_column(String(16))
     address: Mapped[str] = mapped_column(String(320))
     min_level: Mapped[str] = mapped_column(String(16))
+    # ADR 0162 step 2: state, not configuration; a configuration document never carries it.
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    asked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    question_hash: Mapped[str | None] = mapped_column(String(64))
 
     __table_args__ = (
         CheckConstraint("kind IN ('email', 'webex_space')", name="kind"),

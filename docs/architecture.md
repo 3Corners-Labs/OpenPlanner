@@ -878,6 +878,8 @@ flowchart LR
     senders -->|email| mail["EmailAlertSender<br/>organisation's mail channel"]
     senders -->|webex_space| bot["WebexSpaceSender<br/>bot token, POST /v1/messages"]
     notifier -.->|"delivery failed"| failed["alert.delivery_failed<br/>(never an alert itself)"]
+    check["RecipientCheck: test alert with a link,<br/>asked again before the period ends (ADR 0162)"] --> senders
+    check -.->|"link, then a button"| confirmed["/alerts/confirm/{token}<br/>alert.recipient_confirmed"]
     fb --> poster["BotSpacePoster: team space<br/>group in fallback, queue link"]
     fbq --> poster2["BotSpacePoster: one line<br/>start time, first name, queue link<br/>(never the host join link)"]
 ```

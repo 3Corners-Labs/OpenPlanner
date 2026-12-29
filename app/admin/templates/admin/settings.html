@@ -13,6 +13,10 @@
   <p>{% if log_summary.total == 0 %}{{ _("admin.settings.logging.none") }}{% else %}{{ _("admin.settings.logging.summary", total=log_summary.total, enabled=log_summary.enabled) }}{% if log_summary.failing %} <span class="chip chip--danger">{{ _("admin.settings.logging.failing", count=log_summary.failing) }}</span>{% endif %}{% endif %} <a href="/admin/logging">{{ _("admin.settings.logging.open") }}</a></p>
   {% if log_summary.unnamed %}<p><span class="chip chip--warning">{{ _("admin.settings.logging.unnamed_chip") }}</span> {{ _("admin.settings.logging.unnamed") }}</p>{% endif %}
   {% endif %}
+  {% if recipients %}
+  <h3 id="recipients-heading">{{ _("admin.settings.recipients.title") }}</h3>
+  <p>{% if recipients.confirmed < recipients.needed %}<span class="chip chip--warning">{{ _("admin.settings.recipients.chip") }}</span> {% endif %}{{ _("admin.alerts.recipients.count", confirmed=recipients.confirmed, needed=recipients.needed) }} <a href="/admin/integrations#alerts">{{ _("admin.settings.recipients.open") }}</a></p>
+  {% endif %}
   <h3 id="provider-heading">{{ _("admin.settings.provider.title") }}</h3>
   <p>{{ identity.provider.text }}</p>
   {% if identity.provider.console_hint %}<p class="muted">{{ identity.provider.console_hint }}</p>{% endif %}

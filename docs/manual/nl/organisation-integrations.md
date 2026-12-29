@@ -484,7 +484,9 @@ oordeel, niet de records.
 Waar OpenPlanner meldingen heen stuurt als er iets misgaat met de koppelingen van deze
 organisatie of de taken van haar groepen: een e-mailadres van de beheerders of een Webex-ruimte.
 Per adres kiest u **Vanaf**: alle waarschuwingen en storingen, of alleen storingen. Hoogstens tien
-adressen. Met **Testmelding sturen** controleert u een adres meteen.
+adressen. Met **Testmelding sturen** controleert u een adres meteen. De ontvanger opent de link in dat
+bericht en kiest **Bevestigen**; de kolom **Bevestigd** toont tot wanneer dat geldt. Daarna vraagt
+OpenPlanner het opnieuw. Ook een adres dat niet bevestigde, krijgt de meldingen.
 
 Een melding die blijft, komt na het herhaalinterval opnieuw (instelling *Melding opnieuw sturen
 na*, standaard vier uur); tussendoor telt OpenPlanner alleen, en het volgende bericht noemt hoe

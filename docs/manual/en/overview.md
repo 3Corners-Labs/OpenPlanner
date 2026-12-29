@@ -65,7 +65,7 @@ The overview never shows participants' personal data: only counts, group names a
   administrator.
 - **System status**: the running version and whether an update is available, whether
   maintenance is on, whether the background worker gave a heartbeat recently, how much disk space is free and
-  how large the database is, whether diagnostic mode is on and which environment the installation runs in. The rows open the
+  how large the database is, whether diagnostic mode is on and which environment the installation runs in. While fewer than two recipients of alerts are confirmed, the superuser sees that here too. The rows open the
   pages that know more, as far as your role may open them.
 
 ## The bar for outages

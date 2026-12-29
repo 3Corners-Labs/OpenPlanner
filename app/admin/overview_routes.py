@@ -39,6 +39,7 @@ from starlette.responses import HTMLResponse, Response
 from app.adapters.db.maintenance import graded_storage
 from app.adapters.heartbeat import read_heartbeat
 from app.admin.address_view import address_problem
+from app.admin.alert_routes import confirmed_recipients
 from app.admin.alerts import AlertView, alert_views, read_alerts
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
@@ -67,6 +68,7 @@ from app.admin.shortfalls import agenda_service, shortfall_view
 from app.admin.update_routes import update_service
 from app.config import Settings
 from app.domain.admin import LOGIN_EVENT, LOGOUT_EVENT
+from app.domain.alert_recipients import NEEDED
 from app.domain.alerts import AlertLevel, at_least, lowest_popup
 from app.domain.audit import AuditEntry, AuditFilter, Category, Outcome, Source
 from app.domain.authorization import (
@@ -621,6 +623,26 @@ async def _status(request: Request, locale: RequestLocale, principal: Principal)
     if storage is not None:
         # A low or full disk comes before the quiet rows, like the other problems below.
         rows.insert(2 if storage.tone != "success" else len(rows), storage)
+    confirmed = (
+        await confirmed_recipients(request, principal)
+        if can(Permission.SETTINGS_PLATFORM_MANAGE)
+        else NEEDED
+    )
+    if confirmed < NEEDED:
+        # ADR 0162 point 4: a warning about the installation must reach a person, and a second.
+        rows.insert(
+            2,
+            StatusRow(
+                _("admin.overview.widget.status.recipients"),
+                _(
+                    "admin.overview.widget.status.recipients.lacking",
+                    confirmed=confirmed,
+                    needed=NEEDED,
+                ),
+                "warning",
+                "/admin/integrations#alerts",
+            ),
+        )
     if plaintext_mail:
         # An error is shown before the quiet rows, so the default row count never hides it.
         rows.insert(

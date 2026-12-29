@@ -93,6 +93,22 @@ achtergrondproces, verzoeken zonder organisatie). Ze werken zoals bij een organi
 [Koppelingen van de organisatie](organisation-integrations.md). Het aanmaken van de bot is stap 11 van
 [Contactcenter inrichten](contact-center-setup.md).
 
+### Twee bevestigde ontvangers
+
+Een adres op de lijst bewijst niet dat iemand de meldingen leest. Daarom vraagt OpenPlanner het:
+
+1. Voeg twee adressen toe, van twee verschillende mensen. De kaart stelt als eerste adres dat van
+   de eerste superuser voor die inlogde.
+2. Kies bij elk adres **Testmelding sturen**.
+3. De ontvanger opent de link in dat bericht en kiest **Bevestigen**. De kolom **Bevestigd** toont
+   tot wanneer dat geldt.
+
+De link werkt één keer en een beperkte tijd. Vóór de bevestiging afloopt, vraagt OpenPlanner het
+de ontvanger zelf opnieuw (instelling *Bevestiging van een ontvanger geldt*, standaard 180 dagen).
+Zijn er minder dan twee bevestigd, dan staat dat als waarschuwing op deze kaart, op het overzicht
+en op **Systeemstatus**. Er wordt niets geblokkeerd: ook een adres dat niet bevestigde, krijgt de
+meldingen. OpenPlanner ziet twee adressen, niet of er twee mensen achter zitten.
+
 Haalt u een adres weg, dan krijgt dat adres nog één laatste bericht en horen de andere adressen het
 ook. Dat geldt ook voor de Webex-ruimtes als u de bot vervangt of verwijdert, en voor de
 e-mailadressen als u de mailserver wijzigt: zij krijgen het bericht nog via de oude weg. De tekst van dat laatste

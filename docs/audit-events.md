@@ -130,6 +130,7 @@ ADR 0061 until the matching success closes it; never participant data):
 | `integration.check` with reason `wxcc.probe.*` | the probe work item of a group check (ADR 0082 point 2); there is no separate `integration.probe` action: a failed probe is an `integration.check` failure whose reason starts with `wxcc.probe.` (for example `wxcc.probe.no_events`), and it makes the organisation's WxCC health `down` (`why:probe`) | the check's detail | group |
 | `dispatch.fallback` | failure with reason `on` when a group falls back to its own queue; success when it returns (health `ok` again, or ended by hand) | `fallback.on` or `fallback.off` | group |
 | `alert.delivery_failed` | failure, reason the sender's error code (`no_sender`, `unauthorized`, `rejected_404`, ...) | `target:<id>`, `kind:email` or `kind:webex_space`, `alert:<event.action>` | organisation (or global) |
+| `alert.recipient_confirmed` | success when the recipient of an alert target pressed *Confirm* on the page of its link (ADR 0162); the actor is the system, because who pressed it is not known | `target:<id>`, `kind:email` or `kind:webex_space` | organisation (or global) |
 
 Ending a fallback by hand is also an admin event `bookings.manage` with detail `fallback.off`.
 Alert targets and the bot token are admin events under the scope's permission

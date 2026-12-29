@@ -17,6 +17,9 @@ the platform's targets as well when no target of its own takes it, or when each 
 used up its retries (``recipients``): a warning about a possible leak must not end at a broken
 address.
 
+A test alert asks its recipient to confirm, and the worker asks again in time
+(``app.domain.alert_recipients``, ADR 0162).
+
 What goes out holds codes only: level, source action, reason, organisation and group slugs,
 counts, the version and a link into the portal (ADR 0082 point 10). Never a participant's data.
 """
@@ -29,12 +32,8 @@ from enum import StrEnum
 
 from app.domain.admin import AdminService, record_change, require
 from app.domain.alert_farewell import DEFAULT_LOCALE, Farewell, delivery_failure
-from app.domain.alert_model import (
-    AlertChannelKind,
-    AlertTarget,
-    DeliveryState,
-    RenderedAlert,
-)
+from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState
+from app.domain.alert_recipients import AlertWriter, RecipientCheck, address_key, send
 from app.domain.alerts import (
     RULES_BY_ACTION,
     Alert,
@@ -43,26 +42,18 @@ from app.domain.alerts import (
     open_alerts,
     reports_since,
 )
-from app.domain.authorization import Permission, Principal, Scope
+from app.domain.authorization import Permission, Principal, Role, Scope
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.job_plan import BACKOFF
-from app.domain.ports import (
-    AlertSenders,
-    BotTokenStore,
-    Clock,
-    IntegrationError,
-    Transaction,
-    UnitOfWork,
-)
+from app.domain.ports import AlertSenders, BotTokenStore, Clock, Transaction, UnitOfWork
 from app.domain.protection_watch import (
     ALERT_BOT,
     ALERT_TARGET,
     weakened,
 )
+from app.domain.staff import StaffFilter, StaffStatus
 from app.domain.tunable import value_of
 
-TEST_ALERT = "test"
-"""``Alert.action`` of a test alert sent from the portal."""
 MAX_TARGETS = 10
 """Targets per scope at most (ADR 0082 *Settings*); a fixed bound, not a setting."""
 BOT_TOKEN = re.compile(r"^[A-Za-z0-9_.-]{20,400}$")
@@ -153,11 +144,6 @@ def _exhausted(state: DeliveryState) -> bool:
     return state.attempts > len(RETRY_AFTER)
 
 
-def trial_alert(now: datetime, organisation: str | None) -> Alert:
-    """Return the alert a *Send a test alert* button sends: a warning with no condition."""
-    return Alert(TEST_ALERT, AlertLevel.WARNING, TEST_ALERT, organisation, None, "", now, now)
-
-
 class AlertNotifier:
     """Sends the open alerts to their targets, at most every ``NOTIFY_EVERY``.
 
@@ -174,6 +160,8 @@ class AlertNotifier:
         signal_open: How long a signal stays open after its latest event
             (``signal_open_hours``).
         depth: How many of the newest events per action are read (``alert_events_read``).
+        confirm_period: How long a recipient's confirmation counts
+            (``alert_recipient_confirm_days``); each run asks again who is due.
     """
 
     def __init__(
@@ -181,10 +169,11 @@ class AlertNotifier:
         uow: UnitOfWork,
         clock: Clock,
         senders: AlertSenders,
-        compose: Callable[[Alert, AlertTarget, int, str], RenderedAlert],
+        compose: AlertWriter,
         repeat: timedelta | Callable[[], timedelta],
         signal_open: timedelta | Callable[[], timedelta],
         depth: int | Callable[[], int],
+        confirm_period: timedelta | Callable[[], timedelta],
     ) -> None:
         """Store the collaborators; the first run is on the first ask."""
         self._uow = uow
@@ -194,10 +183,14 @@ class AlertNotifier:
         self._repeat = repeat
         self._signal_open = signal_open
         self._depth = depth
+        self._check = RecipientCheck(uow, clock, senders, compose, confirm_period)
         self._ran_at: datetime | None = None
 
     async def run(self) -> int | None:
-        """Deliver what is due when a run is due; return how many went out, ``None`` if not."""
+        """Deliver what is due when a run is due; return how many went out, ``None`` if not.
+
+        The alerts first, then the question to recipients whose confirmation ends.
+        """
         now = self._clock.now()
         if self._ran_at is not None and now - self._ran_at < NOTIFY_EVERY:
             return None
@@ -226,7 +219,7 @@ class AlertNotifier:
                 since = state.sent_at if state and state.sent_at else alert.since
                 reports = reports_since(events, alert, since) if state and state.sent_at else 0
                 sent += await self._deliver(target, alert, state, now, repeat, locale, reports)
-        return sent
+        return sent + await self._check.ask_again(targets, locales, slugs)
 
     async def _deliver(
         self,
@@ -248,21 +241,6 @@ class AlertNotifier:
         return 1 if error is None else 0
 
 
-async def send(senders: AlertSenders, target: AlertTarget, message: RenderedAlert) -> str | None:
-    """Send ``message`` to ``target``; return ``None`` on success, else the error code.
-
-    ``no_sender`` when the target's channel is not set up (no email channel, no bot token).
-    """
-    try:
-        sender = await senders.sender(target)
-        if sender is None:
-            return "no_sender"
-        await sender.send(target.address, message)
-    except IntegrationError as error:
-        return error.code
-    return None
-
-
 class AlertTargetService:
     """Application service for the alert targets of the platform and of an organisation.
 
@@ -277,7 +255,8 @@ class AlertTargetService:
         clock: Current time.
         admin: Authorises and audits refusals.
         senders: The sender of a target, for the test alert.
-        compose: Writes the test alert out.
+        compose: Writes the last message and the test alert out.
+        confirm_period: How long a recipient's confirmation counts.
         bots: The sealed bot tokens; ``None`` without a settings key (no secrets kept).
     """
 
@@ -287,17 +266,17 @@ class AlertTargetService:
         clock: Clock,
         admin: AdminService,
         senders: AlertSenders,
-        compose: Callable[[Alert, AlertTarget, int, str], RenderedAlert],
+        compose: AlertWriter,
+        confirm_period: timedelta | Callable[[], timedelta],
         bots: BotTokenStore | None = None,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
         self._clock = clock
         self._admin = admin
-        self._senders = senders
-        self._compose = compose
         self._bots = bots
         self.farewell = Farewell(uow, clock, senders, compose)
+        self.check = RecipientCheck(uow, clock, senders, compose, confirm_period)
 
     async def has_bot(self, principal: Principal, organisation: str | None) -> bool | None:
         """Return whether the scope has a bot token; ``None`` when none can be kept.
@@ -351,6 +330,26 @@ class AlertTargetService:
         organisation_id, _ = await self._authorize(principal, organisation)
         async with self._uow.read() as tx:
             return await tx.alert_targets_of(organisation_id)
+
+    async def proposal(self, principal: Principal) -> str | None:
+        """Return the address to propose as a recipient of the platform's alerts.
+
+        The first superuser who logged in, still has that role and has a verified address
+        (ADR 0162 point 4); ``None`` without one, or when that address is a target already.
+
+        Raises:
+            DomainError: ``not_permitted``.
+        """
+        await self._authorize(principal, None)
+        async with self._uow.read() as tx:
+            staff = await tx.list_staff(Scope(everything=True), StaffFilter(role=Role.SUPERUSER))
+            targets = await tx.alert_targets_of(None)
+        known = [m for m in staff if m.email and m.status is StaffStatus.ACTIVE]
+        first = min(known, key=lambda m: m.first_seen_at, default=None)
+        if first is None or first.email is None:
+            return None
+        taken = {address_key(t.address) for t in targets}
+        return None if address_key(first.email) in taken else first.email
 
     async def add(
         self,
@@ -423,7 +422,9 @@ class AlertTargetService:
     ) -> str | None:
         """Send a test alert to one target now; return ``None`` or the error code.
 
-        The outcome is audited (``alert_target.test``) with the target's id and the code.
+        It holds the link by which the recipient confirms that the alerts arrive (ADR 0162);
+        the administrator who sends it never sees that link. The outcome is audited
+        (``alert_target.test``) with the target's id and the code.
 
         Raises:
             DomainError: ``not_permitted``, ``organisation_not_found`` or
@@ -434,9 +435,7 @@ class AlertTargetService:
             target = await self._target(tx, organisation_id, target_id)
             owner = await tx.get_organisation(organisation) if organisation else None
         now = self._clock.now()
-        locale = owner.default_locale if owner else DEFAULT_LOCALE
-        message = self._compose(trial_alert(now, organisation), target, 0, locale)
-        error = await send(self._senders, target, message)
+        error = await self.check.ask(target, owner.default_locale if owner else DEFAULT_LOCALE)
         async with self._uow.locked() as tx:
             await record_change(
                 tx,

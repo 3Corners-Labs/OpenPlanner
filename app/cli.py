@@ -124,7 +124,13 @@ from app.adapters.db.maintenance import checkpoint_wal
 from app.adapters.db.reports import ReportStore
 from app.adapters.db.rotation import rotation_status
 from app.adapters.db.sealed import rekey_database
-from app.adapters.db.seed import DEMO_SLUG, seed_closure_examples, seed_demo, seed_flow_examples
+from app.adapters.db.seed import (
+    DEMO_SLUG,
+    seed_alert_question,
+    seed_closure_examples,
+    seed_demo,
+    seed_flow_examples,
+)
 from app.adapters.db.seed_instruction import seed_instruction
 from app.adapters.db.uow import SqlUnitOfWork
 from app.adapters.db.updates import last_running_version
@@ -284,11 +290,13 @@ async def _seed_closures(settings: Settings) -> tuple[str, bool]:
         await seed_demonstration_stack(engine, now)
         await seed_instruction(engine)
         gate = await seed_chain_gate(engine, settings, now)
+        question = await seed_alert_question(engine, now)
     finally:
         await engine.dispose()
     paths = dataclasses.asdict(examples) | dataclasses.asdict(flows)
     paths["chain_gate"] = gate  # e2e/tests/chain-gate.spec.ts (ADR 0139 step 5)
     paths["immediate_form"] = IMMEDIATE_FORM  # e2e/requests.ts (G06)
+    paths["alert_confirm"] = question  # e2e/pages.json (ADR 0162 step 2)
     return json.dumps(paths, indent=2) + "\n", True
 
 

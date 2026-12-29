@@ -439,6 +439,9 @@ async def test_seed_closures_prints_the_example_pages_as_json(migrated: Settings
     assert paths["planned_closure"] == "/g/demo-gepland/closure"
     assert paths["suspended_booking"].startswith("/b/")
     assert paths["immediate_form"] == "/g/demo/direct?flow=documentcontrole"
+    assert paths["alert_confirm"].startswith("/alerts/confirm/")
+    again, _ = await _seed_closures(migrated)  # a second run asks the same recipient anew
+    assert json.loads(again)["alert_confirm"] != paths["alert_confirm"]
     # The test call of the call page's booking, through its emailed link (ADR 0136; e2e/pages.json).
     assert paths["test_call_page"].startswith("/b/")
     assert paths["test_call_page"].endswith("/test/go")

@@ -1,5 +1,6 @@
 """Alerts delivered to email addresses and Webex spaces (ADR 0082 points 9 and 10)."""
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -18,14 +19,17 @@ from app.domain.alert_delivery import (
     step,
 )
 from app.domain.alert_farewell import DELIVERY_FAILED, LAST_ALERT
-from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState, RenderedAlert
+from app.domain.alert_model import AlertChannelKind, AlertTarget, DeliveryState
 from app.domain.alerts import BOOKING_WAVE_EVENT, BOOKING_WAVE_REASON, Alert, AlertLevel
 from app.domain.audit import SYSTEM_ACTOR, AuditEvent, Outcome, Source
+from app.domain.authorization import Role
 from app.domain.connection_health import HEALTH_EVENT
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import IntegrationError
 from app.domain.protection_watch import ALERT_TARGET, LOG_DESTINATION, weakened
 from app.domain.security_log import WAF_BURST
+from app.domain.staff import StaffMember, StaffStatus
+from tests.fakes.alerts import FakeAlertWriter
 from tests.fakes.clock import FixedClock
 from tests.fakes.integrations import FakeAlertSenders, FakeBotTokens
 from tests.fakes.persistence import InMemoryUnitOfWork
@@ -36,9 +40,8 @@ REPEAT = timedelta(hours=4)
 STAYS = timedelta(hours=24)
 
 
-def compose(alert: Alert, target: AlertTarget, suppressed: int, locale: str) -> RenderedAlert:
-    text = f"{alert.action}|{alert.reason}|{alert.organisation}|{suppressed}|{locale}"
-    return RenderedAlert(alert.action, text, text)
+PERIOD = timedelta(days=180)
+compose = FakeAlertWriter()
 
 
 def down(org: str | None = "demo", at: timedelta = timedelta()) -> AuditEvent:
@@ -108,7 +111,7 @@ async def test_the_notifier_sends_once_counts_and_repeats(uow: InMemoryUnitOfWor
         await tx.add_alert_target(target(None))  # the platform's: not the organisation's alert
     uow.state.audit.append(down())
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200, PERIOD)
     assert await notifier.run() == 1
     for minutes in (5, 6, 7):  # three more reports while the alert lasts
         uow.state.audit.append(down(at=timedelta(minutes=minutes)))
@@ -140,7 +143,10 @@ async def test_the_level_and_the_scope_decide_who_gets_an_alert(uow: InMemoryUni
     uow.state.audit.append(degraded)
     senders = FakeAlertSenders()
     assert (
-        await AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200).run() == 0
+        await AlertNotifier(
+            uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200, PERIOD
+        ).run()
+        == 0
     )
 
 
@@ -151,7 +157,7 @@ async def test_a_failed_delivery_is_an_event_and_never_an_alert(uow: InMemoryUni
     senders = FakeAlertSenders()
     senders.error = IntegrationError("unreachable", retryable=True)
     clock = FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200, PERIOD)
     assert await notifier.run() == 0
     (failed,) = [e for e in uow.state.audit if e.action == DELIVERY_FAILED]
     assert (failed.reason, failed.organisation) == ("unreachable", "demo")
@@ -173,7 +179,7 @@ def make_service(
 ) -> AlertTargetService:
     clock = FixedClock(NOW)
     return AlertTargetService(
-        uow, clock, AdminService(uow, clock), senders or FakeAlertSenders(), compose, bots
+        uow, clock, AdminService(uow, clock), senders or FakeAlertSenders(), compose, PERIOD, bots
     )
 
 
@@ -183,7 +189,7 @@ async def test_targets_are_managed_audited_and_tested(uow: InMemoryUnitOfWork) -
     target_id = await service.add(SUPER, "demo", *EMAIL)
     assert [t.id for t in await service.targets(SUPER, "demo")] == [target_id]
     assert await service.send_test(SUPER, "demo", target_id) is None
-    assert senders.sent[0][1].subject == "test"
+    assert senders.sent[0][1].subject == "question"
     senders.missing = {AlertChannelKind.EMAIL}
     assert await service.send_test(SUPER, "demo", target_id) == "no_sender"
     await service.set_bot(SUPER, "demo", "a" * 40)
@@ -251,7 +257,7 @@ async def notifier_for(
         for one in targets:
             await tx.add_alert_target(one)
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    return AlertNotifier(uow, clock, senders, compose, repeat, stays, 200), senders, clock
+    return AlertNotifier(uow, clock, senders, compose, repeat, stays, 200, PERIOD), senders, clock
 
 
 async def test_a_signal_is_sent_again_only_when_it_happened_again(uow: InMemoryUnitOfWork) -> None:
@@ -417,7 +423,7 @@ async def test_a_removed_target_is_told_and_so_are_the_others(
     told = [(address, message.subject) for address, message in senders.sent]
     assert told == [("first@voorbeeld.nl", LAST_ALERT)]  # before anyone else looks
 
-    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200)
+    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200, PERIOD)
     assert await notifier.run() == 1
     assert senders.sent[-1][0] == "second@voorbeeld.nl"
 
@@ -475,7 +481,7 @@ async def test_a_harmless_change_never_holds_back_the_message_about_the_next(
     async with uow.locked() as tx:
         await tx.add_alert_target(target(None))
     senders, clock = FakeAlertSenders(), FixedClock(NOW)
-    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200)
+    notifier = AlertNotifier(uow, clock, senders, compose, REPEAT, STAYS, 200, PERIOD)
     for _ in range(2):  # a new token first, and the real change to the same destination after it
         clock.advance(timedelta(minutes=2))
         what = "log_destination.3.changed"
@@ -495,7 +501,7 @@ async def test_many_changes_elsewhere_never_push_a_signal_out_of_sight(
     for turn in range(300):
         uow.state.audit.append(weakened(NOW, "sub-org", ALERT_TARGET, "x", "demo", turn))
     senders = FakeAlertSenders()
-    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200)
+    notifier = AlertNotifier(uow, FixedClock(NOW), senders, compose, REPEAT, STAYS, 200, PERIOD)
     await notifier.run()
 
     assert any("|log_destination_weakened|None|" in message.text for _, message in senders.sent)
@@ -513,3 +519,52 @@ async def test_a_sender_that_cannot_be_made_is_recorded_and_stops_nothing(
 
     failed = [e.reason for e in uow.state.audit if e.action == DELIVERY_FAILED]
     assert failed == ["secret_unreadable"]
+
+
+async def _logged_in(
+    uow: InMemoryUnitOfWork, name: str, days: int, email: str | None, role: Role = Role.SUPERUSER
+) -> None:
+    at = NOW + timedelta(days=days)
+    async with uow.locked() as tx:
+        await tx.save_staff(
+            StaffMember(name, name, frozenset({role}), frozenset(), at, at, at, email=email)
+        )
+
+
+async def test_the_first_superuser_is_proposed_until_that_address_is_a_target(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    service = make_service(uow)
+    assert await service.proposal(SUPER) is None
+    await _logged_in(uow, "later", 5, "later@voorbeeld.nl")
+    await _logged_in(uow, "first", 1, "First@voorbeeld.nl")
+    await _logged_in(uow, "nameless", 0, None)
+    await _logged_in(uow, "org", 0, "org@voorbeeld.nl", Role.ORG_ADMIN)
+    assert await service.proposal(SUPER) == "First@voorbeeld.nl"
+    await service.add(SUPER, None, "email", "first@voorbeeld.nl", "warning")
+    assert await service.proposal(SUPER) is None
+
+
+async def test_a_suspended_superuser_is_not_proposed(uow: InMemoryUnitOfWork) -> None:
+    await _logged_in(uow, "gone", 0, "gone@voorbeeld.nl")
+    async with uow.locked() as tx:
+        await tx.set_staff_status("gone", StaffStatus.SUSPENDED, NOW)
+    assert await make_service(uow).proposal(SUPER) is None
+
+
+async def test_only_the_platforms_administrator_sees_the_proposal(uow: InMemoryUnitOfWork) -> None:
+    with pytest.raises(DomainError) as caught:
+        await make_service(uow).proposal(ORG_ADMIN)
+    assert caught.value.code is ErrorCode.NOT_PERMITTED
+
+
+async def test_the_worker_asks_a_recipient_again_when_its_period_ends(
+    uow: InMemoryUnitOfWork,
+) -> None:
+    notifier, senders, clock = await notifier_for(uow, replace(target(None), confirmed_at=NOW))
+    assert await notifier.run() == 0
+    clock.advance(PERIOD)
+    assert await notifier.run() == 1
+    assert senders.sent[0][1].subject == "question"
+    clock.advance(timedelta(minutes=1))
+    assert await notifier.run() == 0
