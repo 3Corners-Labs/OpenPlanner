@@ -17594,10 +17594,10 @@ msgid "admin.audit.reason.alert_bot_changed"
 msgstr "De meldingsbot is vervangen of verwijderd"
 
 msgid "admin.login_first.text"
-msgstr "Een wijziging hier vraagt dat u opnieuw inlogt, ook als u al bent ingelogd. Doe dat eerst: wat u nu invult, gaat bij het inloggen verloren."
+msgstr "Log eerst opnieuw in, ook als u al bent ingelogd. Zo kan niemand anders dit met uw sessie doen. Doe het voordat u iets invult: wat u nu invult, gaat verloren."
 
 msgid "admin.login_first.action"
 msgstr "Opnieuw inloggen"
 
 msgid "admin.done.login_first"
-msgstr "U bent opnieuw ingelogd. Uw wijziging is nog niet uitgevoerd. Doe die nu nog een keer."
+msgstr "U bent opnieuw ingelogd. Wat u wilde doen, is nog niet gebeurd. Doe het nu nog een keer."

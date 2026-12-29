@@ -88,10 +88,11 @@ volgt de melding *Meldingen van het contactcenter*: kijk dan bij de registraties
 
 ## Meldingen aan beheerders
 
-**Opnieuw inloggen.** Een wijziging bij de meldingen vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
-al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
-**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
-is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+**Opnieuw inloggen.** Dit is nodig voor een wijziging bij de meldingen. U moet kort geleden zelf
+uw wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand
+met een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont
+**Opnieuw inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten,
+tenzij de superuser een kortere tijd koos.
 
 De adressen en de Webex-bot voor meldingen van het hele platform (updates, certificaten, het
 achtergrondproces, verzoeken zonder organisatie). Ze werken zoals bij een organisatie: zie

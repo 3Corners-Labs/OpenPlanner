@@ -32,7 +32,6 @@ Manage = Annotated[
     Depends(
         RequirePermission(
             Permission.STAFF_MANAGE,
-            fresh=True,
             proof=Proof.SUPERUSER,
         )
     ),
@@ -42,7 +41,6 @@ Erase = Annotated[
     Depends(
         RequirePermission(
             Permission.STAFF_ERASE,
-            fresh=True,
             proof=Proof.SUPERUSER,
         )
     ),

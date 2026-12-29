@@ -34,10 +34,12 @@ identiteitsprovider**; geef de afwijking door aan het IdP-team.
 
 ## Medewerkers beheren bij de meegeleverde identiteitsprovider
 
-**Opnieuw inloggen.** Een wijziging aan een medewerker door de superuser, zoals uitnodigen, een rol geven of schorsen, vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
-al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
-**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
-is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+**Opnieuw inloggen.** Dit is nodig voor een wijziging aan een medewerker door de superuser, zoals
+uitnodigen, een rol geven of schorsen. U moet kort geleden zelf uw wachtwoord of tweede factor
+hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met een gestolen sessie dit
+niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw inloggen**: gebruik dat
+voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de superuser een kortere
+tijd koos.
 
 Gebruikt dit platform de meegeleverde Keycloak (test- en labinstallaties), dan beheert u
 medewerkers hier zelf. Bij een eigen identiteitsprovider, zoals PingFederate, ziet u deze

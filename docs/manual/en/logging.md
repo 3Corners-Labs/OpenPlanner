@@ -5,10 +5,11 @@ any HTTP endpoint that takes JSON lines. Open it through **Platform → Log dest
 superuser creates, changes, tests, switches on and off and deletes destinations, and needs a
 recent login for that; the auditor sees the list and the delivery status, never a token.
 
-**Log in again.** A change on this screen asks that you have just really logged in at the identity provider, even
-when you are working in the portal already: somebody with a stolen session cannot do this. The page
-then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
-login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+**Log in again.** This is needed for a change on this screen. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
 
 A destination is a **copy**. The standard output of the containers keeps working as before,
 so `docker compose logs` and a log agent on the host are not affected. A change reaches the

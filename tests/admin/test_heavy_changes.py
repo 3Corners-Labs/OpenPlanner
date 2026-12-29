@@ -46,7 +46,6 @@ API_ACCESS = {
     "POST /admin/api/clients",
     "POST /admin/api/clients/{client_id}",
     "POST /admin/api/clients/{client_id}/rotate",
-    "POST /admin/api/clients/{client_id}/enable",
 }
 """What lets a machine in, which may then export the configuration."""
 
@@ -79,7 +78,6 @@ async def test_every_heavy_route_asks_for_a_real_login_and_no_other_does(site: S
     assert wrong == set()
     assert found.keys() >= API_ACCESS
     assert {f"POST {TARGETS}", "POST /admin/settings/configuration/export"} <= found.keys()
-    assert all(d.fresh for d in found.values() if d.proof)
 
 
 async def test_single_sign_on_is_not_enough_and_the_change_waits(site: Site) -> None:
@@ -97,7 +95,7 @@ async def test_single_sign_on_is_not_enough_and_the_change_waits(site: Site) -> 
     back = await site.client.get("/admin/callback", params=CALLBACK)
     assert back.headers["location"] == "/admin/integrations?done=login_first"
     page = (await site.client.get(back.headers["location"])).text
-    assert "Uw wijziging is nog niet uitgevoerd" in page
+    assert "is nog niet gebeurd" in page
     assert "ops@voorbeeld.nl" not in page
     done = await post_form(site, TARGETS, TARGET)
     assert "done=alert_target_added" in done.headers["location"]
@@ -148,24 +146,98 @@ async def test_a_superuser_is_asked_before_changing_staff_an_organisation_admin_
     path = "/admin/staff/directory/enabled"
     await site.login_through_sso(ORG_ADMIN)
     assert not goes_to_provider(await post_form(site, path, {"subject": "x"}))
+    assert "/admin/login?proof=1" not in (await site.client.get("/admin/staff/1")).text
+    await site.age_login("/admin/staff")
+    late = await post_form(site, path, {"subject": "x"})
+    assert late.headers["location"].startswith("/admin/login?next=")  # still a recent login
 
     await site.login_through_sso(SUPER)
 
     assert goes_to_provider(await post_form(site, path, {"subject": "x"}))
+    assert "/admin/login?proof=1" in (await site.client.get("/admin/staff/1")).text
+
+
+@pytest.mark.parametrize(
+    ("answered", "page"),
+    [
+        ("/admin/staff/directory/email/form", "/admin/staff"),
+        ("/admin/settings/configuration/plan", "/admin/settings"),
+        ("/admin/organisations/demo/configuration/plan", "/admin/organisations/demo/configuration"),
+    ],
+)
+async def test_the_login_returns_to_a_page_that_opens_and_says_nothing_was_saved(
+    site: Site, answered: str, page: str
+) -> None:
+    """The form may stand on the answer to a POST, whose address a login cannot return to."""
+    await site.login_through_sso(SUPER)
+    referer = {"sec-fetch-site": "same-origin", "referer": f"http://test{answered}"}
+    await site.client.post(TARGETS, data=TARGET, headers=referer)
+    site.idp.authenticated_at = site.clock.now()
+
+    back = await site.client.get("/admin/callback", params=CALLBACK)
+
+    assert back.headers["location"] == f"{page}?done=login_first"
+    shown = await site.client.get(back.headers["location"])
+    assert shown.status_code == 200
+    assert "is nog niet gebeurd" in shown.text
+
+
+async def test_switching_access_on_waits_for_the_login_and_switching_it_off_does_not(
+    site: Site,
+) -> None:
+    await site.login_through_sso(SUPER)
+
+    for path in ("/admin/api/settings", "/admin/api/clients/none/enable"):
+        assert goes_to_provider(await post_form(site, path, {"enabled": "on"}))
+        assert not goes_to_provider(await post_form(site, path, {}))
+
+
+async def test_a_login_that_no_longer_counts_is_not_revived_by_a_higher_limit(site: Site) -> None:
+    set_settings(site, admin_reauth_minutes=5)
+    await site.login_as(SUPER)
+    site.clock.advance(timedelta(minutes=6))
+    await site.login_through_sso(SUPER)
+    setting = "/admin/settings/admin_reauth_minutes"
+
+    assert goes_to_provider(await post_form(site, setting, {"value": "60"}))
+    assert goes_to_provider(await post_form(site, f"{setting}/reset", {}))
+    assert goes_to_provider(await post_form(site, f"{setting}/adopt", {}))
+    topic = {"admin_reauth_minutes": "45"}
+    assert goes_to_provider(await post_form(site, "/admin/settings/topic/admin_session", topic))
+    assert not goes_to_provider(
+        await post_form(site, "/admin/settings/admin_idle_minutes", {"value": "30"})
+    )
+
+
+async def test_a_mapping_left_behind_is_not_saved_by_the_login_for_another_change(
+    site: Site,
+) -> None:
+    await site.login_through_sso(SUPER)
+    await post_form(site, "/admin/settings/login/test", LOGIN_FORM)
+    await site.client.get("/admin/login?fresh=1")  # and the person walks away
+    site.idp.trial_principal = SUPER
+    site.idp.authenticated_at = site.clock.now()
+    await site.client.get("/admin/login?proof=1&next=/admin/logging")
+
+    back = await site.client.get("/admin/callback", params=CALLBACK)
+
+    assert back.headers["location"] == "/admin/logging"
+    await site.client.get("/admin/settings")
+    assert site.app.state.settings.oidc_role_claim == "roles"
 
 
 async def test_the_page_asks_before_the_form_is_filled_in(site: Site) -> None:
-    notice = "Doe dat eerst: wat u nu invult"
+    notice = "wat u nu invult, gaat verloren"
     await site.login_through_sso(SUPER)
     page = (await site.client.get("/admin/integrations")).text
     assert notice in page
-    assert 'href="/admin/login?proof=1&amp;next=/admin/integrations"' in page
+    assert 'href="/admin/login?proof=1&amp;next=/admin/integrations%23login-first"' in page
 
     site.idp.authenticated_at = site.clock.now()
-    await site.client.get("/admin/login?proof=1&next=/admin/integrations")
+    await site.client.get("/admin/login?proof=1&next=/admin/integrations%23login-first")
     back = await site.client.get("/admin/callback", params=CALLBACK)
 
-    assert back.headers["location"] == "/admin/integrations"
+    assert back.headers["location"] == "/admin/integrations#login-first"
     assert notice not in (await site.client.get("/admin/integrations")).text
 
 
@@ -178,7 +250,9 @@ async def test_the_host_can_do_without_for_a_provider_that_reports_no_login_time
     added = await post_form(site, TARGETS, TARGET)
 
     assert "done=alert_target_added" in added.headers["location"]
-    assert "Doe dat eerst" not in (await site.client.get("/admin/integrations")).text
+    assert (
+        "wat u nu invult, gaat verloren" not in (await site.client.get("/admin/integrations")).text
+    )
     await site.age_login("/admin/integrations")
     old = await post_form(site, TARGETS, TARGET)
     assert old.headers["location"].startswith("/admin/login?next=")  # still a recent login

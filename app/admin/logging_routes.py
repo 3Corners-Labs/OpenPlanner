@@ -64,7 +64,6 @@ Manage = Annotated[
     Depends(
         RequirePermission(
             Permission.LOGGING_MANAGE,
-            fresh=True,
             proof=Proof.EVERYONE,
         )
     ),

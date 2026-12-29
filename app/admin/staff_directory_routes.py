@@ -59,7 +59,6 @@ _MANAGE = Annotated[
     Depends(
         RequirePermission(
             Permission.STAFF_MANAGE,
-            fresh=True,
             proof=Proof.SUPERUSER,
         )
     ),
@@ -69,7 +68,6 @@ _RESET = Annotated[
     Depends(
         RequirePermission(
             Permission.STAFF_RESET_PASSWORD,
-            fresh=True,
             proof=Proof.SUPERUSER,
         )
     ),

@@ -6,10 +6,11 @@ organisatie → Overzicht → Authenticatie**. Organisatiebeheerders en auditors
 hun eigen organisatie; registreren, wijzigen, aan- en uitzetten en verwijderen is aan de
 superuser en vraagt een recente login.
 
-**Opnieuw inloggen.** Een wijziging op dit scherm vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
-al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
-**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
-is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+**Opnieuw inloggen.** Dit is nodig voor een wijziging op dit scherm. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
 
 Zonder eigen provider loggen medewerkers in met een platformaccount. Een eigen provider geeft
 alleen rechten binnen de eigen organisatie: een waarde die een andere organisatie of de

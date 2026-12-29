@@ -956,7 +956,7 @@ older sessions pass through PingFederate first, which refreshes the roles. A rev
 therefore stops granting changes within an hour; reading continues until the session ends.
 **Heavy changes** (staff by a superuser, identity providers, log destinations, alert targets, the
 configuration document, the login mapping, deleting an organisation, API clients) ask a login the
-person really makes (ADR 0162). Check this once per provider before go-live: log in, open *Log
+person really makes (ADR 0162). Check this once per provider before go-live: log in, wait two minutes, open *Log
 destinations → Add*, and see that the provider asks for the password or second factor
 although you are logged in. Asks nothing and the form opens: the provider reports a login that did
 not happen; its administrator must honour `prompt=login`. "Logging in failed" with

@@ -38,7 +38,6 @@ Platform = Annotated[
     Depends(
         RequirePermission(
             Permission.SETTINGS_PLATFORM_MANAGE,
-            fresh=True,
             proof=Proof.EVERYONE,
         )
     ),
@@ -50,7 +49,6 @@ Organisation = Annotated[
         RequirePermission(
             Permission.INTEGRATIONS_MANAGE,
             organisation_param="org",
-            fresh=True,
             proof=Proof.EVERYONE,
         )
     ),

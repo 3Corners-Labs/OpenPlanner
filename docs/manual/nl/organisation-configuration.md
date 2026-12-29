@@ -4,10 +4,11 @@ Op dit scherm exporteert u de configuratie van één organisatie als JSON-bestan
 bestand weer in. U opent het via **Organisaties → organisatie → Overzicht → Configuratie**. Het
 is voor organisatiebeheerders en de superuser, en elke wijziging vraagt een recente login.
 
-**Opnieuw inloggen.** Exporteren en inlezen vraagt dat u net echt bent ingelogd bij de identiteitsprovider, ook als u
-al in het portaal werkt: zo kan iemand met een gestolen sessie dit niet. De pagina toont dan
-**Opnieuw inloggen**. Doe dat voordat u het formulier invult; daarna kunt u verder tot de login ouder
-is dan `ADMIN_REAUTH_MINUTES` (standaard 60 minuten).
+**Opnieuw inloggen.** Dit is nodig voor exporteren en inlezen. U moet kort geleden zelf uw
+wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met
+een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
+inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
+superuser een kortere tijd koos.
 
 Een document is makkelijk met de hand aan te passen en blijft geldig tussen versies: objecten
 worden met hun eigen sleutel genoemd (een groep met haar adresnaam, een provider met zijn

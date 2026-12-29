@@ -66,7 +66,12 @@ from app.adapters.live_settings import LiveSettings
 from app.adapters.settings_report import SettingState
 from app.admin.address_view import address_view
 from app.admin.alert_routes import alert_service
-from app.admin.authz import AdminContext, RequirePermission, can_function
+from app.admin.authz import (
+    AdminContext,
+    RequirePermission,
+    can_function,
+    require_proven_login,
+)
 from app.admin.backup_view import backup_view
 from app.admin.configuration_view import DOCUMENT_KEY, document_block
 from app.admin.forms import done_message, raise_refusal, read_form, redirect_done, refusal_message
@@ -145,6 +150,9 @@ _ENVIRONMENT_ONLY = (SettingClass.BOOTSTRAP, SettingClass.DEPLOYMENT)
 TOPIC_TABS = {"platform.settings.values": Tab.VALUES, "platform.settings.proxy": Tab.PROXY}
 """The sub-tabs that show platform settings by topic, by their key in the navigation register;
 which topic lives on which of them is the register's (ADR 0047), never this module's."""
+PROOF_LIMIT = "admin_reauth_minutes"
+"""How long a real login counts for heavy changes (ADR 0162 point 5)."""
+
 SHOWN_APART = frozenset({SOURCE_KEY, NETWORKS_KEY})
 """Portal settings with a block of their own instead of a row in their topic: the certificate
 source (ADR 0070) and the proxy's trusted networks (ADR 0129 step 2)."""
@@ -360,6 +368,7 @@ async def change_topic(
             continue
         hours = _hours(form.text("hours")) if spec.key == LOG_LEVEL else None
         wanted.append((spec.key, raw, hours))
+    _limit_needs_proof(request, *(key for key, _raw, _until in wanted))
     try:
         await _service(request).change_all(context.principal, wanted)
     except DomainError as error:
@@ -377,6 +386,7 @@ async def change_setting(
     request: Request, key: str, locale: Locale, _: SameOrigin, context: Change
 ) -> Response:
     """Change one setting within its portal bounds; the processes apply it within 10 s."""
+    _limit_needs_proof(request, key)
     form = await read_form(request, locale)
     spec = BY_KEY.get(key)
     value = form.value("value", secret=spec is not None and spec.secret)
@@ -399,6 +409,7 @@ async def reset_setting(
     request: Request, key: str, locale: Locale, _: SameOrigin, context: Change
 ) -> Response:
     """Remove the portal value, so the default (or the environment) applies again."""
+    _limit_needs_proof(request, key)
     try:
         await _service(request).reset(context.principal, key)
     except DomainError as error:
@@ -442,12 +453,22 @@ async def adopt_setting(
     request: Request, key: str, locale: Locale, _: SameOrigin, context: Change
 ) -> Response:
     """Take a value the environment locks over into the portal (ADR 0042 §12)."""
+    _limit_needs_proof(request, key)
     try:
         await _service(request).adopt(context.principal, key)
     except DomainError as error:
         raise_refusal(error)
         return await render_tab(request, locale, context, _tab(key), (key, error), 409)
     return redirect_done(_home(key), "adopted", anchor=_anchor(key))
+
+
+def _limit_needs_proof(request: Request, *keys: str) -> None:
+    """Ask a real login before the limit changes that such a login is measured against.
+
+    Raising it would let an old one count again (ADR 0162 point 5).
+    """
+    if PROOF_LIMIT in keys:
+        require_proven_login(request)
 
 
 def _hours(raw: str) -> int | None:

@@ -72,7 +72,7 @@ test('the superuser removes the provider again', async ({ page }) => {
   await expectNoAxeViolations(page);
   await again.click();
   await loginAgain(page);
-  await expect(page).toHaveURL(new RegExp(`${PROVIDER}$`));
+  await expect(page).toHaveURL(new RegExp(`${PROVIDER}#login-first$`));
   await expect(again).toHaveCount(0);
   await page.getByRole('button', { name: 'Verwijderen', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/organisations\/andere\/login\?done=removed/);

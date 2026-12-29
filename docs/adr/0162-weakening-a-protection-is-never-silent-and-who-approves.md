@@ -76,12 +76,14 @@ Three facts limit what software can do here:
    asked to log the person in anew (`prompt=login`, `max_age=0`, as ADR 0158 does), because a live
    single sign-on session otherwise answers by itself.
    How it is built (`Proof` in `app/admin/authz.py`):
-   - The provider's `auth_time` must lie after the question. The login then counts for these changes
-     for `admin_reauth_minutes`, in that session only. An ordinary login in between extends nothing.
+   - The provider's `auth_time` must lie after the question, with the 60 seconds for clocks that
+     differ that every token check has. The login then counts for these changes
+     for `admin_reauth_minutes`, in that session only. An ordinary login in between extends nothing, and
+     changing that limit asks a real login itself.
    - Every way to the same result asks it too: reading in a configuration document, deleting an
      organisation (its alert targets and providers go with it), the login mapping that says who is a
-     superuser, the bot of the alerts, and giving an API client access, because a client can
-     export the configuration.
+     superuser, the bot of the alerts, and giving an API client access (switching the API on
+     included), because a client can export the configuration. Switching access off never waits.
    - For staff, a *superuser* is asked at every change of a person's account or rights. An
      organisation's administrator is not: they can never touch a superuser.
    - The page asks before the form is filled in. A change that comes too early is not made, and the
@@ -114,7 +116,7 @@ Step 3:
 
 How long the login counts is the setting there was, `admin_reauth_minutes` (class C, 60, 5–60).
 
-**Fixed on purpose:** which changes are heavy;  which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
+**Fixed on purpose:** which changes are heavy; which changes raise the signal, that who loses the alerts is told, and how many of these events are read at least. Leaving one
 out would switch a protection off, and that is never a portal setting (ADR 0042). Also fixed: that
 two confirmed recipients are needed, and that a question is open for a tenth of the period, which
 follows the setting.

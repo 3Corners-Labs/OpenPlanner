@@ -105,7 +105,16 @@ class ReauthRequired(Exception):  # noqa: N818 - control flow, rendered as a red
 
 
 class ProvenLoginRequired(Exception):  # noqa: N818 - control flow, the edge starts a login
-    """A heavy change needs a login the person really made, not one of single sign-on."""
+    """A heavy change needs a login the person really made, not one of single sign-on.
+
+    Args:
+        held_back: Whether a change waits for it, so the person must make it again afterwards.
+    """
+
+    def __init__(self, *, held_back: bool) -> None:
+        """Store whether a change was held back."""
+        super().__init__()
+        self.held_back = held_back
 
 
 class Proof(StrEnum):
@@ -324,7 +333,8 @@ class RequirePermission:
         fresh: For changes and their forms: the login may be at most
             ``ADMIN_REAUTH_MINUTES`` old, so revoked roles stop working within that time.
         proof: For a heavy change (ADR 0162 point 5): who must really have logged in within that
-            same time, because single sign-on answers for whoever holds a stolen session.
+            same time, because single sign-on answers for whoever holds a stolen session. Such a
+            change is always ``fresh`` too, for whoever is not asked.
         maintenance_safe: The route writes nothing but its own report, so the superuser may
             use it during maintenance although its permission is not in
             ``MAINTENANCE_WRITABLE`` (only "Koppeling controleren", ADR 0038).
@@ -344,7 +354,7 @@ class RequirePermission:
         self.permission = permission
         self.group_param = group_param
         self.organisation_param = organisation_param
-        self.fresh = fresh
+        self.fresh = fresh or proof is not None
         self.proof = proof
         self.maintenance_safe = maintenance_safe
 
@@ -408,8 +418,8 @@ class RequirePermission:
             await _scope_to_organisation(service, principal, authorization, locale)
         if request.method not in READ_METHODS:
             await self._check_maintenance(request, principal, authorization.target)
-        if proof and not login_is_proven(request):
-            raise ProvenLoginRequired
+        if proof:
+            require_proven_login(request)
         return AdminContext(principal, authorization)
 
     async def _check_maintenance(
@@ -450,6 +460,16 @@ def require_recent_login(request: Request) -> None:
         raise ReauthRequired(return_path(request))
 
 
+def require_proven_login(request: Request) -> None:
+    """Raise ``ProvenLoginRequired`` when this installation asks a real login and there is none.
+
+    For ``RequirePermission(proof=...)``, and for a route where the form decides whether the
+    change is a heavy one (switching access on is, switching it off is not).
+    """
+    if proof_required(request) and not login_is_proven(request):
+        raise ProvenLoginRequired(held_back=request.method not in READ_METHODS)
+
+
 def proof_required(request: Request) -> bool:
     """Whether this installation asks a real login before a heavy change (class B, on)."""
     required: bool = request.app.state.settings.admin_proven_login_required
@@ -470,8 +490,18 @@ def login_is_proven(request: Request) -> bool:
     return now - session.proven_at <= limit
 
 
-def proof_url(request: Request) -> str | None:
-    """Return where to log in before a heavy change on this page, or ``None`` if not needed."""
-    if not proof_required(request) or login_is_proven(request):
-        return None
-    return f"/admin/login?proof=1&next={quote(return_path(request), safe='/')}"
+def proof_url_function(request: Request, principal: Principal) -> Callable[[str], str | None]:
+    """Return ``proof_url(asked)`` for templates: where to log in before a heavy change.
+
+    ``asked`` is the ``Proof`` of the routes the page's forms post to, so the page and the route
+    decide alike. The answer is ``None`` when ``principal`` need not log in again.
+    """
+
+    def proof_url(asked: str) -> str | None:
+        needed = Proof(asked).asks(principal) and proof_required(request)
+        if not needed or login_is_proven(request):
+            return None
+        back = quote(f"{return_path(request)}#login-first", safe="/")
+        return f"/admin/login?proof=1&next={back}"
+
+    return proof_url

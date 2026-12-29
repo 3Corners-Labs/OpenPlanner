@@ -56,6 +56,9 @@ _CLOCK = re.compile(CLOCK_PATTERN)
 _DAY = re.compile(DAY_PATTERN)
 _ISO_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
+CHANGE_HELD_BACK = "login_first"
+"""The ``done`` of a change that waits for a real login (ADR 0162); every page can say it."""
+
 DONE_MESSAGES: dict[str, str] = {
     "created": "admin.done.created",
     "archived": "admin.done.archived",

@@ -95,7 +95,6 @@ Manage = Annotated[
     Depends(
         RequirePermission(
             Permission.IDENTITY_PROVIDERS_MANAGE,
-            fresh=True,
             proof=Proof.EVERYONE,
         )
     ),

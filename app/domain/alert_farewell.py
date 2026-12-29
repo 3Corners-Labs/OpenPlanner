@@ -116,13 +116,16 @@ class Farewell:
             owner = await tx.get_organisation(organisation) if organisation else None
         locale = owner.default_locale if owner else DEFAULT_LOCALE
         alert = Alert(LAST_ALERT, AlertLevel.WARNING, reason, organisation, None, "", now, now)
-        errors = await asyncio.gather(*(self._send(one, alert, locale) for one in held))
         async with self._uow.locked() as tx:
-            for one, error in zip(held, errors, strict=True):
+            for one in held:
                 # The confirmation came by the old route; nothing happens for a target that is gone.
+                # Before the sending, which takes time: a question asked meanwhile stays.
                 await tx.save_alert_question(
                     replace(one.target, confirmed_at=None, asked_at=None, question_hash=None)
                 )
+        errors = await asyncio.gather(*(self._send(one, alert, locale) for one in held))
+        async with self._uow.locked() as tx:
+            for one, error in zip(held, errors, strict=True):
                 if error is not None:
                     await tx.add_audit_event(delivery_failure(one.target, alert, error, now))
 

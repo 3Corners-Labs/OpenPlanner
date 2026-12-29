@@ -97,7 +97,6 @@ from app.admin import (
 )
 from app.admin.alert_routes import alert_view
 from app.admin.authz import (
-    READ_METHODS,
     AccessDenied,
     AdminContext,
     LoginRequired,
@@ -115,7 +114,7 @@ from app.admin.authz import (
     session_service,
 )
 from app.admin.delivery_status import paused_addresses
-from app.admin.forms import Field, read_form, redirect_done
+from app.admin.forms import CHANGE_HELD_BACK, Field, read_form, redirect_done
 from app.admin.idp_mapping_routes import reason_label
 from app.admin.idp_routes import JWKS_PATH
 from app.admin.integration_views import check_view, health_view, installation_of, overview_view
@@ -341,6 +340,7 @@ async def login(
         safe_next(next),
         fresh=dry_run or proof,
         proof_from=_clock(request).now() if proof else None,
+        trial=dry_run,
     )
 
 
@@ -355,6 +355,7 @@ async def _go_to_provider(  # noqa: PLR0913
     login_hint: str | None = None,
     proof_from: datetime | None = None,
     unsaved: bool = False,
+    trial: bool = False,
 ) -> Response:
     """Start a login at ``provider`` and move on to it, or say that it is out of reach.
 
@@ -368,7 +369,9 @@ async def _go_to_provider(  # noqa: PLR0913
         )
     except IdentityError:
         return _message(request, locale, 503, "admin.login_failed.title", "admin.login_failed.text")
-    save_login_start(request, start, next_url, key, proof_from=proof_from, unsaved=unsaved)
+    save_login_start(
+        request, start, next_url, key, proof_from=proof_from, unsaved=unsaved, trial=trial
+    )
     return render(templates, request, "admin/login_redirect.html", locale, {"login_url": start.url})
 
 
@@ -436,8 +439,8 @@ async def callback(
     key = pending.get("provider", PLATFORM) if pending else PLATFORM
     provider = await _provider_for(request, key, test)
     trial = pop_login_trial(request, now, max_age)
-    if pending and _proof_from(pending) is None and proof_required(request):
-        trial = None  # ADR 0162: who becomes a superuser is only saved by a real login
+    if pending and "trial" not in pending:
+        trial = None  # only the login that was started as the dry run saves the mapping
     if (
         provider is None
         or pending is None
@@ -512,8 +515,7 @@ def _after_login(pending: dict[str, str]) -> Response:
     target = safe_next(pending.get("next"))
     if "unsaved" not in pending:
         return RedirectResponse(target, status_code=303)
-    page, _, anchor = target.partition("#")
-    return redirect_done(page, "login_first", anchor=anchor)
+    return redirect_done(target, CHANGE_HELD_BACK)
 
 
 def _proof_from(pending: dict[str, str]) -> datetime | None:
@@ -973,7 +975,7 @@ def register_admin(app: FastAPI) -> None:
             target,
             fresh=True,
             proof_from=asked,
-            unsaved=isinstance(exc, ProvenLoginRequired) and request.method not in READ_METHODS,
+            unsaved=isinstance(exc, ProvenLoginRequired) and exc.held_back,
         )
 
     handlers: dict[type[Exception], Callable[[Request, Exception], object]] = {

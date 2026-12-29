@@ -313,6 +313,12 @@ the old and the new value; a refused change is recorded too.
 
 ## Configuration package
 
+**Log in again.** This is needed for exporting and reading in. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
+
 **As a JSON document.** The top block of this tab exports the whole configuration, or reads a
 document in. A document is a JSON file you can edit by hand: objects are named by their own
 keys, never by numbers, so it stays valid across versions, and the published schema

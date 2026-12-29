@@ -444,6 +444,7 @@ async def test_a_proposal_older_than_the_reauth_limit_is_dropped(site: Site) -> 
     )
     site.clock.advance(timedelta(minutes=app.state.settings.admin_reauth_minutes + 1))
     site.idp.trial_principal = SUPER
+    site.idp.authenticated_at = site.clock.now()
     await site.client.get(response.headers["location"])
 
     done = await site.client.get("/admin/callback", params={"code": "c", "state": "state-1"})

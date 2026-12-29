@@ -4,10 +4,11 @@ This screen exports the configuration of one organisation as a JSON file and rea
 back in. Open it through **Organisations → organisation → Overview → Configuration**. It is for
 organisation admins and the superuser, and every change needs a recent login.
 
-**Log in again.** Exporting and reading in asks that you have just really logged in at the identity provider, even
-when you are working in the portal already: somebody with a stolen session cannot do this. The page
-then shows **Log in again**. Do that before you fill in the form; after it you can go on until the
-login is older than `ADMIN_REAUTH_MINUTES` (60 minutes by default).
+**Log in again.** This is needed for exporting and reading in. You must have entered your password
+or second factor yourself a short while ago, even when you are working in the portal already. This
+keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
+shows **Log in again**: use that before you fill in the form. The login then counts for 60
+minutes, unless the superuser chose a shorter time.
 
 A document is easy to edit by hand and stays valid across versions: objects are named by their
 own keys (a group by its address name, a provider by its key), never by numbers. It holds

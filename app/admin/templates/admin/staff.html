@@ -18,6 +18,7 @@
 <section class="card" aria-labelledby="pending-heading">
   <h2 id="pending-heading">{{ _("admin.staff.pending.title") }}</h2>
   <p class="muted">{{ _("admin.staff.pending.intro") }}</p>
+  {% set proof_for = "superuser" %}{% include "admin/_login_first.html" %}
   <div class="table-scroll" role="region" aria-label="{{ _("admin.staff.pending.title") }}" tabindex="0">
   <table class="data-table">
     <caption class="visually-hidden">{{ _("admin.staff.pending.title") }}</caption>

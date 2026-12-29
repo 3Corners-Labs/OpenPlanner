@@ -46,6 +46,7 @@
   <p class="empty-state">{{ _("admin.configuration.plan.nothing") }}</p>
   {% endif %}
   {% if plan.can_apply and review_id %}
+  {% include "admin/_login_first.html" %}
   <form method="post" action="{{ document.prefix }}/apply" novalidate>
     <input type="hidden" name="token" value="{{ review_id }}">
     {% if needs_seal %}

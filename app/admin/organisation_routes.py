@@ -69,7 +69,6 @@ Delete = Annotated[
     Depends(
         RequirePermission(
             Permission.ORGANISATION_DELETE,
-            fresh=True,
             proof=Proof.EVERYONE,
         )
     ),

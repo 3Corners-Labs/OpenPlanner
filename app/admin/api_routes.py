@@ -25,7 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
-from app.admin.authz import AdminContext, Proof, RequirePermission
+from app.admin.authz import AdminContext, Proof, RequirePermission, require_proven_login
 from app.admin.forms import (
     FormData,
     done_message,
@@ -56,12 +56,12 @@ router = APIRouter(prefix="/admin", include_in_schema=False)
 Manage = Annotated[
     AdminContext, Depends(RequirePermission(Permission.API_CLIENTS_MANAGE, fresh=True))
 ]
+"""The permission of every page of the machine API, and of the changes that let nobody in."""
 GiveAccess = Annotated[
     AdminContext,
-    Depends(RequirePermission(Permission.API_CLIENTS_MANAGE, fresh=True, proof=Proof.EVERYONE)),
+    Depends(RequirePermission(Permission.API_CLIENTS_MANAGE, proof=Proof.EVERYONE)),
 ]
 """Whatever lets a client in, with the configuration as its widest reach."""
-"""The permission of every page and change of the machine API."""
 
 DEFAULT_SECRET_DAYS = 180
 SCOPE_FIELD = "scope."
@@ -292,11 +292,14 @@ async def overview(request: Request, locale: Locale, context: Manage) -> HTMLRes
 async def save_settings(
     request: Request, locale: Locale, _: SameOrigin, context: Manage
 ) -> Response:
-    """Switch the API and its documentation on or off."""
+    """Switch the API and its documentation on or off; on lets every enabled client in again."""
     form = await read_form(request, locale)
+    enabled = form.text("enabled") == "on"
+    if enabled:
+        require_proven_login(request)
     changed = await api_access(request).save_settings(
         context.principal,
-        enabled=form.text("enabled") == "on",
+        enabled=enabled,
         docs_public=form.text("docs_public") == "on",
     )
     return redirect_done(_url(), "saved" if changed else "unchanged")
@@ -375,11 +378,13 @@ async def rotate_secret(
 
 @router.post("/api/clients/{client_id}/enable", response_class=HTMLResponse)
 async def set_enabled(
-    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: GiveAccess
+    request: Request, locale: Locale, client_id: str, _: SameOrigin, context: Manage
 ) -> Response:
-    """Switch a client on or off; off revokes its tokens at once."""
+    """Switch a client on or off; off revokes its tokens at once, and never waits for a login."""
     form = await read_form(request, locale)
     enabled = form.text("enabled") == "on"
+    if enabled:
+        require_proven_login(request)
     await api_access(request).set_enabled(context.principal, client_id, enabled)
     return redirect_done(_url(client_id), "client_enabled" if enabled else "client_disabled")
 
