@@ -774,7 +774,7 @@
       "De superuser kiest in het portaal het kanaal: stabiel, of release candidate voor een testomgeving.",
       "Een nieuwe versie installeert u met één klik in het portaal, of de installatie doet het automatisch.",
       "De host controleert de handtekening van elke image vóór de update; een ongetekende image draait niet.",
-      "Renovate houdt afhankelijkheden wekelijks bij, beveiligingsupdates meteen; een PR ouder dan 14 dagen alarmeert.",
+      "Renovate houdt afhankelijkheden wekelijks bij en stelt een oplossing voor een bekend lek in een pakket dat we direct gebruiken meteen voor; een PR ouder dan 14 dagen alarmeert.",
       "Database-migraties lopen automatisch en zijn altijd terug te draaien."
     ],
     "items": [
@@ -1194,7 +1194,7 @@
         "summary": "U kunt nagaan wat er in een image zit en dat het image uit deze repository komt.",
         "built": [
           "Afhankelijkheden vastgezet met hashes; alleen actief onderhouden pakketten met een licentie uit een vaste lijst; elke keuze beschreven.",
-          "Renovate houdt afhankelijkheden wekelijks bij, beveiligingsupdates meteen; een wekelijkse controle faalt als dat stokt.",
+          "Renovate houdt afhankelijkheden wekelijks bij en stelt een oplossing voor een bekend lek in een pakket dat we direct gebruiken meteen voor; een wekelijkse controle faalt als dat stokt.",
           "Elk image wordt zonder sleutelbeheer (keyless) getekend met cosign; bij elke release staan CycloneDX-SBOM's van het app-image en het proxy-image.",
           "Het image draait als gewone gebruiker met een alleen-lezen bestandssysteem.",
           "Een pull request uit een andere repository merget nooit vanzelf: de producteigenaar leest hem eerst."
