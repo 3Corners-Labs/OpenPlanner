@@ -4,7 +4,14 @@ import json
 import re
 from datetime import timedelta
 
-from tests.support.admin_site import ORG_ADMIN, OUTSIDER, SAME_ORIGIN, SUPER, Site
+from tests.support.admin_site import (
+    ORG_ADMIN,
+    OUTSIDER,
+    SAME_ORIGIN,
+    SUPER,
+    Site,
+    goes_to_provider,
+)
 from tests.support.group_settings import SETTINGS_FORM, save_settings
 
 PLATFORM = "/admin/settings/configuration"
@@ -218,7 +225,7 @@ async def test_export_plan_and_apply_need_a_recent_login(site: Site) -> None:
     for prefix in (PLATFORM, ORGANISATION):
         for action in ("export", "plan", "apply"):
             response = await site.client.post(f"{prefix}/{action}", data={}, headers=SAME_ORIGIN)
-            assert response.status_code == 303, (prefix, action)
+            assert goes_to_provider(response), (prefix, action)
     page = await site.client.get("/admin/settings/package")  # reading needs no fresh login
     assert page.status_code == 200
 
