@@ -5,11 +5,11 @@ import pytest
 from app.domain.admin import AdminService
 from app.domain.audit import Outcome
 from app.domain.authorization import Role
-from app.domain.branding import Branding, FontFile, FontRole, HeaderStyle, Logo
+from app.domain.branding import Branding, FontFile, FontRole, Logo
 from app.domain.branding_service import BrandingService
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.scheduling import Organisation
-from app.domain.theme import Theme, ThemeFileError
+from app.domain.theme import HeaderStyle, Theme, ThemeFileError
 from tests.fakes.clock import FixedClock
 from tests.fakes.persistence import InMemoryUnitOfWork, State
 from tests.fakes.woff2 import make_woff2

@@ -30,6 +30,29 @@ name.
 - **Logo only**: for a logo that already contains the name. The name stays available to
   screen readers. Without a logo the page shows logo and name as usual.
 
+<!-- field: logo_position -->
+### Header layout
+
+Four choices place the logo the way your own website has it. They can be combined freely; the
+order of the parts of the header is the same in every layout, and on a narrow screen the logo
+comes above the language choice.
+
+- **Position of the logo**: at the start of the line (the default) or in the middle of the
+  header.
+- **Logo and top edge**: with space above the logo (the default) or against the top edge of the
+  page, for a mark that hangs from the top.
+- **Height of the logo**: 32 to 128 pixels. Until you set it, the logo is 40 pixels high, and
+  56 with the header "Logo only". The width follows, up to four times the height.
+- **Thickness of the line under the header**: 0 to 8 pixels; 0 leaves the line out.
+
+<!-- field: color_header_background -->
+### Header colours
+
+**Header background** and **Header text** give the header its own colours. Until you choose
+them, the header follows the choice under Header. Once chosen, they win over the bar in the
+accent colour. With a dark background, choose a light text colour too: the two need a contrast
+of at least 4.5:1, and the portal refuses the save otherwise.
+
 <!-- field: accent_color -->
 ### Accent colour
 
@@ -47,6 +70,23 @@ A dark theme is not possible: the yellow focus highlight needs dark text.
 People who ask their operating system for more contrast get the default colours with extra
 contrast. Only the accent colour stays.
 
+<!-- field: color_heading -->
+### Colours that follow another colour
+
+Three colours have no value of their own until you choose one:
+
+- **Headings** follow the text colour.
+- **Links in text** follow the accent colour. Buttons and the chosen day keep the accent
+  colour, so a house style with a dark and a light colour can use one for each. Links stay
+  underlined whatever their colour.
+- **Subtle accent colour**, the background of chosen and highlighted parts, follows the accent
+  colour mixed lightly with white.
+
+While such a colour follows, changing its source changes it too. To let it follow again, set
+it to the same colour as its source and save. To keep the old colour while you change the
+source, save the source first and set the old colour in a second save: in one save the
+colour follows.
+
 ## Shape and text
 
 <!-- field: font_size -->
@@ -61,7 +101,7 @@ their browser text larger still get larger text.
 How round the corners of cards (0 to 24 pixels) and of buttons and inputs (0 to 16 pixels)
 are. 0 gives square corners.
 
-Line height (1.4 to 2), heading weight, maximum width (640 to 1440 pixels) and the shadow
+Line height (1.3 to 2), heading weight, maximum width (640 to 1440 pixels) and the shadow
 under cards are set here too. Spacing between parts and the size of buttons are fixed: they
 keep the page easy to use with a keyboard and a finger.
 

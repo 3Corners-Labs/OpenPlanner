@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from fastapi import Request
 
-from app.domain.branding import FontRole
+from app.domain.branding import Branding, FontRole
 from app.domain.branding_service import BrandingService
 from app.domain.scheduling import Organisation
 from app.domain.theme import ACCENT_PROPERTY, PREFIX, SPECS, TokenKind
@@ -23,6 +23,9 @@ FONT_FAMILIES = {
     FontRole.HEADING: "OpenPlanner Heading",
 }
 """The family name each uploaded font is declared under; regular and bold share one."""
+
+HEADER_COLOURS = ("color-header-background", "color-header-text")
+"""The tokens that, once set, give the header its own colours (class ``site-header--custom``)."""
 
 _FONT_WEIGHTS = {FontRole.TEXT: "400", FontRole.TEXT_BOLD: "700", FontRole.HEADING: "100 900"}
 
@@ -35,13 +38,32 @@ class BrandView:
         name: The name in the header.
         theme_href: The theme stylesheet, versioned.
         logo_href: The logo, versioned, if any.
-        header_style: ``standard``, ``accent`` or ``logo`` (the class ``site-header--...``).
+        header_style: ``standard``, ``accent`` or ``logo``: what the header shows.
+        header_modifiers: The header's style and its layout choices of ADR 0153 (``logo-centre``,
+            ``logo-top``, ``custom`` for own header colours), each the modifier of a class
+            a template writes with its own block name (``site-header--...``).
     """
 
     name: str
     theme_href: str
     logo_href: str | None
     header_style: str = "standard"
+    header_modifiers: tuple[str, ...] = ("standard",)
+
+
+def _header_modifiers(branding: Branding) -> tuple[str, ...]:
+    """Return the header's style and layout as class modifiers; words we chose only."""
+    theme = branding.theme
+    return tuple(
+        modifier
+        for modifier, wanted in (
+            (branding.effective_header.value, True),
+            ("logo-centre", theme.resolved("logo-position") == "centre"),
+            ("logo-top", theme.resolved("logo-edge") == "top"),
+            ("custom", any(theme.get(name) for name in HEADER_COLOURS)),
+        )
+        if wanted
+    )
 
 
 def brand_view(organisation: Organisation) -> BrandView:
@@ -53,6 +75,7 @@ def brand_view(organisation: Organisation) -> BrandView:
         theme_href=f"/o/{organisation.slug}/theme.css?v={branding.theme_digest}",
         logo_href=f"/o/{organisation.slug}/logo?v={logo.digest}" if logo else None,
         header_style=branding.effective_header.value,
+        header_modifiers=_header_modifiers(branding),
     )
 
 
@@ -71,6 +94,7 @@ def theme_css(organisation: Organisation) -> str:
 
     Colour tokens other than the accent sit in ``@media not (prefers-contrast: more)``, so a
     participant who asks for more contrast gets the defaults of ``site.css`` (ADR 0041 §4).
+    The layout words (``logo-position``, ``logo-edge``) are classes on the header, not CSS.
     """
     branding = organisation.branding
     theme = branding.theme
@@ -89,7 +113,7 @@ def theme_css(organisation: Organisation) -> str:
     for name, value in theme.values:
         if SPECS[name].kind is TokenKind.COLOUR:
             colours.append((name, value))
-        elif SPECS[name].kind is not TokenKind.FONT_STACK:
+        elif SPECS[name].kind not in (TokenKind.FONT_STACK, TokenKind.CHOICE):
             tokens.append((name, value))
     if branding.font(FontRole.TEXT) or branding.font(FontRole.TEXT_BOLD):
         tokens.append(

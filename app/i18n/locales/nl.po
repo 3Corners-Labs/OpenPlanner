@@ -2611,6 +2611,78 @@ msgstr "Logo en naam op een balk in de accentkleur"
 msgid "admin.branding.header.logo"
 msgstr "Alleen het logo (de naam staat in de alternatieve tekst)"
 
+msgid "admin.branding.header_layout"
+msgstr "Indeling van de kop"
+
+msgid "admin.branding.header_layout_lead"
+msgstr "Waar het logo staat, hoe groot het is en welke kleuren de kop heeft. De volgorde van de onderdelen blijft in elke indeling gelijk; op een smal scherm komt het logo boven de taalkeuze."
+
+msgid "admin.branding.token.logo_position"
+msgstr "Plaats van het logo"
+
+msgid "admin.branding.token.logo_position_hint"
+msgstr "Aan het begin van de regel of in het midden van de kop."
+
+msgid "admin.branding.logo_position.start"
+msgstr "Aan het begin"
+
+msgid "admin.branding.logo_position.centre"
+msgstr "In het midden"
+
+msgid "admin.branding.token.logo_edge"
+msgstr "Logo en bovenrand"
+
+msgid "admin.branding.token.logo_edge_hint"
+msgstr "Met ruimte erboven, of tegen de bovenrand van de pagina."
+
+msgid "admin.branding.logo_edge.inset"
+msgstr "Met ruimte erboven"
+
+msgid "admin.branding.logo_edge.top"
+msgstr "Tegen de bovenrand"
+
+msgid "admin.branding.token.logo_height"
+msgstr "Hoogte van het logo (pixels)"
+
+msgid "admin.branding.token.logo_height_hint"
+msgstr "Van {low} tot {high}. De breedte volgt, tot vier keer de hoogte."
+
+msgid "admin.branding.token.header_line_width"
+msgstr "Dikte van de lijn onder de kop (pixels)"
+
+msgid "admin.branding.token.header_line_width_hint"
+msgstr "Van {low} tot {high}; 0 laat de lijn weg."
+
+msgid "admin.branding.token.color_header_background"
+msgstr "Achtergrond van de kop"
+
+msgid "admin.branding.token.color_header_background_hint"
+msgstr "Volgt de keuze bij Kop tot u hier een kleur kiest. Kies bij een donkere achtergrond ook een lichte tekstkleur."
+
+msgid "admin.branding.token.color_header_text"
+msgstr "Tekst in de kop"
+
+msgid "admin.branding.token.color_header_text_hint"
+msgstr "De naam en de taalkeuze. Minstens 4,5:1 contrast met de achtergrond van de kop."
+
+msgid "admin.branding.token.color_heading"
+msgstr "Titels en tussenkoppen"
+
+msgid "admin.branding.token.color_heading_hint"
+msgstr "Volgt de tekstkleur tot u hier een kleur kiest."
+
+msgid "admin.branding.token.color_link"
+msgstr "Links in tekst"
+
+msgid "admin.branding.token.color_link_hint"
+msgstr "Volgt de accentkleur tot u hier een kleur kiest. Knoppen en de gekozen dag houden de accentkleur; links blijven onderstreept."
+
+msgid "admin.branding.token.color_accent_subtle"
+msgstr "Lichte accentkleur"
+
+msgid "admin.branding.token.color_accent_subtle_hint"
+msgstr "Achtergrond van gekozen en uitgelichte onderdelen. Volgt de accentkleur (licht gemengd met wit) tot u hier een kleur kiest."
+
 msgid "admin.branding.colours"
 msgstr "Kleuren"
 

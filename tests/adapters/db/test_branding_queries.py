@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.adapters.db.seed import seed_demo
 from app.adapters.db.uow import SqlUnitOfWork
-from app.domain.branding import Branding, FontFile, FontRole, HeaderStyle, Logo
-from app.domain.theme import Theme
+from app.domain.branding import Branding, FontFile, FontRole, Logo
+from app.domain.theme import HeaderStyle, Theme
 from tests.fakes.woff2 import make_woff2
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x01" * 64

@@ -63,11 +63,14 @@ cache them.
 | `--booking-color-text`, `-text-muted`, `-page`, `-surface`, `-background`, `-border`, `-border-strong`, `-on-accent` | `#RRGGBB` |
 | `--booking-font-family`, `--booking-font-family-heading` | family names and generic keywords |
 | `--booking-font-size` | 16–20 px (`px` or `rem`) |
-| `--booking-line-height` | 1.4–2.0 |
+| `--booking-line-height` | 1.3–2.0 |
 | `--booking-font-weight-heading` | 400–900, steps of 100 |
 | `--booking-radius`, `--booking-radius-small` | 0–24 px, 0–16 px |
 | `--booking-max-width` | 640–1440 px |
 | `--booking-shadow` | `none` |
+| `--booking-color-heading`, `-link`, `-header-background`, `-header-text`, `-accent-subtle` | `#RRGGBB`; unset, each follows another token (ADR 0153): text, accent, the header style, the accent mixed with white |
+| `--booking-logo-height`, `--booking-header-line-width` | 32–128 px, 0–8 px (participant pages only; the widget has no header) |
+| `--booking-logo-position`, `--booking-logo-edge` | `start` or `centre`, `inset` or `top`; theme-file words that become classes on the page header, never CSS |
 
 Spacing, `--booking-target` and the focus colours are not editable: they carry the WCAG
 guarantees for target size and visible focus.

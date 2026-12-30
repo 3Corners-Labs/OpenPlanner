@@ -254,3 +254,93 @@ async def test_disguised_and_oversized_fonts_are_refused(site: Site) -> None:
     assert lying.status_code == 422
     assert bomb.status_code == 422
     assert (await site.client.get("/o/demo/font/text")).status_code == 404
+
+
+def _selected(page: str, field: str, value: str) -> bool:
+    select = page.split(f'id="{field}"', 1)[1].split("</select>", 1)[0]
+    return f'<option value="{value}" selected>' in select
+
+
+async def test_the_header_layout_is_saved_shown_and_reaches_the_page(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _save(
+        site,
+        display_name="",
+        accent_color="#01689b",
+        logo_position="centre",
+        logo_edge="top",
+        logo_height="120",
+        header_line_width="0",
+        color_header_background="#154273",
+        color_header_text="#ffffff",
+        color_heading="#154273",
+        line_height="1.3",
+    )
+
+    assert response.status_code == 303
+    page = (await site.client.get(PAGE)).text
+    assert _selected(page, "logo_position", "centre")
+    assert _selected(page, "logo_edge", "top")
+    assert 'id="logo_height" name="logo_height" type="number" value="120"' in page
+    theme = (await site.client.get("/o/demo/theme.css")).text
+    for line in (
+        "--booking-logo-height: 120px;",
+        "--booking-header-line-width: 0px;",
+        "--booking-color-header-background: #154273;",
+        "--booking-color-heading: #154273;",
+        "--booking-line-height: 1.3;",
+    ):
+        assert line in theme
+    participant = (await site.client.get("/g/demo")).text
+    assert "site-header--logo-centre site-header--logo-top site-header--custom" in participant
+    assert await _last_change(site) == "theme"
+
+
+async def test_an_untouched_derived_colour_keeps_following_its_source(site: Site) -> None:
+    await site.login_as(SUPER)
+    page = (await site.client.get(PAGE)).text
+    assert 'id="color_link" name="color_link" type="color" value="#01689b"' in page
+
+    # A browser posts every colour input: the link still holds the old accent.
+    await _save(site, display_name="", accent_color="#154273", color_link="#01689b")
+
+    theme = (await site.client.get("/o/demo/theme.css")).text
+    assert "--booking-color-link" not in theme
+    page = (await site.client.get(PAGE)).text
+    assert 'id="color_link" name="color_link" type="color" value="#154273"' in page
+
+
+async def test_a_derived_colour_set_to_another_value_is_kept(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    await _save(site, display_name="", accent_color="#154273", color_link="#01689b")
+    await _save(site, display_name="", accent_color="#154273", color_link="#01689b")
+
+    theme = (await site.client.get("/o/demo/theme.css")).text
+    assert "--booking-color-link: #01689B;" in theme
+
+
+async def test_the_logo_height_follows_the_logo_only_header_until_set(site: Site) -> None:
+    await site.login_as(SUPER)
+    await _upload(site, "logo", "logo", PNG)
+
+    await _save(site, display_name="", accent_color="#01689b", header_style="logo")
+
+    page = (await site.client.get(PAGE)).text
+    assert 'id="logo_height" name="logo_height" type="number" value="56"' in page
+    await _save(
+        site, display_name="", accent_color="#01689b", header_style="logo", logo_height="56"
+    )
+    assert "--booking-logo-height" not in (await site.client.get("/o/demo/theme.css")).text
+
+
+async def test_a_dark_header_without_light_text_is_refused_and_linked(site: Site) -> None:
+    await site.login_as(SUPER)
+
+    response = await _save(
+        site, display_name="", accent_color="#01689b", color_header_background="#154273"
+    )
+
+    assert response.status_code == 422
+    assert 'href="#color_header_background"' in response.text
