@@ -7,6 +7,11 @@ because the gate runs from `main`'s copy of the workflow. Extended by ADR 0150: 
 request from another repository the label is not enough; it also needs an administrator's
 approving review of exactly its head commit.
 
+Note (2026-12-30): point 3's "a later event cancels a running gate" no longer holds. The
+gate's concurrency group let an older run cancel the gate of the newest run, whose result is
+the required check, and two pull requests stayed blocked with every check green and the label
+set (#1303, #1314). The gate now has no concurrency group either; every run finishes.
+
 ## Context
 
 ADR 0078 lets build work merge on green and holds a decision until the product owner sets the

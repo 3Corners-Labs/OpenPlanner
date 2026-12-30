@@ -511,6 +511,22 @@ def test_nothing_cancels_a_withdrawal() -> None:
     assert 'label-events.sh" "$number"' in text
 
 
+def test_no_event_cancels_the_gate() -> None:
+    """The run of the newest event reports the required check; nothing may cancel it.
+
+    On 2026-12-30 a push and a second event on #1303 and #1314 started two runs in the same
+    second. The push's gate waited for its withdrawal job, entered the pull request's
+    concurrency group last and cancelled the other run's gate. That run was the newest, so its
+    cancelled *decision gate* was the required check and the pull request stayed blocked with
+    everything green and ``po:approved`` set, until someone re-ran it by hand.
+    """
+    text = WORKFLOW.read_text()
+    gate = text[text.index("  gate:\n") :]
+
+    assert not re.search(r"^\s+concurrency:", gate, re.M), "an older run cancels the newest"
+    assert "cancel-in-progress" not in text
+
+
 # --- ADR 0119: a design merges with its build, and a brake on unbuilt ADRs -----------------
 
 
