@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-26), requested by the product owner, who decided point 3 in the
 conversation of 2026-12-26 ("wait for the fix and record the decision"). Built: steps 0 to 2; step 2
-closed both findings of point 3 with SQLite 3.54.1-r2 from Alpine (#PRNUM). Amends ADR 0155 point 6
+closed both findings of point 3 with SQLite 3.54.1-r2 from Alpine (#1327). Amends ADR 0155 point 6
 for the two findings of point 3 only.
 
 ## Context
@@ -67,7 +67,7 @@ needs a decision of its own.
 |---|---|---|---|
 | 0 | ADR proposed, with the exception of point 3 | #1262 | merged |
 | 1 | The app image on `python:3.12-alpine3.25`; the test that no full-text search is used | #1262 | merged |
-| 2 | The two findings closed: the SQLite with the fix pinned, or the decision of 2027-03-26 | #PRNUM | merged |
+| 2 | The two findings closed: the SQLite with the fix pinned, or the decision of 2027-03-26 | #1327 | merged |
 
 ## Consequences
 
