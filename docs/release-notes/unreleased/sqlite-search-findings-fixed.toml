@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "De image van web en worker heeft nu de versie van SQLite met de oplossing voor de twee meldingen in de zoekmodule van SQLite, die OpenPlanner niet gebruikt."
+en = "The image of web and worker now has the version of SQLite that fixes the two findings in the search module of SQLite, which OpenPlanner does not use."

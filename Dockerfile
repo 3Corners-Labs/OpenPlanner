@@ -32,14 +32,14 @@ ARG APP_COMMIT=""
 ARG MIN_UPGRADE_FROM="1.0.0"
 # Alpine's security updates the base tag does not carry yet, pinned: BusyBox
 # (CVE-2026-38753, CVE-2026-38755, CVE-2026-124747), Kerberos (CVE-2026-155441) and SQLite
-# (CVE-2026-119586). SQLite's CVE-2026-154739 and CVE-2026-154740 have no fix yet and wait for
-# it (ADR 0157). A later update removes the pinned version from the mirror; then raise
-# or drop the line.
+# (CVE-2026-119586; from 3.54.1-r2 also CVE-2026-154739 and CVE-2026-154740, the two findings
+# that waited for a fix, ADR 0157). A later update removes the pinned version from the mirror;
+# then raise or drop the line.
 RUN apk add --no-cache \
       busybox=1.38.0-r13 \
       busybox-binsh=1.38.0-r13 \
       krb5-libs=1.22.5-r0 \
-      sqlite-libs=3.54.1-r1 \
+      sqlite-libs=3.54.1-r2 \
       ssl_client=1.38.0-r13
 RUN addgroup -S -g 10001 app \
  && adduser -S -D -H -u 10001 -G app -s /sbin/nologin app

@@ -11,7 +11,7 @@
  */
 import { expect, test } from '@playwright/test';
 
-import { expectNoAxeViolations, tabTo } from '../helpers';
+import { expectNoAxeViolations, tabStop, tabTo } from '../helpers';
 import { chainGate } from '../pages';
 
 const REFUSED = { nl: 'Boeken is tijdelijk niet mogelijk', en: 'Booking is temporarily unavailable' };
@@ -40,7 +40,7 @@ for (const locale of ['nl', 'en'] as const) {
       await expect(grid).toBeVisible();
       await expectNoAxeViolations(page);
       // A free day, its times, and a time: the form comes next, not a refusal.
-      await tabTo(page, grid.locator('.calendar__day[tabindex="0"]'));
+      await tabTo(page, tabStop(grid));
       await page.keyboard.press('Enter');
       await expect(page.locator('#times-heading')).toBeFocused();
       await page.locator('button.time-button').first().click();
