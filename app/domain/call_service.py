@@ -480,13 +480,16 @@ class CallService:
         Returns:
             ``NO_CONNECTION`` when the connection that made it is gone, else ``None``.
         """
-        if booking.trial is None or group.video_host_email is None:
+        if booking.trial is None:
+            return None
+        host = booking.trial.held_by(group.video_host_email)
+        if host is None:
             return None
         chosen = await self._video.for_connection(booking.video_connection)
         if chosen is None:
             return NO_CONNECTION
         booking_id = _id(booking)
-        await chosen.provider.delete_meeting(booking.trial.meeting.id, group.video_host_email)
+        await chosen.provider.delete_meeting(booking.trial.meeting.id, host)
         async with self._uow.locked() as tx:
             await tx.clear_trial_call(booking_id)
         await self._integration.record(booking_id, EventKind.TRIAL_DELETED)

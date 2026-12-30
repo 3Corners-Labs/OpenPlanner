@@ -123,6 +123,17 @@ async def test_the_reset_deletes_only_what_is_stale_at_its_own_address(keyed: Se
     assert [r.url.path for r in seen if r.method == "DELETE"] == ["/v1/webhooks/gone-host"]
 
 
+async def test_the_reset_never_deletes_the_webhooks_of_the_trial_account(keyed: Settings) -> None:
+    """The organisation's trial account is a host too (ADR 0164): its webhooks are not stale."""
+    await _connected(keyed)
+    trial = keyed.model_copy(update={"trial_call_host_email": "weg@voorbeeld.nl"})
+    seen: list[httpx.Request] = []
+
+    await _organisation_webhooks(trial, _args("webhooks-reset", yes=True), _webex(seen))
+
+    assert not [r for r in seen if r.method == "DELETE"]
+
+
 async def test_a_listing_refused_after_the_reset_fails_the_reset(keyed: Settings) -> None:
     await _connected(keyed)
     listings: list[httpx.Request] = []

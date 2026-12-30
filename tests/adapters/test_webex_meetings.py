@@ -620,3 +620,84 @@ async def test_the_reads_log_nothing_of_the_host_or_the_account() -> None:
 
     assert HOST_ADDRESS not in str(logs)
     assert "Ada" not in str(logs)
+
+
+ON_TRIAL_ACCOUNT = replace(
+    REQUEST, join_before_host=True, site_url="trial.webex.com", for_one_guest=True
+)
+
+
+async def test_a_trial_call_on_the_trial_account_asks_for_its_site_and_a_lock_at_the_start() -> (
+    None
+):
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": "t1", "webLink": "https://w/t1", **seen[0]})
+
+    ref = await _meetings(handler).create_meeting(ON_TRIAL_ACCOUNT)
+
+    assert ref.id == "t1"
+    assert seen[0]["siteUrl"] == "trial.webex.com"
+    assert (seen[0]["enableAutomaticLock"], seen[0]["automaticLockMinutes"]) == (True, 0)
+    assert seen[0]["unlockedMeetingJoinSecurity"] == "allowJoin"
+
+
+def test_an_appointment_and_a_trial_call_on_the_groups_host_name_no_site_and_no_lock() -> None:
+    from app.adapters.webex_meetings import meeting_body
+
+    for request in (REQUEST, replace(REQUEST, join_before_host=True)):
+        body = meeting_body(request, NOW)
+        assert body.keys().isdisjoint({"siteUrl", "enableAutomaticLock", "automaticLockMinutes"})
+
+
+@pytest.mark.parametrize(
+    ("stored", "reason"),
+    [
+        ({"enableAutomaticLock": False}, "enableAutomaticLock=false"),
+        ({"automaticLockMinutes": 10}, "automaticLockMinutes=10"),
+        ({"siteUrl": "other.webex.com"}, "siteUrl=other.webex.com"),
+    ],
+)
+async def test_a_trial_call_a_second_guest_could_enter_is_deleted_and_never_given_out(
+    stored: dict[str, Any], reason: str
+) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((request.method, request.url.path))
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(200, json={"id": "t1", "webLink": "https://w/t1", **stored})
+
+    with pytest.raises(IntegrationError, match="trial_not_isolated") as error:
+        await _meetings(handler).create_meeting(ON_TRIAL_ACCOUNT)
+
+    assert error.value.reason == reason
+    assert error.value.retryable is False
+    assert [method for method, _ in calls] == ["POST", "DELETE"]
+
+
+async def test_a_refusal_keeps_its_cause_when_the_clean_up_fails_too() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "DELETE":
+            return httpx.Response(403)
+        return httpx.Response(
+            200, json={"id": "t1", "webLink": "https://w/t1", "enableAutomaticLock": False}
+        )
+
+    with pytest.raises(IntegrationError, match="trial_not_isolated"):
+        await _meetings(handler).create_meeting(ON_TRIAL_ACCOUNT)
+
+
+async def test_a_site_name_has_no_case_and_a_silent_answer_is_told_apart() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"id": "t1", "webLink": "https://w/t1", "siteUrl": "Trial.Webex.com"}
+        )
+
+    probe = await _meetings(handler).probe_meeting(ON_TRIAL_ACCOUNT)
+
+    assert probe.unguarded == {}
+    assert probe.unconfirmed == ("enableAutomaticLock", "automaticLockMinutes")

@@ -23,7 +23,8 @@ deelnemers dezelfde instructie als tekst op de pagina, zoals voorheen.
 ## Wat deelnemers zien
 
 Op de pagina van het proefgesprek staat de video in de taal van de deelnemer, boven de
-apparaatcontrole, met de tekst van de video één klik verderop. De bestanden komen van ons eigen
+apparaatcontrole, met de tekst van de video één klik verderop. Is het proefgesprek een
+Webex-meeting, dan staat de video op de pagina waar de deelnemer het proefgesprek opent. De bestanden komen van ons eigen
 adres: er wordt niets van een andere website geladen en de video stuurt niets naar anderen.
 
 ## Goed om te weten

@@ -35,6 +35,8 @@ FINDING_LABELS: dict[str, str] = {
     "webex.trial_ok": "admin.check.webex.trial_ok",
     "webex.trial_refused": "admin.check.webex.trial_refused",
     "webex.trial_lobby": "admin.check.webex.trial_lobby",
+    "webex.trial_not_isolated": "admin.check.webex.trial_not_isolated",
+    "webex.trial_isolation_unknown": "admin.check.webex.trial_isolation_unknown",
     "webex.trial_left": "admin.check.webex.trial_left",
     "webex.unreachable": "admin.check.webex.unreachable",
     "wxcc.not_configured": "admin.check.wxcc.not_configured",

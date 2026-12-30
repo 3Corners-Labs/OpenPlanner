@@ -54,6 +54,14 @@ bewaart alle onderwerpen samen.
 - **Wachttijd voor de melding bij het proefgesprek** (1 tot 30 minuten, standaard 3): hoe lang na
   het volgen van de link van het proefgesprek de afspraak meldt dat niemand het gesprek is
   binnengekomen. Zie *Verloop* bij de afspraak.
+- **Webex-host voor proefgesprekken** en **Webex-site voor proefgesprekken**: een eigen account, en
+  zo nodig de site daarvan, waarop alle proefgesprekken van de organisatie staan. Gebruik dit als
+  deelnemers bij een afspraak in de lobby moeten wachten, maar bij een proefgesprek direct naar
+  binnen moeten kunnen. Een proefgesprek op dit account gaat op slot zodra de deelnemer binnen is,
+  zodat niemand anders erbij kan; wie wegvalt, opent een nieuw proefgesprek. Kan het account geen
+  proefgesprek maken, dan is er geen: het gaat nooit naar de host van het team. Leeg betekent dat
+  de eigen host van elk team de proefgesprekken maakt. Druk na een wijziging op **Webhooks
+  registreren** en op **Koppeling controleren**.
 - **Wijzigingsverzoeken door een bot (met afspraakcode)** en **Tijd om een wijzigingsverzoek te
   bevestigen** (10 tot 1440 minuten, standaard 60): of een bot van het contactcenter voor een
   beller mag vragen een afspraak te annuleren of te verplaatsen. De beller noemt daarvoor het

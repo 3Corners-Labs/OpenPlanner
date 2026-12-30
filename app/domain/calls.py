@@ -452,6 +452,12 @@ class MeetingRequest:
     host_email: str
     join_before_host: bool = False
     """A trial call (ADR 0071): the participant can enter alone, without the lobby."""
+    site_url: str | None = None
+    """The meeting site to schedule on; ``None`` leaves it to the host's preferred site."""
+    for_one_guest: bool = False
+    """A trial call on the organisation's trial account (ADR 0164): the meeting locks once it
+    starts, so nobody can enter after the participant, and a site that does not keep the lock or
+    the site asked for gets no meeting at all."""
     chat_enabled: bool = True
     """Whether the platform's own chat is on in the meeting. Off for a service that uses the call
     page (ADR 0123 point 8 and step 6b): the chat beside that page is our own, so staff must not

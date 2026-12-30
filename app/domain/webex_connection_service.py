@@ -25,6 +25,7 @@ from app.domain.authorization import Permission, Principal, Scope
 from app.domain.contact_center import Registration
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.ports import Clock, OrganisationWebhooks, UnitOfWork, WebexConnections
+from app.domain.trial_account import TrialAccountOf, no_trial_account
 from app.domain.webex_connection import (
     WEBEX_FIELD,
     GroupLink,
@@ -60,6 +61,8 @@ class WebexConnectionService:
         contact_center: Registers the organisation's contact-center address again, audited and
             remembered by its own service (``ContactCenterConnectionService.register``);
             ``None`` without a connection. Not given: the button leaves the contact center alone.
+        trial_account_of: Each organisation's account for trial calls (ADR 0164), whose
+            meetings need the platform's webhooks too.
     """
 
     def __init__(
@@ -70,6 +73,7 @@ class WebexConnectionService:
         connections: WebexConnections | None,
         webhooks: Callable[[], OrganisationWebhooks | None] = lambda: None,
         contact_center: Callable[[Principal, str], Awaitable[Registration | None]] | None = None,
+        trial_account_of: TrialAccountOf = no_trial_account,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
@@ -78,6 +82,7 @@ class WebexConnectionService:
         self._connections = connections
         self._webhooks = webhooks
         self._contact_center = contact_center
+        self._trial_account_of = trial_account_of
 
     @property
     def available(self) -> bool:
@@ -239,7 +244,7 @@ class WebexConnectionService:
         """Return the host accounts of the organisation's groups with video; no permission asked."""
         async with self._uow.read() as tx:
             groups = await tx.list_groups(Scope(organisations=frozenset({organisation})))
-        return meeting_hosts(s.group for s in groups)
+        return meeting_hosts((s.group for s in groups), self._trial_account_of)
 
     async def register_webhooks(
         self, principal: Principal, organisation: str

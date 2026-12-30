@@ -3,6 +3,7 @@
     view   ─► state of the booking's trial call (read only)
     open   ─► AVAILABLE: schedule the meeting at Webex ─► locked tx: store, count, plan the
               delete job ─► record ``trial_created``; ACTIVE: reuse; anything else: unchanged
+              (ACTIVE on the trial account, asked for ``again``: a new meeting, ADR 0164)
     join   ─► the link of an ACTIVE trial call, recorded as ``trial_joined``
     enter  ─► for a service that uses the call page (ADR 0136): the test call has no meeting;
               opening it in our page is recorded once as ``trial_joined`` (detail ``own_page``)
@@ -13,7 +14,7 @@ failure at Webex is recorded on the booking's timeline with Webex's reason and s
 participant as "not possible now"; it does not count as a trial call.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from app.domain.booking import Booking, TrialCall
@@ -36,9 +37,11 @@ from app.domain.ports import (
 from app.domain.scheduling import Group
 from app.domain.service_flows import FlowRevision
 from app.domain.tokens import hash_token, token_matches
+from app.domain.trial_account import TrialAccountOf, no_trial_account
 from app.domain.trial_call import (
     CLEANUP_DELAY,
     TrialState,
+    can_start_again,
     page_test_state,
     trial_request,
     trial_state,
@@ -55,7 +58,9 @@ class TrialView:
     says that the booking's service uses the call page of our own (ADR 0136): its test call
     runs in this browser and has no meeting, so ``expires_at`` and ``calls_left`` do not apply
     and its button leads to the call page. ``flow`` is the booking's flow revision, for the
-    choices of the call it carries (ADR 0123 step 12).
+    choices of the call it carries (ADR 0123 step 12). ``separate`` says that the trial call is
+    held on the organisation's trial account and not where the appointment is (ADR 0164);
+    ``can_start_again`` that the open one may be replaced by a new one.
     """
 
     group: Group
@@ -66,6 +71,8 @@ class TrialView:
     failed: bool = False
     call_page: bool = False
     flow: FlowRevision | None = None
+    separate: bool = False
+    can_start_again: bool = False
 
 
 class TrialCallService:
@@ -81,6 +88,8 @@ class TrialCallService:
         organisation_video: Each organisation's own meetings (ADR 0131): the trial call goes
             through the booking's connection while it has a meeting, else the choice for a new
             one (``VideoChoice.for_booking``).
+        account_of: Each organisation's trial account (ADR 0164); without it, none has one and
+            a trial call is held by the group's own host.
     """
 
     def __init__(
@@ -91,12 +100,14 @@ class TrialCallService:
         clock: Clock,
         uses_page: UsesCallPage | None = None,
         organisation_video: OrganisationVideo | None = None,
+        account_of: TrialAccountOf = no_trial_account,
     ) -> None:
         """Store the collaborators."""
         self._uses_page = uses_page or never_call_page
         self._uow = uow
         self._video = VideoChoice(video, organisation_video)
         self._integration = integration
+        self._account_of = account_of
         self._clock = clock
 
     async def view(self, management_token: str | PublicRef) -> TrialView:
@@ -109,8 +120,10 @@ class TrialCallService:
             booking, group, flow = await self._load(tx, management_token)
         return self._view(booking, group, flow, can_open=await self._can_open(booking, group, flow))
 
-    async def open(self, management_token: str | PublicRef) -> TrialView:
+    async def open(self, management_token: str | PublicRef, *, again: bool = False) -> TrialView:
         """Open a trial call when the booking may have one, else return its state unchanged.
+
+        ``again`` replaces the open one where that is allowed (``can_start_again``).
 
         A service that uses the call page makes no meeting (ADR 0136): there is nothing to open.
 
@@ -120,35 +133,31 @@ class TrialCallService:
         async with self._uow.read() as tx:
             booking, group, flow = await self._load(tx, management_token)
         view = self._view(booking, group, flow)
-        if view.state is not TrialState.AVAILABLE or view.call_page:
+        restart = again and view.can_start_again
+        if view.call_page or not (view.state is TrialState.AVAILABLE or restart):
             return view
         chosen = await self._video.for_booking(booking, group.organisation_id)
         if chosen is None:  # no connection can make it
             return self._view(booking, group, flow, can_open=False)
         now = self._clock.now()
-        request = trial_request(group, now)
+        account = self._account_of(group.organisation_id)
+        request = trial_request(group, now, account)
         try:
             meeting = await chosen.provider.create_meeting(request)
         except IntegrationError as error:
             await self._integration.record(
                 _id(booking), EventKind.TRIAL_FAILED, detail=error.code, message=error.reason
             )
-            return TrialView(
-                group,
-                booking,
-                TrialState.AVAILABLE,
-                calls_left=view.calls_left,
-                failed=True,
-                call_page=view.call_page,
-                flow=flow,
-            )
-        trial = TrialCall(meeting, request.end)
+            return replace(view, failed=True)
+        trial = TrialCall(meeting, request.end, account.host_email if account else None)
         replaced: TrialCall | None = None
         async with self._uow.locked() as tx:
             current, _, _ = await self._load(tx, management_token)
-            if trial_state(current, group, now) is not TrialState.AVAILABLE or not joins(
-                current, chosen.connection
-            ):
+            # A restart replaces the very call the participant saw, never one opened meanwhile.
+            may_store = trial_state(current, group, now) is TrialState.AVAILABLE or (
+                restart and current.trial == booking.trial and can_start_again(current, group, now)
+            )
+            if not may_store or not joins(current, chosen.connection):
                 stored = False
             else:
                 replaced = current.trial
@@ -166,11 +175,12 @@ class TrialCallService:
                 )
                 stored = True
         if not stored:
-            await chosen.delete_quietly(meeting.id, group.video_host_email)
+            await chosen.delete_quietly(meeting.id, request.host_email)
         else:
             if replaced is not None:  # its cleanup job no longer finds it: remove it here
                 # The booking had a meeting, so ``chosen`` is the connection that made it.
-                await chosen.delete_quietly(replaced.meeting.id, group.video_host_email)
+                host = replaced.held_by(group.video_host_email)
+                await chosen.delete_quietly(replaced.meeting.id, host)
             await self._integration.record(_id(booking), EventKind.TRIAL_CREATED)
         async with self._uow.read() as tx:
             booking, group, flow = await self._load(tx, management_token)
@@ -242,7 +252,21 @@ class TrialCallService:
             state = TrialState.OFF
         expires = booking.trial.expires_at if booking.trial and state is TrialState.ACTIVE else None
         left = max(0, group.trial_calls_per_booking - booking.trial_count)
-        return TrialView(group, booking, state, expires, left, flow=flow)
+        separate = (
+            booking.trial.host_email is not None
+            if booking.trial and state is TrialState.ACTIVE
+            else self._account_of(group.organisation_id) is not None
+        )
+        return TrialView(
+            group,
+            booking,
+            state,
+            expires,
+            left,
+            flow=flow,
+            separate=separate,
+            can_start_again=can_start_again(booking, group, self._clock.now()),
+        )
 
     async def _load(
         self, tx: Transaction, management_token: str | PublicRef

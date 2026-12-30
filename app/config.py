@@ -41,6 +41,7 @@ from app.domain.source_networks import MAX_WEBHOOK_NETWORKS, valid_source_networ
 from app.domain.staff_directory import ADMIN_URL_PATTERN
 from app.domain.system_log import EventRetention
 from app.domain.tenancy import OPEN_STEPS, TenancyMode, hosting_allows_shared
+from app.domain.trial_account import valid_trial_host, valid_trial_site
 from app.domain.update_policy import valid_line, valid_window
 from app.domain.updates import valid_release
 from app.domain.user_names import DEFAULT_SUFFIX, valid_suffix
@@ -547,6 +548,10 @@ class Settings(BaseSettings):
     # ADR 0136: how long the echo test of the test call records the microphone, in seconds
     # (class D, organisation).
     test_call_echo_seconds: int = Field(default=5, ge=3, le=10)
+    # ADR 0164: the account and the site that hold the trial calls, apart from the appointments
+    # (class D, organisation). Empty: the group's own host.
+    trial_call_host_email: str | None = None
+    trial_call_site: str | None = None
     # Minutes after an appointment's end that its join page, call page and guest token still
     # open the call (class D, organisation; a direct call keeps ``JOIN_CLOSES_AFTER``).
     join_closes_after_minutes: int = Field(default=5, ge=0, le=JOIN_CLOSES_AFTER_MINUTES)
@@ -1054,6 +1059,20 @@ class Settings(BaseSettings):
             raise ValueError(
                 "PRIVACY_STATEMENT_URL must be empty or an https address of a host name, at "
                 "most 2,048 characters"
+            )
+        return value
+
+    @field_validator("trial_call_host_email", "trial_call_site")
+    @classmethod
+    def _valid_trial_account(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """Refuse a trial account or site of another shape (ADR 0164); empty is ``None``."""
+        if not value:
+            return None
+        host = info.field_name == "trial_call_host_email"
+        if not (valid_trial_host if host else valid_trial_site)(value):
+            raise ValueError(
+                "TRIAL_CALL_HOST_EMAIL must be an email address and TRIAL_CALL_SITE a site's host "
+                "name such as trial.webex.com"
             )
         return value
 

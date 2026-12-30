@@ -1678,6 +1678,31 @@ site change, run the check and then open a trial call yourself from a test booki
 open without the lobby, ask for camera and microphone, and be gone from the host's Webex
 calendar a few minutes after it closes.
 
+**Trial calls on an account of their own (ADR 0164).** A site that keeps the lobby on appointments
+cannot let participants in before the host on a trial call. Give the trial calls their own
+account:
+
+1. Create a licensed host account used for nothing else, on a meeting site where Control Hub
+   allows entry before the host and guests without an account.
+2. Make sure that site lets a meeting lock as soon as it starts, and that the Service App which
+   makes the organisation's meetings is authorised for the Webex organisation of that site.
+3. In the organisation's settings, fill in *Webex host for trial calls* and, when the account has
+   more than one site, *Webex site for trial calls* (a host name such as `trial.webex.com`).
+4. Register the webhooks again (`register-webhooks`, or the organisation's own button), so the
+   appointment shows whether the participant got in.
+5. Run **Koppeling controleren** on a group. `webex.trial_not_isolated` means that the site did
+   not keep the lock or the site: no trial call is given out until it does.
+   `webex.trial_isolation_unknown` means that Webex does not say: step 6 then decides.
+6. Try it as a participant, not signed in to Webex: open a trial call from a test booking, then
+   open the same link in a second browser. The second visitor must not get in.
+
+A trial call that the account cannot hold is refused; it never moves to the group's own host. The
+appointments' meetings and their lobby are not touched by these settings.
+
+**A video in the lobby of the appointment.** Webex can show the waiting participant a video of the
+organisation. It is set at Webex, per host account, not in OpenPlanner. Check on the devices your
+participants use whether it plays and whether they hear it.
+
 ### 3. WxCC work items (Control Hub)
 
 Work Items is in beta; the organisation must be enabled by Cisco. The contact-center

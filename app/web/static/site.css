@@ -1116,3 +1116,25 @@ a.calendar__day:focus-visible {
 .contact-block__hours {
   color: var(--booking-color-text-muted);
 }
+
+/* The organisation's instruction video of the trial call (ADR 0136 step 2, ADR 0164). */
+.call-instruction {
+  margin-block-end: var(--booking-space-l);
+}
+
+.call-instruction video {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
+  border-radius: var(--booking-radius);
+}
+
+.call-instruction__text {
+  max-width: 40rem;
+  margin-block-start: var(--booking-space-l);
+}
+
+.call-instruction__text summary {
+  cursor: pointer;
+}

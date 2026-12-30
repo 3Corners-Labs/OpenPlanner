@@ -2,7 +2,7 @@
 
 A page's ``Content-Security-Policy`` and ``Permissions-Policy`` are built here from one base
 mapping of directives, so each kind of page is the one before it with something added and never
-a second written-out string. ``PageKind`` names the two kinds every page may choose (ADR 0118);
+a second written-out string. ``PageKind`` names the kinds every page may choose (ADR 0118);
 the call page's policy (ADR 0123 point 4) is not a kind: it has no name a caller can pass, and
 only ``app.web.templates.render_call_page`` and its participant sibling apply it
 (``tests/web/test_page_kinds.py`` checks by syntax tree which modules may even name it).
@@ -55,6 +55,11 @@ _CALL: dict[str, tuple[str, ...]] = {
 """The scripted policy with ``connect-src`` extended and ``media-src`` and ``worker-src`` named."""
 
 
+_VIDEO: dict[str, tuple[str, ...]] = {**_SCRIPTED, "media-src": SELF}
+"""The scripted policy for a page that shows the organisation's own video (ADR 0164): a file of
+our own origin, never one of another host."""
+
+
 def content_security_policy(directives: Mapping[str, tuple[str, ...]]) -> str:
     """Return the header value for ``directives``, in their order."""
     return "; ".join(" ".join((name, *sources)) for name, sources in directives.items())
@@ -69,6 +74,8 @@ HTML_CSP = content_security_policy(_DOCUMENT)
 """The policy of a page without scripts."""
 SCRIPT_CSP = content_security_policy(_SCRIPTED)
 """The policy of a participant or admin page with its own scripts."""
+VIDEO_CSP = content_security_policy(_VIDEO)
+"""The policy of a scripted page with a video of the organisation's own."""
 CALL_CSP = content_security_policy(_CALL)
 """The call page's policy: ``SCRIPT_CSP`` plus the call's hosts, no ``unsafe-`` token."""
 
@@ -116,11 +123,13 @@ class PageKind(StrEnum):
 
     DOCUMENT = "document"
     SCRIPTED = "scripted"
+    VIDEO = "video"
 
 
 POLICIES: dict[PageKind, Policy] = {
     PageKind.DOCUMENT: Policy(HTML_CSP, DEFAULT_PERMISSIONS_POLICY),
     PageKind.SCRIPTED: Policy(SCRIPT_CSP, DEFAULT_PERMISSIONS_POLICY),
+    PageKind.VIDEO: Policy(VIDEO_CSP, DEFAULT_PERMISSIONS_POLICY),
 }
 """The policy of each kind of page."""
 

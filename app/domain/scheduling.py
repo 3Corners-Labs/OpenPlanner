@@ -206,6 +206,11 @@ class PhoneMode(StrEnum):
     REQUIRED = "required"
 
 
+def valid_host_account(value: str) -> bool:
+    """Whether ``value`` has the shape of a meeting host's account, an email address."""
+    return len(value) <= MAX_EMAIL_LENGTH and _EMAIL.fullmatch(value) is not None
+
+
 @dataclass(frozen=True)
 class Organisation:
     """A client organisation; owns groups, branding and integration settings.
@@ -392,7 +397,7 @@ class Group:
             raise _invalid("reschedule_auto_delay_minutes")
         if not 1 <= self.reschedule_auto_max_bookings <= MAX_RESCHEDULE_AUTO_MAX_BOOKINGS:
             raise _invalid("reschedule_auto_max_bookings")
-        if self.video_host_email is not None and not _EMAIL.fullmatch(self.video_host_email):
+        if self.video_host_email is not None and not valid_host_account(self.video_host_email):
             raise _invalid("video_host_email")
         room = self.fallback_space_room_id
         if room is not None and not ROOM_ID.fullmatch(room):

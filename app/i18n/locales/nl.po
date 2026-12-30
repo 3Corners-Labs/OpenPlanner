@@ -1241,7 +1241,7 @@ msgid "admin.field.trial_call_enabled"
 msgstr "Proefgesprek voor de deelnemer"
 
 msgid "admin.field.trial_call_enabled_hint"
-msgstr "Ja: de deelnemer kan vooraf in een echte Webex-meeting uitproberen of camera, microfoon en luidsprekers werken. De meeting is van de Webex-host van deze dienst; er komt niemand van het team in. Alleen met een Webex-host."
+msgstr "Ja: de deelnemer kan vooraf in een echte Webex-meeting uitproberen of camera, microfoon en luidsprekers werken. De meeting is van de Webex-host van deze dienst, of van het account voor proefgesprekken van uw organisatie; er komt niemand van het team in. Alleen met een Webex-host."
 
 msgid "admin.field.join_client"
 msgstr "Hoe de deelnemer in het gesprek komt"
@@ -17571,6 +17571,30 @@ msgstr "Terug, niets annuleren"
 
 msgid "admin.done.cancelled_some"
 msgstr "Geannuleerde afspraken: {count}. De andere gekozen afspraken zijn niet geannuleerd: ze waren intussen gewijzigd of bevestigd, beginnen te snel, of het systeem was te druk. Kijk de lijst nog eens na."
+
+msgid "trial.separate.intro"
+msgstr "Met een proefgesprek ziet u vooraf of het videogesprek bij u werkt. Het is een echte Webex-vergadering, apart van uw afspraak. U kunt controleren:"
+
+msgid "trial.again_hint"
+msgstr "Het proefgesprek gaat op slot zodra u binnen bent, zodat niemand anders erbij kan. Bent u eruit gegaan of weggevallen? Open dan een nieuw proefgesprek."
+
+msgid "trial.again"
+msgstr "Nieuw proefgesprek openen"
+
+msgid "trial.once"
+msgstr "Het proefgesprek gaat op slot zodra u binnen bent, zodat niemand anders erbij kan. Gaat u eruit, dan kunt u niet meer terug. Dit is het laatste proefgesprek voor deze afspraak."
+
+msgid "admin.check.webex.trial_not_isolated"
+msgstr "Webex nam een proefgesprek-meeting voor host {host} aan, maar bewaarde het slot of de site niet ({stored}). Een tweede deelnemer zou dan binnen kunnen komen. OpenPlanner geeft daarom geen proefgesprek uit. Laat de beheerder van de Webex-site toestaan dat meetings direct na de start op slot gaan, en controleer de site van het proefgesprek bij de instellingen van de organisatie."
+
+msgid "settings.field.trial_call_host_email.label"
+msgstr "Webex-host voor proefgesprekken (e-mailadres van een eigen account; leeg: de host van het team)"
+
+msgid "settings.field.trial_call_site.label"
+msgstr "Webex-site voor proefgesprekken (bijvoorbeeld proef.webex.com; leeg: de voorkeurssite van dat account)"
+
+msgid "admin.check.webex.trial_isolation_unknown"
+msgstr "Webex nam een proefgesprek-meeting voor host {host} aan, maar zegt niet of deze opties zijn bewaard: {stored}. Controleer het zelf: open een proefgesprek vanuit een testafspraak en open dezelfde link in een tweede browser. De tweede bezoeker mag niet binnenkomen."
 
 msgid "admin.alerts.source.protection_weakened"
 msgstr "Een meldingsadres of logbestemming is weggehaald of gewijzigd"

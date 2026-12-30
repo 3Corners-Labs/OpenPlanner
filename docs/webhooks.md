@@ -761,7 +761,8 @@ verified body. Keys are kept 30 days and only for OpenPlanner's own meetings. Th
 stored: only counts, whether a host/cohost joined, and times (ADR 0010).
 
 **The trial call's meeting (ADR 0071, 0076).** A booking's trial call is a meeting of its own
-with the same host, so its events arrive on the same webhooks. They are matched on the booking's
+with the same host, so its events arrive on the same webhooks. With a trial account (ADR 0164)
+the host is that account, which gets its own set of webhooks next to the groups' hosts. They are matched on the booking's
 open trial meeting and recorded as `trial_entered` (someone joined; detail `host` when a host or
 cohost did, which nobody from the team should be) and `trial_left`, never as participants of the
 appointment: the appointment's call status stays untouched. The trial meeting's `started` and

@@ -340,6 +340,21 @@ async def test_the_trial_meeting_is_deleted_and_forgotten(setup: Setup) -> None:
     assert setup.events(bid)[-1] is EventKind.TRIAL_DELETED
 
 
+async def test_a_trial_call_on_the_trial_account_is_deleted_there(setup: Setup) -> None:
+    """The booking remembers the account, whatever the setting says by now (ADR 0164)."""
+    from app.domain.booking import MeetingRef, TrialCall
+
+    bid = await setup.booking()
+    trial = TrialCall(MeetingRef("trial-1", "https://x/1"), NOW, "trial@example.nl")
+    async with setup.uow.locked() as tx:
+        await tx.save_trial_call(bid, trial, connection=None)
+
+    await setup.runner(FakeQueue([job(bid, JobType.DELETE_TRIAL_CALL, pinned=None)])).run_due()
+
+    assert setup.video.deleted == [("trial-1", "trial@example.nl")]
+    assert setup.uow.state.bookings[bid].trial is None
+
+
 async def test_deleting_a_trial_meeting_that_is_not_there_does_nothing(setup: Setup) -> None:
     bid = await setup.booking()
 
