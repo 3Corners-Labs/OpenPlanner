@@ -5,8 +5,8 @@ change through at once, as it did.
 
 Downgrade drops the table: a change that waited is proposed again.
 
-Revision ID: 0138
-Revises: 0137
+Revision ID: 0139
+Revises: 0138
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0138"
-down_revision: str | None = "0137"
+revision: str = "0139"
+down_revision: str | None = "0138"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

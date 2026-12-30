@@ -215,6 +215,6 @@ follows the setting.
   So an installation chooses once the update has proven itself (runbook).
 - With one administrator and no message that arrives, repairing the mail server waits too. A recipient
   on another channel does not wait, and the host repairs it at once (runbook).
-- Step 4 adds the table `held_changes` (migration 0138). No new dependency.
+- Step 4 adds the table `held_changes` (migration 0139). No new dependency.
 - Step 2 adds three nullable columns to `alert_targets` (migration 0137). They are state: a
   configuration document does not carry them, so an address it adds must confirm. No new dependency.
