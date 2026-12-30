@@ -3274,6 +3274,27 @@ REGISTRY: tuple[SettingSpec, ...] = (
         maximum=10,
     ),
     S(
+        "trial_call_host_email",
+        K.STRING,
+        None,
+        _D,
+        T.DISPLAY,
+        "The licensed host account that holds the trial calls, apart from the appointments, on a "
+        "site where participants may enter before the host (ADR 0164). Empty: each group's own "
+        "host holds them.",
+        optional=True,
+    ),
+    S(
+        "trial_call_site",
+        K.STRING,
+        None,
+        _D,
+        T.DISPLAY,
+        "The meeting site of TRIAL_CALL_HOST_EMAIL, a host name such as `trial.webex.com` "
+        "(ADR 0164). Empty: the account's preferred site.",
+        optional=True,
+    ),
+    S(
         "join_closes_after_minutes",
         K.INT,
         5,

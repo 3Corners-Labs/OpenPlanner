@@ -423,6 +423,16 @@ async def _groups(settings: Settings) -> list[Group]:
         await engine.dispose()
 
 
+async def _meeting_hosts(settings: Settings) -> tuple[str, ...]:
+    """Return every host account whose meetings need webhooks, the trial accounts included."""
+    engine = engine_for(settings)
+    try:
+        live = await _live_settings(settings, SqlUnitOfWork(engine), SystemClock())
+    finally:
+        await engine.dispose()
+    return meeting_hosts(await _groups(settings), live.trial_account)
+
+
 @asynccontextmanager
 async def _reports(settings: Settings) -> AsyncIterator[ReportStore]:
     """Yield the store of check reports the admin portal shows."""
@@ -469,7 +479,7 @@ async def _register_webhooks(
             targets.webex_base_url,
             targets.webex_target,
             targets.webex_secret,
-            hosts=meeting_hosts(await _groups(settings)),
+            hosts=await _meeting_hosts(settings),
         )
         target, wxcc_base, wxcc_secret = (
             targets.wxcc_target,
@@ -1087,7 +1097,7 @@ async def _listing(
     async with _reports(settings) as reports:
         return await check_registrations(
             installation_side(targets, client),
-            meeting_hosts(await _groups(settings)),
+            await _meeting_hosts(settings),
             reports,
             SystemClock().now(),
         )
@@ -1123,7 +1133,10 @@ async def _organisation_webhooks(
             built = build_integrations(
                 settings, engine, http, SystemClock(), provider_http=provider
             )
-            return await organisation_command(engine, built.organisation_webhooks, args)
+            live = await _live_settings(settings, SqlUnitOfWork(engine), SystemClock())
+            return await organisation_command(
+                engine, built.organisation_webhooks, args, live.trial_account
+            )
     finally:
         await engine.dispose()
 
@@ -1150,7 +1163,7 @@ async def _webhooks_reset(
         async with _reports(settings) as reports:
             lines, ok = await reset_stale(
                 side,
-                meeting_hosts(await _groups(settings)),
+                await _meeting_hosts(settings),
                 reports,
                 SystemClock().now(),
                 confirmed=confirmed,

@@ -12,7 +12,7 @@
 {% endif %}
 {% if state == "available" or state == "active" %}
 {#- For a service that uses the call page (ADR 0136) the test call runs on it, with no meeting, in words that never name the video platform. -#}
-<p>{{ _("trial.page.intro" if call_page else "trial.intro") }}</p>
+<p>{{ _("trial.page.intro" if call_page else "trial.separate.intro" if separate else "trial.intro") }}</p>
 <ul>
   <li>{{ _("trial.check.camera") }}</li>
   <li>{{ _("trial.check.microphone") }}</li>
@@ -22,6 +22,7 @@
 <p>{{ _("trial.page.alone" if call_page else "trial.alone") }}</p>
 <p>{{ _("trial.page.browser" if call_page else "trial.browser_choice" if redirect == "choice" else "trial.browser") }}</p>
 {% endif %}
+{% include "_instruction.html" %}
 {% if state == "available" and call_page %}
 <p><a class="button button--large" href="/b/m/{{ ref }}/test/call">{{ _("trial.page.open") }}</a></p>
 {% elif state == "available" %}
@@ -33,6 +34,15 @@
 {% elif state == "active" %}
 <div class="notice notice--success" role="status"><p>{{ _("trial.active", time=closes_at) }}</p></div>
 <p><a class="button button--large" href="/b/m/{{ ref }}/test/{{ 'call' if call_page else 'go' }}">{{ _("trial.join") }}</a></p>
+{% if can_start_again %}
+<form method="post" action="/b/m/{{ ref }}/test">
+  <input type="hidden" name="again" value="true">
+  <p>{{ _("trial.again_hint") }}</p>
+  <p><button type="submit" class="button button--secondary">{{ _("trial.again") }}</button></p>
+</form>
+{% elif separate %}
+<p>{{ _("trial.once") }}</p>
+{% endif %}
 <p>{{ _("trial.calls_left", count=calls_left) }}</p>
 {% elif state == "limit_reached" %}
 <div class="notice"><p>{{ _("trial.limit") }}</p></div>

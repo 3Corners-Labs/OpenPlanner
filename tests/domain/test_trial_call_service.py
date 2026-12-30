@@ -12,9 +12,11 @@ from app.domain.calls import EventKind
 from app.domain.errors import DomainError
 from app.domain.integration import IntegrationService
 from app.domain.job_plan import JobType
+from app.domain.participant_links import PublicRef
 from app.domain.ports import IntegrationError
 from app.domain.scheduling import JoinClient, ScheduleRule
 from app.domain.services import BookingService
+from app.domain.trial_account import TrialAccount
 from app.domain.trial_call import TrialState
 from app.domain.trial_call_service import TrialCallService
 from tests.fakes.clock import FixedClock
@@ -426,3 +428,108 @@ async def test_a_trial_call_that_raced_a_meeting_of_the_other_connection_is_not_
     assert stored.trial is None
     assert stored.video_connection is None
     assert mine.deleted == [("meeting-1", HOST)]
+
+
+TRIAL_HOST = "trial@example.nl"
+ACCOUNT = TrialAccount(TRIAL_HOST, "trial.webex.com")
+
+
+async def _separate(account: TrialAccount | None = ACCOUNT, **group: object) -> Setup:
+    """A booking of an organisation that holds its trial calls on an account of their own."""
+    found = await Setup(**group).booked()
+    found.service = TrialCallService(
+        found.uow, found.video, found.integration, found.clock, account_of=lambda _: account
+    )
+    return found
+
+
+async def test_the_trial_account_holds_the_trial_call_on_its_own_site_for_one_guest() -> None:
+    setup = await _separate()
+
+    view = await setup.service.open(setup.token)
+
+    request = setup.video.created[0]
+    assert (request.host_email, request.site_url) == (TRIAL_HOST, "trial.webex.com")
+    assert request.join_before_host is True
+    assert request.for_one_guest is True
+    assert view.separate is True
+    trial = setup.uow.state.bookings[setup.booking_id].trial
+    assert trial is not None
+    assert trial.host_email == TRIAL_HOST
+
+
+async def test_without_the_account_the_trial_call_stays_as_it_was(setup: Setup) -> None:
+    view = await setup.service.open(setup.token)
+
+    request = setup.video.created[0]
+    assert (request.host_email, request.site_url, request.for_one_guest) == (HOST, None, False)
+    assert (view.separate, view.can_start_again) == (False, False)
+
+
+async def test_a_refusal_of_the_trial_account_never_falls_back_to_the_groups_host() -> None:
+    setup = await _separate()
+    setup.video.error = IntegrationError("trial_not_isolated", retryable=False)
+
+    view = await setup.service.open(setup.token)
+
+    assert view.failed is True
+    assert setup.video.created == []
+    assert setup.uow.state.bookings[setup.booking_id].trial is None
+
+
+async def test_two_bookings_never_share_a_trial_meeting() -> None:
+    setup = await _separate()
+    await setup.service.open(setup.token)
+    first = setup.uow.state.bookings[setup.booking_id]
+    other = replace(first, id=99, trial=None, trial_count=0, token_hash="other", public_ref="other")
+    setup.uow.state.bookings[99] = other
+
+    await setup.service.open(PublicRef("other"))
+
+    second = setup.uow.state.bookings[99].trial
+    assert first.trial is not None
+    assert second is not None
+    assert second.meeting.id != first.trial.meeting.id
+    assert second.meeting.link != first.trial.meeting.link
+
+
+async def test_a_participant_who_dropped_out_opens_a_new_trial_call_until_the_limit() -> None:
+    setup = await _separate(trial_calls_per_booking=2)
+    first = await setup.service.open(setup.token)
+    assert first.can_start_again is True
+
+    reused = await setup.service.open(setup.token)  # a reload or a double click makes none
+    assert len(setup.video.created) == 1
+    assert reused.state is TrialState.ACTIVE
+
+    second = await setup.service.open(setup.token, again=True)
+    assert len(setup.video.created) == 2
+    assert setup.video.deleted == [("meeting-1", TRIAL_HOST)]
+    assert (second.calls_left, second.can_start_again) == (0, False)
+
+    await setup.service.open(setup.token, again=True)
+    assert len(setup.video.created) == 2
+
+
+async def test_a_trial_call_on_the_groups_host_is_never_replaced(setup: Setup) -> None:
+    await setup.service.open(setup.token)
+    await setup.service.open(setup.token, again=True)
+
+    assert len(setup.video.created) == 1
+
+
+async def test_two_requests_for_a_new_trial_call_keep_the_first() -> None:
+    setup = await _separate()
+    await setup.service.open(setup.token)
+
+    async def meanwhile() -> None:
+        await setup.service.open(setup.token, again=True)
+
+    setup.video.before_create = meanwhile
+    await setup.service.open(setup.token, again=True)
+
+    stored = setup.uow.state.bookings[setup.booking_id]
+    assert stored.trial is not None
+    assert stored.trial.meeting.id == "meeting-2"
+    assert stored.trial_count == 2
+    assert setup.video.deleted == [("meeting-1", TRIAL_HOST), ("meeting-3", TRIAL_HOST)]

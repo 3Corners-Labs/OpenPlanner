@@ -449,7 +449,9 @@ participant gets into the call*):
   organisation's setting *Length of the recording of the echo test*.
 - **Through Webex's own page:** a real Webex meeting, on the same Webex site as the call itself.
   It only works with a **Webex host**. The trial call uses the host's Webex site, which must allow
-  participants to enter before the host. **Check the integration** shows whether it does.
+  participants to enter before the host. **Check the integration** shows whether it does. When your
+  organisation has a separate account for trial calls (the organisation's setting *Webex host for
+  trial calls*), they are held there and the lobby of the appointments stays as it is.
 
 <!-- field: trial_call_minutes -->
 ### Trial call stays open (minutes)

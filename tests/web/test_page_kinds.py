@@ -62,11 +62,13 @@ def _directives(policy: str) -> dict[str, list[str]]:
     return {part[0]: part[1:] for part in parts}
 
 
-def test_the_kinds_are_two_and_each_has_a_policy() -> None:
-    assert {kind.value for kind in PageKind} == {"document", "scripted"}
+def test_the_kinds_are_a_closed_list_and_each_has_a_policy() -> None:
+    assert {kind.value for kind in PageKind} == {"document", "scripted", "video"}
     assert set(POLICIES) == set(PageKind)
     assert POLICIES[PageKind.DOCUMENT].csp == HTML_CSP
     assert POLICIES[PageKind.SCRIPTED].csp == SCRIPT_CSP
+    assert POLICIES[PageKind.VIDEO].csp == f"{SCRIPT_CSP}; media-src 'self'"
+    assert POLICIES[PageKind.VIDEO].permissions == DEFAULT_PERMISSIONS_POLICY
     with pytest.raises(ValueError, match="call"):
         PageKind("call")
 

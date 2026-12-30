@@ -5,6 +5,7 @@ from pydantic import SecretStr
 
 from app.adapters.webhook_checks import WebhookTargets, webhook_targets
 from app.config import Settings
+from app.domain.trial_account import no_trial_account
 from app.domain.webex_connection import meeting_hosts
 from tests.support.domain import make_group
 
@@ -59,7 +60,7 @@ def test_the_hosts_are_one_per_account_and_skip_groups_without_one() -> None:
         make_group(id=3, slug="c", video_host_email="host@example.nl"),
     ]
 
-    assert meeting_hosts(groups) == ("host@example.nl",)
+    assert meeting_hosts(groups, no_trial_account) == ("host@example.nl",)
 
 
 @pytest.mark.parametrize(

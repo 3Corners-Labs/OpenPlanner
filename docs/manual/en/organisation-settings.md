@@ -51,6 +51,13 @@ page* at the top jumps to a topic; one *Save* button saves all topics together.
 - **Wait before flagging the trial call** (1 to 30 minutes, default 3): how long after the
   participant followed the trial call's link the booking says that nobody entered the call. See
   *Timeline* on the booking.
+- **Webex host for trial calls** and **Webex site for trial calls**: a separate account, and its
+  site when needed, that holds all trial calls of the organisation. Use it when participants must
+  wait in the lobby for an appointment but must get straight into a trial call. A trial call on
+  this account locks once the participant is in, so nobody else can join; who drops out opens a
+  new one. When the account cannot make a trial call there is none: it never moves to the team's
+  own host. Empty means that each team's own host makes the trial calls. After a change, use
+  **Register webhooks** and **Check integration**.
 - **Change requests by a bot (with appointment code)** and **Time to confirm a change request**
   (10 to 1440 minutes, default 60): whether a contact-center bot may ask, for a caller, to
   cancel or move an appointment. The caller gives the phone number and the eight-digit

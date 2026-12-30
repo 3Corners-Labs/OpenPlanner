@@ -253,6 +253,7 @@ async def run_with(
             ),
             uses_page=uses_page,
             session_days=lambda: live.settings.contact_center_check_session_days,
+            trial_account_of=live.trial_account,
         )
         # ADR 0065 step 2: the automatic group check, with the checker of this wiring.
         watch = IntegrationWatch(

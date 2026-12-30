@@ -48,6 +48,7 @@ from app.domain.platform_settings import (
 from app.domain.ports import Clock
 from app.domain.retention_limits import RetentionLimits
 from app.domain.settings_registry import REGISTRY, SettingClass
+from app.domain.trial_account import TrialAccount, trial_account
 
 log = structlog.get_logger()
 
@@ -149,6 +150,10 @@ class LiveSettings:
                 self.settings if combined.cross_field_problem() else combined
             )
         return self._by_organisation[key]
+
+    def trial_account(self, organisation_id: int) -> TrialAccount | None:
+        """Return the account one organisation holds its trial calls on (ADR 0164), if any."""
+        return trial_account(self.for_organisation(organisation_id))
 
     def retention_limits(self, organisation_id: int) -> RetentionLimits:
         """Return one organisation's limits on keeping personal data (ADR 0102 and 0149)."""

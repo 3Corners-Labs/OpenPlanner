@@ -183,6 +183,7 @@ from app.domain.system_log import SystemLog
 from app.domain.tls import public_address
 from app.domain.tls_check import CertificateStatus, TlsWatch
 from app.domain.tls_source import CertificateSourceService
+from app.domain.trial_account import TrialAccount
 from app.domain.trial_call_service import TrialCallService
 from app.domain.usage_api_service import UsageApiLimits, UsageApiService
 from app.domain.usage_export_service import UsageExportService
@@ -489,6 +490,7 @@ def create_app(
                 uses_page=uses_page,
                 provider_http=provider_http,
                 session_days=lambda: live().contact_center_check_session_days,
+                trial_account_of=trial_account_of,
             )
             app.state.integrations = wired
             app.state.call_service = CallService(
@@ -510,6 +512,7 @@ def create_app(
                 clock,
                 uses_page,
                 wired.organisations,
+                trial_account_of,
             )
             # ADR 0123 point 6: the call page's guest token; rebuilt with the video provider.
             app.state.call_token_service = CallTokenService(
@@ -532,6 +535,11 @@ def create_app(
             )
             # Explicit adapters (tests) are never rebuilt.
             app.state.webex_fingerprint = None if integrations else webex_fingerprint(current)
+
+        def trial_account_of(organisation_id: int) -> TrialAccount | None:
+            # ADR 0164: read at each use; the live settings exist by the time a request comes in.
+            account: TrialAccount | None = app.state.live_settings.trial_account(organisation_id)
+            return account
 
         def live() -> Settings:
             now: Settings = app.state.settings
@@ -968,6 +976,7 @@ def create_app(
             app.state.webex_connections,
             lambda: app.state.integrations.organisation_webhooks,
             app.state.contact_center_connection_service.register,
+            trial_account_of,
         )
         # ADR 0131 point 12: platform Koppelingen's row per organisation, read only.
         app.state.integration_overview_service = IntegrationOverviewService(

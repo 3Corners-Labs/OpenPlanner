@@ -30,6 +30,7 @@ from app.domain.contact_center import (
     check_service_app,
 )
 from app.domain.scheduling import Group
+from app.domain.trial_account import TrialAccountOf
 
 WEBEX_FIELD = "webex_connection."
 """Prefix of the field a refusal names: ``webex_connection.<field>``."""
@@ -285,11 +286,20 @@ class WebexConnectionChange:
         return tuple(name for name, value in sent if value)
 
 
-def meeting_hosts(groups: Iterable[Group]) -> tuple[str, ...]:
+def meeting_hosts(groups: Iterable[Group], trial_account_of: TrialAccountOf) -> tuple[str, ...]:
     """Return the host accounts of the groups with video, each once, lower case and sorted.
+
+    With them the trial account of a group's organisation while the group offers a trial call
+    (ADR 0164): its events tell that the participant entered.
 
     Each needs its own set of the video platform's webhooks (``hostEmail`` filter, ADR 0131
     point 8); the registration, its check and ``webhooks-reset --organisation`` go by this list.
     """
-    found = (g.video_host_email for g in groups if g.video_enabled)
+    found: set[str | None] = set()
+    for group in groups:
+        if not group.video_enabled:
+            continue
+        found.add(group.video_host_email)
+        account = trial_account_of(group.organisation_id) if group.trial_call_enabled else None
+        found.add(account.host_email if account else None)
     return tuple(sorted({h.strip().lower() for h in found if h and h.strip()}))

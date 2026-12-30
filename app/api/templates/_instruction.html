@@ -1,0 +1,13 @@
+{#- The organisation's own instruction (ADR 0136 step 2, ADR 0164): a video with its captions on, never autoplayed, and the same words as text. Nothing without `instruction`. -#}
+{% if instruction %}
+<section class="call-instruction" aria-labelledby="call-instruction-heading">
+  <h2 id="call-instruction-heading">{{ _("callpage.instruction.heading") }}</h2>
+  <video controls preload="metadata" playsinline src="{{ instruction.video }}">
+    <track kind="captions" src="{{ instruction.captions }}" srclang="{{ instruction.lang }}" label="{{ _('callpage.instruction.captions') }}" default>
+  </video>
+  <details class="call-instruction__text">
+    <summary>{{ _("callpage.instruction.transcript") }}</summary>
+    {% for paragraph in instruction.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+  </details>
+</section>
+{% endif %}

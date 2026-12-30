@@ -3,6 +3,8 @@
 Amended by ADR 0136 (2026-12-19): for a service that uses the call page of our own the trial call
 is a test call in that page and makes no Webex meeting; this ADR stands for a service whose
 participants join through the platform's own page.
+Amended by ADR 0164 (2026-12-29): an organisation may hold its trial calls on an account and site
+of their own, where the meeting locks behind the participant.
 
 Status: accepted (2026-10-30), requested by the product owner. Extends ADR 0017 (video through
 the Webex Meetings API). Settings per ADR 0042. Touches open point O8 (accessibility of the

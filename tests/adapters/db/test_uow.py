@@ -350,7 +350,7 @@ async def test_a_trial_call_is_stored_counted_cleared_and_its_link_purged(
     receipt = await book(service)
     booking_id = receipt.booking.id or 0
     uow = SqlUnitOfWork(engine)
-    trial = TrialCall(MeetingRef("trial-1", "https://x.webex.com/t/1"), NOW)
+    trial = TrialCall(MeetingRef("trial-1", "https://x.webex.com/t/1"), NOW, "trial@example.nl")
 
     async with uow.locked() as tx:
         await tx.save_trial_call(booking_id, trial, connection=None)

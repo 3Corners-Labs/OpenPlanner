@@ -453,7 +453,11 @@ def _booking(row: BookingRow, slot: SlotRow) -> Booking:
         cancelled_at=row.cancelled_at,
         rescheduled_from_id=row.rescheduled_from_id,
         meeting=MeetingRef(row.video_room_id, row.guest_join_url) if row.video_room_id else None,
-        trial=TrialCall(MeetingRef(row.trial_room_id, row.trial_join_url), row.trial_expires_at)
+        trial=TrialCall(
+            MeetingRef(row.trial_room_id, row.trial_join_url),
+            row.trial_expires_at,
+            row.trial_host_email,
+        )
         if row.trial_room_id and row.trial_expires_at
         else None,
         trial_count=row.trial_count,
@@ -1458,6 +1462,7 @@ class SqlTransaction(
                 trial_join_url=trial.meeting.link,
                 video_connection=connection,
                 trial_expires_at=trial.expires_at,
+                trial_host_email=trial.host_email,
                 trial_count=BookingRow.trial_count + 1,
             )
         )
@@ -1467,7 +1472,12 @@ class SqlTransaction(
         await self._session.execute(
             update(BookingRow)
             .where(BookingRow.id == booking_id)
-            .values(trial_room_id=None, trial_join_url=None, trial_expires_at=None)
+            .values(
+                trial_room_id=None,
+                trial_join_url=None,
+                trial_expires_at=None,
+                trial_host_email=None,
+            )
         )
 
     async def save_task(self, booking_id: int, task: ContactCenterTaskRef) -> None:

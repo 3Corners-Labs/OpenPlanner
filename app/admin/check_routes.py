@@ -216,7 +216,9 @@ async def run_registrations_check(request: Request, _: SameOrigin, context: Mana
     groups = await admin_service(request).groups(context.principal, Permission.INTEGRATIONS_MANAGE)
     listing = await check_registrations(
         installation_side(targets, AuthorizedClient(request.app.state.provider_http, wired.tokens)),
-        meeting_hosts(summary.group for summary in groups),
+        meeting_hosts(
+            (summary.group for summary in groups), request.app.state.live_settings.trial_account
+        ),
         ReportStore(request.app.state.engine),
         clock.now(),
     )

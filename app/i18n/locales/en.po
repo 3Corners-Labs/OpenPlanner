@@ -1241,7 +1241,7 @@ msgid "admin.field.trial_call_enabled"
 msgstr "Trial call for the participant"
 
 msgid "admin.field.trial_call_enabled_hint"
-msgstr "Yes: the participant can try beforehand, in a real Webex meeting, whether camera, microphone and speakers work. The meeting belongs to this service's Webex host; nobody from the team joins. Only with a Webex host."
+msgstr "Yes: the participant can try beforehand, in a real Webex meeting, whether camera, microphone and speakers work. The meeting belongs to this service's Webex host, or to your organisation's account for trial calls; nobody from the team joins. Only with a Webex host."
 
 msgid "admin.field.join_client"
 msgstr "How the participant gets into the call"
@@ -17248,7 +17248,7 @@ msgid "admin.settings.bounds.per_day"
 msgstr "per day"
 
 msgid "callpage.instruction.heading"
-msgstr "Watch first: how the test call works"
+msgstr "Watch first: how the trial call works"
 
 msgid "callpage.instruction.captions"
 msgstr "Captions"
@@ -17558,6 +17558,30 @@ msgstr "Back, cancel nothing"
 
 msgid "admin.done.cancelled_some"
 msgstr "Cancelled bookings: {count}. The other chosen bookings were not cancelled: they had changed or been confirmed meanwhile, start too soon, or the system was too busy. Check the list again."
+
+msgid "trial.separate.intro"
+msgstr "A trial call shows you beforehand whether the video call works for you. It is a real Webex meeting, apart from your appointment. You can check:"
+
+msgid "trial.again_hint"
+msgstr "The trial call locks once you are in, so nobody else can join. Did you leave or drop out? Then open a new trial call."
+
+msgid "trial.again"
+msgstr "Open a new trial call"
+
+msgid "trial.once"
+msgstr "The trial call locks once you are in, so nobody else can join. If you leave, you cannot go back in. This is the last trial call for this appointment."
+
+msgid "admin.check.webex.trial_not_isolated"
+msgstr "Webex accepted a trial-call meeting for host {host} but did not keep the lock or the site ({stored}). A second participant could then come in, so OpenPlanner gives out no trial call. Ask the administrator of the Webex site to allow meetings to lock as soon as they start, and check the trial call's site in the organisation's settings."
+
+msgid "settings.field.trial_call_host_email.label"
+msgstr "Webex host for trial calls (email address of a separate account; empty: the team's own host)"
+
+msgid "settings.field.trial_call_site.label"
+msgstr "Webex site for trial calls (for example trial.webex.com; empty: that account's preferred site)"
+
+msgid "admin.check.webex.trial_isolation_unknown"
+msgstr "Webex accepted a trial-call meeting for host {host} but does not say whether it kept these options: {stored}. Check it yourself: open a trial call from a test appointment and open the same link in a second browser. The second visitor must not get in."
 
 msgid "admin.alerts.source.protection_weakened"
 msgstr "An alert address or log destination was removed or changed"

@@ -254,6 +254,8 @@ SETTING_LABELS: dict[str, str] = {
     "embedded_call_chat_per_minute": "settings.field.embedded_call_chat_per_minute.label",
     "embedded_call_chat_max_chars": "settings.field.embedded_call_chat_max_chars.label",
     "test_call_echo_seconds": "settings.field.test_call_echo_seconds.label",
+    "trial_call_host_email": "settings.field.trial_call_host_email.label",
+    "trial_call_site": "settings.field.trial_call_site.label",
     "join_closes_after_minutes": "settings.field.join_closes_after_minutes.label",
     "embedded_call_lobby_late_minutes": ("settings.field.embedded_call_lobby_late_minutes.label"),
     "embedded_call_display_name": "settings.field.embedded_call_display_name.label",
