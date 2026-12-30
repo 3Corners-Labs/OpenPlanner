@@ -36,6 +36,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.adapters.crypto import SecretBox
 from app.adapters.db.models import (
     GroupRow,
     HolidayCalendarRow,
@@ -56,6 +57,15 @@ from app.domain.closure import Closure
 from app.domain.contact_center import ContactCenterKind, ContactCenterTaskRef, TaskKind
 from app.domain.contacts import ContactBlock, ContactKind, ContactOption
 from app.domain.form_fields import Classification, FieldDefinition, FieldType, FormDefinition
+from app.domain.held_changes import (
+    ApprovalMode,
+    HeldChange,
+    HeldKind,
+    HeldRequest,
+    Line,
+    new_stop_link,
+    stop_token,
+)
 from app.domain.images import ImageFile, ImageText
 from app.domain.ports import Transaction
 from app.domain.reschedule_proposal import HeldProposal
@@ -101,6 +111,8 @@ its id, and a reseed must not leave two bookings with one), no platform holds it
 end-to-end specs stub what the page sends."""
 ALERT_RECIPIENT = "beheer@example.org"
 """The recipient of the platform's alerts whose confirm page the page checks open."""
+HELD_PROPOSER = "example"
+"""Who proposed the example heavy change; no login has this subject."""
 JOURNEY_HOST = "proefhost@example.org"
 """Video host of the journey team: a made-up address, so the team offers video and the trial
 call without a Webex Service App; the simulator stands in for Webex."""
@@ -450,6 +462,44 @@ async def seed_alert_question(engine: AsyncEngine, now: datetime) -> str:
         asked, token = new_question(target, now)
         await tx.save_alert_question(asked)
     return token
+
+
+async def seed_held_change(
+    engine: AsyncEngine, box: SecretBox | None, key: bytes, now: datetime
+) -> str:
+    """Hold an example heavy change; return the token of its stop link (ADR 0162 step 4).
+
+    Every run replaces the example of the run before. It names a destination that does not exist,
+    so carrying it out changes nothing.
+
+    Args:
+        engine: The database.
+        box: What seals the request; without one the example shows no details.
+        key: The key the stop links are made with.
+        now: When it was proposed.
+    """
+    salt, token_hash = new_stop_link((key,))
+    lines = (Line("admin.approvals.line.destination", "Voorbeeld"),)
+    request = HeldRequest("/admin/logging/0/delete", "", lines)
+    async with SqlUnitOfWork(engine, box).locked() as tx:
+        for known in await tx.held_changes():
+            if known.proposer == HELD_PROPOSER and known.id is not None:
+                await tx.delete_held_change(known.id)
+        await tx.add_held_change(
+            HeldChange(
+                None,
+                HeldKind.LOG_DESTINATION_DELETE,
+                DEMO_SLUG,
+                ApprovalMode.ONE_ADMINISTRATOR,
+                timedelta(hours=24),
+                HELD_PROPOSER,
+                now,
+                salt,
+                token_hash,
+                request=request if box else None,
+            )
+        )
+    return stop_token((key,), salt, token_hash)
 
 
 async def seed_flow_examples(engine: AsyncEngine) -> FlowExamples:

@@ -11,6 +11,8 @@ or second factor yourself a short while ago, even when you are working in the po
 keeps somebody with a stolen session from doing it. You go to the login screen first, or the page
 shows **Log in again**: use that before you fill in the form. The login then counts for 60
 minutes, unless the superuser chose a shorter time.
+If your installation chose who approves such changes, most of them wait under
+[Approvals](approvals.md) after that.
 
 Without a provider of its own, staff log in with a platform account. An organisation's own
 provider grants rights inside its own organisation only: a value naming another organisation

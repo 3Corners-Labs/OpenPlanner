@@ -70,6 +70,7 @@ def build(
     guest_check: object = None,
     settings: dict[str, object] | None = None,
     plaintext: bool = False,
+    approval: bool = False,
 ) -> ConfigurationDocumentService:
     clock = FixedClock(NOW)
     return ConfigurationDocumentService(
@@ -88,6 +89,7 @@ def build(
         contact_center_available=contact_center_available,  # type: ignore[arg-type]
         guest_check=guest_check,  # type: ignore[arg-type]
         plaintext_export=lambda: plaintext,
+        approval=lambda: approval,
     )
 
 
@@ -899,3 +901,54 @@ async def test_a_flow_of_its_own_gets_the_call_page_only_where_its_service_could
         assert [(r.code, r.field) for r in result.plan.refusals] == [
             (ErrorCode.INVALID_CONFIGURATION, "join_client")
         ]
+
+
+async def test_a_heavy_change_needs_the_approval_except_on_the_host() -> None:
+    unit = uow(organisation())
+    data = encoded(
+        {
+            "format": "openplanner.config/v1",
+            "organisations": [{"slug": "acme", "action": "delete"}],
+        }
+    )
+    service = build(unit, approval=True)
+    digest = (await service.plan(HOST, data, None)).digest
+    bot = Actor.api_client("opc_1")
+
+    with pytest.raises(DomainError) as refused:
+        await service.apply(bot, data, None, digest)
+    assert refused.value.code is ErrorCode.APPROVAL_REQUIRED
+    assert unit.state.applied_configuration == []
+    assert unit.state.audit[-1].reason == "approval_required"
+    assert (await service.apply(bot, data, None, digest, approved=True)).applied
+    on_host = build(uow(organisation()), approval=True)
+    assert (await on_host.apply(HOST, data, None, digest)).applied
+
+
+async def test_an_approval_chosen_meanwhile_counts_inside_the_write_lock() -> None:
+    unit = uow(organisation())
+    data = encoded(
+        {
+            "format": "openplanner.config/v1",
+            "organisations": [{"slug": "acme", "action": "delete"}],
+        }
+    )
+    service = build(unit)  # this process has not heard of the choice yet
+    digest = (await service.plan(HOST, data, None)).digest
+    unit.state.platform_settings["heavy_change_approval"] = "two_people"
+
+    with pytest.raises(DomainError) as refused:
+        await service.apply(Actor.api_client("opc_1"), data, None, digest)
+
+    assert refused.value.code is ErrorCode.APPROVAL_REQUIRED
+    assert unit.state.applied_configuration == []
+    assert unit.state.audit[-1].reason == "approval_required"
+    assert (await service.apply(HOST, data, None, digest)).applied
+
+
+async def test_an_ordinary_document_of_a_program_needs_no_approval() -> None:
+    applied = await build(uow(), approval=True).apply(
+        Actor.api_client("opc_1"), encoded(DOCUMENT), None, None
+    )
+
+    assert applied.applied

@@ -2,6 +2,7 @@
 
 from app.domain.alert_model import AlertTarget, RenderedAlert
 from app.domain.alerts import Alert
+from app.domain.held_changes import HeldChange
 
 
 class FakeAlertWriter:
@@ -21,3 +22,8 @@ class FakeAlertWriter:
         self.tokens.append(token)
         self.locales.append(locale)
         return RenderedAlert("question", f"question|{locale}", f"question|{locale}")
+
+    def held(self, change: HeldChange, token: str, locale: str) -> RenderedAlert:
+        self.tokens.append(token)
+        text = f"held|{change.kind.value}|{change.mode.value}|{locale}"
+        return RenderedAlert("held", text, text)

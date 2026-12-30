@@ -1373,6 +1373,16 @@ _OPERATIONS = (
         _CHECK_HOST,
     ),
     _e(
+        "held_change.watch_failed",
+        _OPS,
+        "warning",
+        "error",
+        "The round of the heavy changes that wait failed: {error}.",
+        "The worker could not tell the recipients of a heavy change or end its wait (ADR 0162). "
+        "It tries again a minute later; until then no waiting time starts or ends.",
+        _CHECK_HOST,
+    ),
+    _e(
         "alert.delivery_failed",
         _SYS,
         "outcome",
@@ -2292,6 +2302,57 @@ _AUDIT = (
         "",
         "A test login through an identity provider: {outcome}.",
         "An admin tried the provider before switching it on.",
+    ),
+    _e(
+        "heavy_change.proposed",
+        _AUD,
+        "outcome",
+        "",
+        "A heavy change waits for approval.",
+        "Somebody proposed a change of who watches or who has far-reaching rights (ADR 0162). "
+        "`detail` holds its id, its kind and the mode of approval.",
+        "If you do not expect it, stop it with the link in the message or under Approvals.",
+    ),
+    _e(
+        "heavy_change.approved",
+        _AUD,
+        "outcome",
+        "",
+        "A heavy change was approved.",
+        "Reason `second_person`: another superuser approved it. Reason "
+        "`without_second_person`: the waiting time of one administrator was over and nobody "
+        "stopped it, so nobody else looked at it.",
+    ),
+    _e(
+        "heavy_change.stopped",
+        _AUD,
+        "outcome",
+        "",
+        "A heavy change was stopped.",
+        "Reason `recipient`: with the link in a message, who pressed it is not known; "
+        "`superuser`: by another superuser; `proposer`: by who proposed it.",
+        "Ask who proposed it whether it was theirs; if not, suspend that person under Staff.",
+    ),
+    _e(
+        "heavy_change.carried_out",
+        _AUD,
+        "outcome",
+        "",
+        "A heavy change was carried out.",
+        "Who proposed it made the change after the approval; the reason says whether a second "
+        "person approved it. For the login mapping it says that the trial login started: that "
+        "login saves the mapping, with an event of its own.",
+    ),
+    _e(
+        "heavy_change.lapsed",
+        _AUD,
+        "outcome",
+        "",
+        "A heavy change lapsed.",
+        "It was not approved, or not carried out, in time (`heavy_change_open_days`), or the "
+        "installation asks for two people since. Reason `interrupted`: the process stopped while "
+        "the change was made.",
+        "With reason `interrupted`, look whether the change was made.",
     ),
     _e(
         "idp.updated",

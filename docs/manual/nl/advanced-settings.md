@@ -323,6 +323,8 @@ worden videogesprekken en werkitems binnen ongeveer tien seconden opnieuw gekopp
   500). Boven de grens komt er één waarschuwing in het auditlog met wie het was en hoe vaak. De
   wijzigingen en verzoeken zelf gaan gewoon door: zo valt een gestolen sessie of misbruik op,
   zonder dat een planner wordt tegengehouden. Uitzetten kan niet.
+- **Wie een ingrijpende wijziging goedkeurt**, met de wachttijd en hoe lang zo'n wijziging open blijft,
+  leest u bij [Goedkeuringen](approvals.md).
 
 Voor een wijziging moet u kort geleden zijn ingelogd. Elke wijziging staat in het auditlog met
 de oude en de nieuwe waarde; een geweigerde wijziging ook.
@@ -334,6 +336,8 @@ wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt.
 een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
 inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
 superuser een kortere tijd koos.
+Heeft uw installatie gekozen wie zulke wijzigingen goedkeurt, dan wachten de meeste daarna op
+[Goedkeuringen](approvals.md).
 
 **Als JSON-document.** Het bovenste blok van dit tabblad exporteert de hele configuratie, of
 leest een document in. Een document is een JSON-bestand dat u met de hand kunt aanpassen:

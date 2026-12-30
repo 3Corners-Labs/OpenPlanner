@@ -18,6 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
+from app.admin.approval_gate import wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission
 from app.admin.channel_fields import integrations_url
 from app.admin.forms import raise_refusal, read_form, redirect_done
@@ -29,6 +30,7 @@ from app.domain.alert_recipients import (
 )
 from app.domain.authorization import Permission, Principal
 from app.domain.errors import DomainError
+from app.domain.held_changes import HeldKind, Line
 from app.web.locale import RequestLocale
 
 router = APIRouter(prefix="/admin", include_in_schema=False)
@@ -150,9 +152,19 @@ async def _add(
 
 
 async def _remove(
-    request: Request, principal: Principal, organisation: str | None, target_id: int
+    request: Request, context: AdminContext, organisation: str | None, target_id: int
 ) -> Response:
     """Remove one target."""
+    principal = context.principal
+    targets = await alert_service(request).targets(principal, organisation)
+    which = [
+        Line("admin.alerts.target.address", t.address, about=True)
+        for t in targets
+        if t.id == target_id
+    ]
+    if which:  # another id is refused by the service
+        kind = HeldKind.ALERT_TARGET_REMOVE
+        await wait_for_approval(request, context, kind, which, organisation)
     try:
         await alert_service(request).remove(principal, organisation, target_id)
     except DomainError as error:
@@ -175,9 +187,13 @@ async def _test(
 
 
 async def _bot(
-    request: Request, locale: Locale, principal: Principal, organisation: str | None
+    request: Request, locale: Locale, context: AdminContext, organisation: str | None
 ) -> Response:
-    """Store or remove the bot token; the token is never shown again."""
+    """Store or remove the bot token; the token is never shown again.
+
+    The first bot adds a way to be told, so it does not wait; another one or none does.
+    """
+    principal = context.principal
     form = await read_form(request, locale)
     if form.checked("remove"):
         token = None
@@ -185,6 +201,15 @@ async def _bot(
         token = typed  # as typed: the domain refuses a token of another shape
     else:  # an empty field changes nothing: removing takes the explicit box
         return redirect_done(_page(organisation), "unchanged", anchor="alerts")
+    if await alert_service(request).has_bot(principal, organisation):
+        line = (
+            Line("admin.alerts.bot.token", secret=True)
+            if token
+            else Line(
+                "admin.approvals.line.bot", "admin.approvals.bot.removed", about=True, keys=True
+            )
+        )
+        await wait_for_approval(request, context, HeldKind.ALERT_BOT_CHANGE, [line], organisation)
     try:
         await alert_service(request).set_bot(principal, organisation, token)
     except DomainError as error:
@@ -208,7 +233,7 @@ async def remove_platform_target(
     request: Request, target_id: int, _: SameOrigin, context: Platform
 ) -> Response:
     """Remove an alert target of the platform."""
-    return await _remove(request, context.principal, None, target_id)
+    return await _remove(request, context, None, target_id)
 
 
 @router.post("/integrations/alerts/targets/{target_id}/test")
@@ -224,7 +249,7 @@ async def platform_bot(
     request: Request, locale: Locale, _: SameOrigin, context: Platform
 ) -> Response:
     """Set or clear the platform's bot token."""
-    return await _bot(request, locale, context.principal, None)
+    return await _bot(request, locale, context, None)
 
 
 @router.post("/organisations/{org}/integrations/alerts/targets")
@@ -240,7 +265,7 @@ async def remove_organisation_target(
     request: Request, org: str, target_id: int, _: SameOrigin, context: Organisation
 ) -> Response:
     """Remove an alert target of an organisation."""
-    return await _remove(request, context.principal, org, target_id)
+    return await _remove(request, context, org, target_id)
 
 
 @router.post("/organisations/{org}/integrations/alerts/targets/{target_id}/test")
@@ -256,4 +281,4 @@ async def organisation_bot(
     request: Request, locale: Locale, org: str, _: SameOrigin, context: Organisation
 ) -> Response:
     """Set or clear an organisation's bot token."""
-    return await _bot(request, locale, context.principal, org)
+    return await _bot(request, locale, context, org)

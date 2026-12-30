@@ -34,6 +34,9 @@ ALERT_BOT = "alert_bot_changed"
 ALERT_MAIL = "alert_mail_changed"
 """Reason: the mail server that alerts travel by was changed or removed."""
 
+APPROVAL = "approval_weakened"
+"""Reason: a heavy change needs one person instead of two, a shorter wait or no approval."""
+
 BY_DOCUMENT = "document"
 """Stands for the id where a configuration document made the change: it knows objects by name,
 and the audit event of the change, in the same transaction, says which."""

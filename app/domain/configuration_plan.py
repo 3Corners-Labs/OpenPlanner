@@ -311,7 +311,7 @@ class _Planner:
             self._authorise_named(kind, wanted, here, unchanged, merged)
         if create or names:
             action = ChangeAction.CREATE if create else ChangeAction.UPDATE
-            self._emit(kind, wanted, here, action, tuple(names), merged)
+            self._emit(kind, wanted, here, action, tuple(names), merged, current)
         return Entity(
             kind.name,
             wanted.key,
@@ -370,6 +370,7 @@ class _Planner:
         action: ChangeAction,
         names: tuple[str, ...],
         values: dict[str, Value],
+        current: Entity | None = None,
     ) -> None:
         """Record one change after checking the actor may make it."""
         change = Change(
@@ -380,6 +381,8 @@ class _Planner:
             action=action,
             fields=names,
             values=dict(values),
+            was={} if current is None else dict(current.fields),
+            secrets=frozenset(f.name for f in kind.value_fields if f.type is FieldType.SECRET),
             permissions=permissions_of(kind, here.permission, action, names),
             organisation=here.organisation,
             group=here.group,

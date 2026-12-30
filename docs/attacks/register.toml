@@ -320,7 +320,7 @@ id = "fool-staff"
 actor = "outsider"
 goal = "Make staff do it themselves"
 how = "A false mail, call or cloned voice that asks for access or an urgent change"
-stopped = "Rights per role, a recent login for changes, a message to others when a protection is reduced. The rest is training"
+stopped = "Rights per role, a recent login for changes, a message to others when a protection is reduced, and a second person or a waiting time for heavy changes when the installation chose that. The rest is training"
 seen = "A change of rights or protection is in the audit log"
 checks = [
   "tests/domain/test_alert_delivery.py",
@@ -428,12 +428,13 @@ id = "remove-witness"
 actor = "admin"
 goal = "Act without anybody noticing"
 how = "First switching off the log, an alert address, the bot or the mail server, also through a configuration document"
-stopped = "Allowed, never silent: one rule for the screens and the document"
+stopped = "Never silent: one rule for the screens and the document. It waits for a second person, or for a period in which a recipient can stop it, when the installation chose that"
 seen = "The other targets of the same organisation or platform get the alert, whatever level they take, and who may stop getting alerts gets a last message by the old route; the portal warns while fewer than two recipients confirmed that the alerts arrive"
 checks = [
   "tests/domain/test_alert_delivery.py",
   "tests/domain/test_alert_farewell.py",
   "tests/domain/test_alert_recipients.py",
+  "tests/admin/test_approvals.py",
   "tests/domain/test_log_destination_service.py",
   "tests/adapters/db/test_configuration_witness.py",
 ]

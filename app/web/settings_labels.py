@@ -147,6 +147,9 @@ SETTING_LABELS: dict[str, str] = {
     "admin_reauth_minutes": "settings.field.admin_reauth_minutes.label",
     "admin_idle_minutes": "settings.field.admin_idle_minutes.label",
     "admin_max_sessions_per_person": "settings.field.admin_max_sessions_per_person.label",
+    "heavy_change_approval": "settings.field.heavy_change_approval.label",
+    "heavy_change_wait_hours": "settings.field.heavy_change_wait_hours.label",
+    "heavy_change_open_days": "settings.field.heavy_change_open_days.label",
     "oidc_role_claim": "settings.field.oidc_role_claim.label",
     "oidc_organisation_claim": "settings.field.oidc_organisation_claim.label",
     "oidc_group_claim": "settings.field.oidc_group_claim.label",
@@ -335,3 +338,12 @@ TLS_FINDING_LABELS: dict[Finding, str] = {
     Finding.NOT_HTTPS: "admin.settings.tls.finding.not_https",
 }
 """What the certificate check found (ADR 0064), on System status."""
+
+CHOICE_LABELS: dict[str, dict[str, str]] = {
+    "heavy_change_approval": {
+        "none": "settings.choice.heavy_change_approval.none",
+        "two_people": "settings.choice.heavy_change_approval.two_people",
+        "one_administrator": "settings.choice.heavy_change_approval.one_administrator",
+    },
+}
+"""The words of a setting's choices; a setting that is not here shows them as they are stored."""

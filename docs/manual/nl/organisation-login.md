@@ -11,6 +11,8 @@ wachtwoord of tweede factor hebben ingevoerd, ook als u al in het portaal werkt.
 een gestolen sessie dit niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw
 inloggen**: gebruik dat voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de
 superuser een kortere tijd koos.
+Heeft uw installatie gekozen wie zulke wijzigingen goedkeurt, dan wachten de meeste daarna op
+[Goedkeuringen](approvals.md).
 
 Zonder eigen provider loggen medewerkers in met een platformaccount. Een eigen provider geeft
 alleen rechten binnen de eigen organisatie: een waarde die een andere organisatie of de

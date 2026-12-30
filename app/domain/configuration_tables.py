@@ -81,6 +81,7 @@ STATE_TABLES = frozenset(
         "instance",
         "integration_reports",
         "alert_deliveries",
+        "held_changes",  # a proposal of a person on this installation (ADR 0162)
         "jobs",
         "reschedule_proposals",
         "change_requests",

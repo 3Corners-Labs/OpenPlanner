@@ -880,9 +880,16 @@ flowchart LR
     notifier -.->|"delivery failed"| failed["alert.delivery_failed<br/>(never an alert itself)"]
     check["RecipientCheck: test alert with a link,<br/>asked again before the period ends (ADR 0162)"] --> senders
     check -.->|"link, then a button"| confirmed["/alerts/confirm/{token}<br/>alert.recipient_confirmed"]
+    held["HeldChangeWatch: a heavy change waits,<br/>message with a stop link (ADR 0162)"] --> senders
+    held -.->|"link, then a button"| stopped["/alerts/stop/{token}<br/>heavy_change.stopped"]
     fb --> poster["BotSpacePoster: team space<br/>group in fallback, queue link"]
     fbq --> poster2["BotSpacePoster: one line<br/>start time, first name, queue link<br/>(never the host join link)"]
 ```
+
+A *heavy change* (ADR 0162 step 4) goes through one gate, `wait_for_approval` in
+`app/admin/approval_gate.py`. When the installation chose who approves, the request is sealed in
+`held_changes` and the page *Approvals* takes over. After the approval `replay` sends the same request
+through the portal's own router once more, so the route decides again about rights, login and input.
 
 A *signal* (ADR 0156) is an event without an end: many contact details by one person, a refused
 read of another organisation's data, an attack burst, or a protection somebody weakened (ADR 0162,

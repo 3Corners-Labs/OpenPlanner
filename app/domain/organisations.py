@@ -268,13 +268,7 @@ class OrganisationService:
         permission = Permission.ORGANISATION_DELETE
         require(await self._admin.authorize(principal, permission))
         async with self._uow.locked() as tx:
-            current = await organisation_by_slug(tx, slug)
-            if confirmation.strip().casefold() != current.name.casefold():
-                raise DomainError(ErrorCode.CONFIRMATION_MISMATCH, "confirmation")
-            if await tx.count_groups(current.id):
-                raise DomainError(ErrorCode.ORGANISATION_HAS_GROUPS)
-            if await tx.count_api_clients(current.id):
-                raise DomainError(ErrorCode.ORGANISATION_HAS_API_CLIENTS)
+            current = await self._deletable(tx, slug, confirmation)
             now = self._clock.now()
             await record_change(tx, now, principal, permission, slug, None, DELETED)
             if await tx.alert_targets_of(current.id):
@@ -282,6 +276,28 @@ class OrganisationService:
                     weakened(now, principal.subject, ALERT_TARGET, ORGANISATION_DELETED)
                 )
             await tx.delete_organisation(current.id)
+
+    async def check_delete(self, principal: Principal, slug: str, confirmation: str) -> None:
+        """Refuse a deletion that ``delete`` would refuse, before it waits for approval.
+
+        Raises:
+            DomainError: As ``delete``.
+        """
+        require(await self._admin.authorize(principal, Permission.ORGANISATION_DELETE))
+        async with self._uow.read() as tx:
+            await self._deletable(tx, slug, confirmation)
+
+    @staticmethod
+    async def _deletable(tx: Transaction, slug: str, confirmation: str) -> Organisation:
+        """Return the organisation when its name is typed back and nothing is left of it."""
+        current = await organisation_by_slug(tx, slug)
+        if confirmation.strip().casefold() != current.name.casefold():
+            raise DomainError(ErrorCode.CONFIRMATION_MISMATCH, "confirmation")
+        if await tx.count_groups(current.id):
+            raise DomainError(ErrorCode.ORGANISATION_HAS_GROUPS)
+        if await tx.count_api_clients(current.id):
+            raise DomainError(ErrorCode.ORGANISATION_HAS_API_CLIENTS)
+        return current
 
     async def holders_of(self, principal: Principal, slug: str) -> int:
         """Return how many people last held a grant on the organisation (ADR 0049 point 4).

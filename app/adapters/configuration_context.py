@@ -83,6 +83,7 @@ def document_service(
     locales: Callable[[], Collection[str]] = lambda: LOCALES,
     contact_center_available: ContactCenterAvailable | None = None,
     farewell: Callable[[], Farewell | None] = lambda: None,
+    approval: Callable[[], bool] = lambda: False,
 ) -> ConfigurationDocumentService:
     """Build the service that exports, plans and applies configuration documents (ADR 0099).
 
@@ -105,6 +106,8 @@ def document_service(
             point 17; ``GuestChecks.of``), which the portal and the host command both read.
         farewell: Tells who may stop getting the alerts because of a document (ADR 0162), read at
             each apply; the host command has no senders and leaves it out.
+        approval: Whether a heavy change waits for approval on this installation (ADR 0162), read
+            at each apply; the host never waits.
     """
     return ConfigurationDocumentService(
         uow,
@@ -123,4 +126,5 @@ def document_service(
         guest_check=guest_check,
         plaintext_export=lambda: settings().configuration_plaintext_export_allowed,
         farewell=farewell,
+        approval=approval,
     )

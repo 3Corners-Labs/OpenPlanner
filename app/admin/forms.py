@@ -10,7 +10,9 @@ input (``aria-describedby``, error summary with anchors) and never repeats the v
 """
 
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence, Set
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence, Set
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, tzinfo
 from urllib.parse import parse_qsl, urlencode
@@ -148,6 +150,9 @@ DONE_MESSAGES: dict[str, str] = {
     "alert_test_failed": "admin.done.alert_test_failed",
     "alert_bot_saved": "admin.done.alert_bot_saved",
     "alert_bot_removed": "admin.done.alert_bot_removed",
+    "change_waits": "admin.done.change_waits",
+    "change_approved": "admin.done.change_approved",
+    "change_stopped": "admin.done.change_stopped",
     "alert_refused": "admin.done.alert_refused",
     "fallback_ended": "admin.done.fallback_ended",
     "certificate_uploaded": "admin.done.certificate_uploaded",
@@ -461,6 +466,17 @@ CODE_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.SETTING_COMBINATION: "admin.form.error.setting_combination",
     ErrorCode.SETTING_EXPIRY: "admin.form.error.setting_expiry",
     ErrorCode.SETTING_NO_KEY: "admin.form.error.setting_no_key",
+    ErrorCode.APPROVAL_REQUIRED: "admin.form.error.approval_required",
+    ErrorCode.APPROVAL_NOT_OFF: "admin.form.error.approval_not_off",
+    ErrorCode.APPROVAL_NEEDS_SECOND: "admin.form.error.approval_needs_second",
+    ErrorCode.APPROVAL_NEEDS_RECIPIENT: "admin.form.error.approval_needs_recipient",
+    ErrorCode.APPROVAL_SAME_PERSON: "admin.form.error.approval_same_person",
+    ErrorCode.HELD_CHANGE_GONE: "admin.form.error.held_change_gone",
+    ErrorCode.HELD_CHANGE_NOT_YOURS: "admin.form.error.held_change_not_yours",
+    ErrorCode.LOG_DESTINATION_NAME_TAKEN: "admin.form.error.log_destination_name_taken",
+    ErrorCode.HELD_CHANGE_STALE: "admin.form.error.held_change_stale",
+    ErrorCode.HELD_CHANGE_LIMIT: "admin.form.error.held_change_limit",
+    ErrorCode.HELD_CHANGE_WAITS: "admin.form.error.held_change_waits",
     ErrorCode.SETTING_NOT_LOCKED: "admin.form.error.setting_not_locked",
     ErrorCode.TLS_CERTIFICATE_UNREADABLE: "admin.form.error.tls_certificate_unreadable",
     ErrorCode.TLS_KEY_MISMATCH: "admin.form.error.tls_key_mismatch",
@@ -836,11 +852,32 @@ async def read_form(request: Request, locale: RequestLocale) -> FormData:
     return FormData(values, locale.gettext)
 
 
+_noted: ContextVar[list[DomainError] | None] = ContextVar("noted_refusals", default=None)
+
+
+@contextmanager
+def noted_refusals() -> Iterator[list[DomainError]]:
+    """Collect every refusal a route handles in the block, for a page that is not that route's."""
+    found: list[DomainError] = []
+    token = _noted.set(found)
+    try:
+        yield found
+    finally:
+        _noted.reset(token)
+
+
+def note_refusal(error: DomainError) -> None:
+    """Tell the page around this route, if there is one, that nothing was made and why."""
+    if (noted := _noted.get()) is not None:
+        noted.append(error)
+
+
 def raise_refusal(error: DomainError) -> None:
     """Turn refusals that are not form errors into the portal's responses.
 
     Raises:
         AccessDenied: For ``not_permitted`` (the domain re-checked the matrix).
     """
+    note_refusal(error)
     if error.code is ErrorCode.NOT_PERMITTED:
         raise AccessDenied from error

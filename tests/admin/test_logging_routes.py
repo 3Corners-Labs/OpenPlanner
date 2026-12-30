@@ -4,7 +4,6 @@ The write-only credential (nothing secret on a page or in the audit log), the ve
 test line, the closed list of reasons the page may show, and what each role sees.
 """
 
-import re
 from collections.abc import AsyncIterator
 
 import pytest
@@ -22,31 +21,11 @@ from tests.support.admin_site import (
     running_site,
     site_uow,
 )
+from tests.support.heavy_changes import HEC_TOKEN as TOKEN
+from tests.support.heavy_changes import LOGGING
+from tests.support.heavy_changes import NEW_DESTINATION as NEW
+from tests.support.heavy_changes import create_destination as create
 from tests.support.secret_markup import behind_replace, open_for_typing
-
-LOGGING = "/admin/logging"
-TOKEN = "hec-token-0123456789"
-NEW = {
-    "name": "Splunk production",
-    "kind": "splunk_hec",
-    "address": "https://splunk.example.org:8088",
-    "secret": TOKEN,
-    "index": "openplanner",
-    "source": "",
-    "min_level": "warning",
-    "category_audit": "on",
-    "category_security": "on",
-}
-
-
-async def create(site: Site, **overrides: str) -> str:
-    """Create a destination through the form; return the page of the destination."""
-    data = {**NEW, **overrides}
-    response = await site.client.post(LOGGING, data=data, headers=SAME_ORIGIN)
-    assert response.status_code == 303, response.text
-    location = response.headers["location"]
-    assert re.fullmatch(r"/admin/logging/\d+\?done=logging_created", location)
-    return location.split("?")[0]
 
 
 @pytest.fixture

@@ -200,7 +200,10 @@ value, then any refusal, then the plan hash. `apply` plans again inside the writ
 writes all or nothing; a plan with deletions needs the hash of the plan you reviewed
 (`configuration_plan_stale` if the configuration moved on), and a plan above
 `CONFIGURATION_APPLY_MAX_CHANGES` is refused by the plan itself (`configuration_too_many_changes`),
-so the preview shows the refusal and offers no apply. Every applied change is an audit event with its
+so the preview shows the refusal and offers no apply. 
+When the installation chose who approves heavy changes (ADR 0162 step 4), a document that makes one
+waits in the portal under *Approvals*, and is refused through the machine API with
+`approval_required` (403). On the host nothing waits. Every applied change is an audit event with its
 action, kind and natural key, never a value.
 
 ## Setting up a new installation from a file

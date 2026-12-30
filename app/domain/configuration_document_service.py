@@ -30,6 +30,7 @@ from app.domain.configuration_changes import (
     RuleContext,
 )
 from app.domain.configuration_document import Document, Mode, Scope, parse_document, to_json
+from app.domain.configuration_heavy import heavy
 from app.domain.configuration_plan import Plan, plan_document
 from app.domain.configuration_schema import Format
 from app.domain.configuration_tree import Entity, any_field
@@ -41,6 +42,7 @@ from app.domain.configuration_witness import Loss, Place, losses
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.guest_access import NO_GUEST_CHECK, GuestCheckOf
+from app.domain.held_changes import MODE_KEY, ApprovalMode
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.protection_watch import weakened
 from app.domain.scheduling import DispatchKind, JoinClient, Organisation
@@ -115,6 +117,11 @@ class Actor:
         either: an explicit choice, like the host's, made by whoever granted the scope.
         """
         return cls(client_id, None)
+
+    @property
+    def needs_approval(self) -> bool:
+        """Whether a heavy change of this actor waits (ADR 0162): not on the host."""
+        return self != Actor.host()
 
     def may_change(self, permission: Permission, target: Target) -> bool:
         """Whether the actor holds ``permission`` on ``target``."""
@@ -232,6 +239,7 @@ class ConfigurationDocumentService:
         plaintext_export: Callable[[], bool] = lambda: False,
         formats: Mapping[str, Format] = FORMATS,
         farewell: Callable[[], Farewell | None] = lambda: None,
+        approval: Callable[[], bool] = lambda: False,
     ) -> None:
         """Store the collaborators."""
         self._uow = uow
@@ -251,6 +259,7 @@ class ConfigurationDocumentService:
         self._plaintext_export = plaintext_export
         self._formats = formats
         self._farewell = farewell
+        self._approval = approval
 
     async def export(
         self,
@@ -374,11 +383,13 @@ class ConfigurationDocumentService:
         plan_hash: str | None,
         *,
         scope: Scope | None = None,
+        approved: bool = False,
     ) -> ApplyResult:
         """Apply a document: plan again inside the write lock, then write all or nothing.
 
         ``plan_hash`` is the hash of the plan the caller reviewed. It is required when the
-        plan deletes or archives anything, and refused when it is not the plan's.
+        plan deletes or archives anything, and refused when it is not the plan's. ``approved``
+        says that a document with a heavy change waited for its approval (ADR 0162 step 4).
 
         Raises:
             DomainError: As ``plan``; ``configuration_plan_stale`` when the hash is missing
@@ -386,13 +397,15 @@ class ConfigurationDocumentService:
                 ``configuration_too_many_changes``.
         """
         document = self._sealing.open(self._read(data, scope), passphrase)
-        return await self.apply_document(actor, document, plan_hash)
+        return await self.apply_document(actor, document, plan_hash, approved=approved)
 
     async def apply_document(
         self,
         actor: Actor,
         document: Document,
         plan_hash: str | None,
+        *,
+        approved: bool = False,
     ) -> ApplyResult:
         """Apply a document that is already read and whose secrets are opened.
 
@@ -400,7 +413,8 @@ class ConfigurationDocumentService:
         decoding and opening it.
 
         Raises:
-            DomainError: ``configuration_plan_stale``, ``configuration_too_many_changes``.
+            DomainError: ``configuration_plan_stale``, ``configuration_too_many_changes``,
+                ``approval_required`` for a heavy change nobody approved.
         """
         async with self._uow.read() as tx:
             now_is = await tx.read_configuration(self._clock.now(), self._locked())
@@ -411,6 +425,9 @@ class ConfigurationDocumentService:
         if plan_hash is not None and plan_hash != first.digest:
             await self._record_refusal(actor, document, ErrorCode.CONFIGURATION_PLAN_STALE)
             raise DomainError(ErrorCode.CONFIGURATION_PLAN_STALE)
+        if not approved and actor.needs_approval and self._approval() and heavy(first.changes):
+            await self._record_refusal(actor, document, ErrorCode.APPROVAL_REQUIRED)
+            raise DomainError(ErrorCode.APPROVAL_REQUIRED)
         issuers, refusals = await self._issuers(first)
         if refusals:
             return await self._refused(actor, document, replace(first, refusals=refusals))
@@ -424,6 +441,11 @@ class ConfigurationDocumentService:
                     self._plan(actor, document, snapshot), tx.get_organisation
                 )
                 problem = self._problem(plan, first, plan_hash)
+                if not approved and actor.needs_approval and heavy(plan.changes):
+                    # Somebody can have chosen who approves since the check above.
+                    chosen = (await tx.platform_settings()).get(MODE_KEY, ApprovalMode.NONE)
+                    if chosen != ApprovalMode.NONE:
+                        problem = problem or ErrorCode.APPROVAL_REQUIRED
                 if plan.refusals or problem is not None:
                     result = ApplyResult(plan, None)
                 elif not plan.changes:

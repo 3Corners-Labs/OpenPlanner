@@ -41,6 +41,7 @@ from app.adapters.heartbeat import read_heartbeat
 from app.admin.address_view import address_problem
 from app.admin.alert_routes import alert_service
 from app.admin.alerts import AlertView, alert_views, read_alerts
+from app.admin.approval_gate import held_changes
 from app.admin.audit_routes import audit_views
 from app.admin.authz import (
     AdminContext,
@@ -642,6 +643,17 @@ async def _status(request: Request, locale: RequestLocale, principal: Principal)
                 ),
                 "warning",
                 "/admin/integrations#alerts",
+            ),
+        )
+    waiting = await held_changes(request).waiting(principal)
+    if waiting:
+        rows.insert(
+            2,
+            StatusRow(
+                _("admin.overview.widget.status.approvals"),
+                _("admin.overview.widget.status.approvals.waiting", count=waiting),
+                "warning",
+                "/admin/approvals",
             ),
         )
     if plaintext_mail:

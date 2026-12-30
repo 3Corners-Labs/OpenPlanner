@@ -57,6 +57,7 @@ from app.domain.configuration_v1_names import (
 )
 from app.domain.configuration_values import Json, Secret, Value
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import MODE_KEY, WAIT_KEY
 from app.domain.languages import MAX_AUTONYM_LENGTH, MAX_CODE_LENGTH, clean_autonym, clean_code
 from app.domain.log_destinations import (
     DEFAULT_CATEGORIES,
@@ -85,6 +86,10 @@ WEBEX_SERVICE_APP = "webex_service_app"
 TEMPORARY_SETTINGS = frozenset({"log_level"})
 """Settings the portal only sets for a limited time (ADR 0042 §6); a document never could."""
 
+APPROVAL_SETTINGS = frozenset({MODE_KEY, WAIT_KEY})
+"""Who approves a heavy change is a choice of this installation's people (ADR 0162 step 4): a
+document could otherwise end it, or choose it where nobody can approve."""
+
 SECRET_NAMES = frozenset(
     spec.key
     for spec in REGISTRY
@@ -102,14 +107,15 @@ def _flag(values: Mapping[str, Value], name: str) -> bool:
 def editable_setting(key: str) -> SettingSpec | None:
     """Return the registry entry of a class C setting a document may change, else ``None``.
 
-    The portal's own rule (``settings_service.editable``) with two exclusions: secrets travel
-    in ``secrets``, and a setting that only holds for a limited time (``log_level``) would
-    become permanent.
+    The portal's own rule (``settings_service.editable``) with three exclusions: secrets travel
+    in ``secrets``, a setting that only holds for a limited time (``log_level``) would become
+    permanent, and who approves a heavy change is chosen on the installation itself.
     """
     spec = BY_KEY.get(key)
     if spec is None or spec.class_ is not SettingClass.PLATFORM or spec.secret:
         return None
-    return spec if editable(spec) and key not in TEMPORARY_SETTINGS else None
+    left_out = TEMPORARY_SETTINGS | APPROVAL_SETTINGS
+    return spec if editable(spec) and key not in left_out else None
 
 
 _check_setting = setting_entry_check(editable_setting)

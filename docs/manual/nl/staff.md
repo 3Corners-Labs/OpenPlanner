@@ -39,7 +39,8 @@ uitnodigen, een rol geven of schorsen. U moet kort geleden zelf uw wachtwoord of
 hebben ingevoerd, ook als u al in het portaal werkt. Zo kan iemand met een gestolen sessie dit
 niet doen. U gaat eerst naar het inlogscherm, of de pagina toont **Opnieuw inloggen**: gebruik dat
 voordat u het formulier invult. De login telt daarna 60 minuten, tenzij de superuser een kortere
-tijd koos.
+tijd koos. Heeft uw installatie gekozen wie zulke wijzigingen goedkeurt, dan wachten wijzigingen aan
+superusers daarna op [Goedkeuringen](approvals.md).
 
 Gebruikt dit platform de meegeleverde Keycloak (test- en labinstallaties), dan beheert u
 medewerkers hier zelf. Bij een eigen identiteitsprovider, zoals PingFederate, ziet u deze
@@ -66,8 +67,9 @@ knoppen niet: daar wijzigt het IdP-team rechten.
   verwijderen, een rol met plaats toevoegen, de persoon uitschakelen of weer inschakelen, en
   een wachtwoordreset sturen. Een wijziging werkt bij de eerstvolgende login.
 - **E-mailadres wijzigen** (knop op de pagina van een persoon en in de lijst *Uitgenodigd, nog
-  niet ingelogd*): vul het nieuwe adres in. De medewerker krijgt daar een e-mail met een link om
-  het adres te bevestigen; tot dan staat er *Nog niet bevestigd* bij. Wie nog niet heeft
+  niet ingelogd*): vul het nieuwe adres in. De medewerker krijgt daar een e-mail met een link
+  die het adres bevestigt en daarna om een nieuw wachtwoord vraagt; tot dan staat er *Nog niet
+  bevestigd* bij. Wie nog niet heeft
   ingelogd, krijgt de uitnodiging opnieuw op het nieuwe adres: zo herstelt u een typfout in een
   uitnodiging. Wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de
   e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd,

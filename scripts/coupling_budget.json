@@ -11,15 +11,15 @@
       "symbol": "Transaction",
       "path": "app/domain/ports.py",
       "kind": "afferent",
-      "ceiling": 70,
-      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 66: the data migration runner (ADR 0116 step 8) hands each batch the open transaction. 67: the instruction service of the test call reads and writes its files through it (ADR 0136 step 2). 68: the sender domain watch of ADR 0073 step 2 (mail_domain_watch.py) is one more domain service on the port. 69: the limit for contact details ends the sessions in the transaction that counts the requests (ADR 0158 step 1). 70: the operations client is registered and updated in one locked transaction (ADR 0159 step 1)"
+      "ceiling": 71,
+      "reason": "The persistence port; a new user of it is a new adapter call, not a new dependency. 66: the data migration runner (ADR 0116 step 8) hands each batch the open transaction. 67: the instruction service of the test call reads and writes its files through it (ADR 0136 step 2). 68: the sender domain watch of ADR 0073 step 2 (mail_domain_watch.py) is one more domain service on the port. 69: the limit for contact details ends the sessions in the transaction that counts the requests (ADR 0158 step 1). 70: the operations client is registered and updated in one locked transaction (ADR 0159 step 1). 71: the held changes are proposed, approved and closed in one locked transaction each (ADR 0162 step 4)"
     },
     {
       "symbol": "create_app",
       "path": "app/main.py",
       "kind": "efferent",
-      "ceiling": 214,
-      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 213: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it; 214: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2)"
+      "ceiling": 215,
+      "reason": "The one place that wires the application; wiring moves to a router or a module, not into this body. 209: the chain readiness service of the machine API (ADR 0139 step 2), built here because the call and check services it reads are rebuilt with the integrations and the agent API copies its services from this state. 210: the language service of the portal (ADR 0004 step 4b), wired next to the global text service it shares its screen with. 213: the client of the platform APIs behind the outbound guard (ADR 0124 step 7), the serving context and the exit stack that close it; 214: the channel service reads the fallback sender through fallback_mail, the one rule the worker's sender domain watch shares (ADR 0073 step 2). 215: the service of the held changes, which the portal, the stop page and the settings screen share (ADR 0162 step 4)"
     },
     {
       "symbol": "run_with",

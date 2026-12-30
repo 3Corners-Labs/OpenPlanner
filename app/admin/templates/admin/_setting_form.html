@@ -14,7 +14,7 @@
     {% if row.editable %}
     {% if row.choices %}
     <select id="value-{{ row.key }}" name="{{ row.key }}"{% if row.error %} aria-invalid="true" aria-describedby="error-{{ row.key }}"{% endif %}>
-      {% for choice in row.choices %}<option value="{{ choice }}"{% if choice == row.input %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+      {% for choice, words in row.choices %}<option value="{{ choice }}"{% if choice == row.input %} selected{% endif %}>{{ words }}</option>{% endfor %}
     </select>
     {% elif row.boolean %}
     <select id="value-{{ row.key }}" name="{{ row.key }}"{% if row.error %} aria-invalid="true" aria-describedby="error-{{ row.key }}"{% endif %}>

@@ -60,6 +60,11 @@ document, the login mapping, deleting an organisation and access for an API clie
 login, at most `admin_reauth_minutes` old. `ADMIN_PROVEN_LOGIN_REQUIRED=false` on the host falls back to
 a recent login, for a provider that sends no `auth_time`.
 
+**Approval of a heavy change (ADR 0162 step 4).** After that login the change can also wait for
+another superuser, or for a period in which every recipient of the alerts can stop it
+(`heavy_change_approval`, not chosen by default). Approving and carrying out ask the same real
+login; stopping does not.
+
 **How strong.** OpenPlanner does not run the authentication factor; the strength is that of the
 IdP's own policy. It can require proof of a second factor: with the second-factor requirement on
 (ADR 0100, `ADMIN_MFA_REQUIRED`, or the policy of a registered provider) a login whose ID token shows

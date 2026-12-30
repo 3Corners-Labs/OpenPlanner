@@ -18,10 +18,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import Response
 
+from app.admin.approval_gate import held_changes, wait_for_approval
 from app.admin.authz import AccessDenied, AdminContext, Proof, RequirePermission
 from app.admin.forms import redirect_done
 from app.admin.pages import SameOrigin
 from app.domain.authorization import Permission, scope_for
+from app.domain.held_changes import HeldKind, Line
 from app.domain.staff_lifecycle import LifecycleResult, Result, StaffLifecycleService
 from app.web.protection import RejectedRequest
 
@@ -53,6 +55,19 @@ def lifecycle_service(request: Request) -> StaffLifecycleService:
     return service
 
 
+async def _superuser_waits(
+    request: Request, context: AdminContext, kind: HeldKind, member_id: int
+) -> None:
+    """Let the change wait for approval when the person is a superuser (ADR 0162)."""
+    for member in await held_changes(request).superusers():
+        if member.id == member_id:
+            who = [
+                Line("admin.approvals.line.person", member.display_name, about=True),
+                Line("admin.staff.invite.email", member.email or "", about=True),
+            ]
+            await wait_for_approval(request, context, kind, who)
+
+
 def _answer(result: LifecycleResult, member_id: int, done: str, everything: bool) -> Response:
     """Turn a result into the redirect, or the refusal for a request the form never sends."""
     if result.outcome is Result.OUT_OF_SCOPE:
@@ -77,6 +92,7 @@ async def suspend(request: Request, member_id: int, _: SameOrigin, context: Mana
 @router.post("/staff/{member_id}/reinstate", response_model=None)
 async def reinstate(request: Request, member_id: int, _: SameOrigin, context: Manage) -> Response:
     """Lift a suspension."""
+    await _superuser_waits(request, context, HeldKind.SUPERUSER_REINSTATE, member_id)
     result = await lifecycle_service(request).reinstate(context.principal, member_id)
     everything = scope_for(context.principal, Permission.STAFF_MANAGE).everything
     return _answer(result, member_id, "staff_reinstated", everything)
@@ -85,5 +101,6 @@ async def reinstate(request: Request, member_id: int, _: SameOrigin, context: Ma
 @router.post("/staff/{member_id}/erase", response_model=None)
 async def erase(request: Request, member_id: int, _: SameOrigin, context: Erase) -> Response:
     """Erase a suspended person's record (the superuser only)."""
+    await _superuser_waits(request, context, HeldKind.SUPERUSER_ERASE, member_id)
     result = await lifecycle_service(request).erase(context.principal, member_id)
     return _answer(result, member_id, "staff_erased", True)

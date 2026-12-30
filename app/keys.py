@@ -103,6 +103,12 @@ def client_pseudonym_key(settings: Settings) -> bytes:
     return _derived(settings, CLIENT_PSEUDONYM_INFO)
 
 
+def management_token_keys(settings: Settings) -> tuple[bytes, ...]:
+    """Return the management token keys in force: the current one, then the previous."""
+    previous = management_token_key_previous(settings)
+    return (management_token_key(settings), *([previous] if previous is not None else []))
+
+
 def agent_pseudonym_key(settings: Settings) -> bytes:
     """Return the key of the agents' pseudonyms in the own queue (ADR 0043)."""
     return _derived(settings, AGENT_PSEUDONYM_INFO)

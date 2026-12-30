@@ -67,6 +67,7 @@ from app.adapters.db.db_load import LoadQueries
 from app.adapters.db.engine import BEGIN_MODE_OPTION, LOCK_WAIT_INFO
 from app.adapters.db.form_fields import FormFieldQueries, answers_from_json, answers_json
 from app.adapters.db.health import HealthQueries
+from app.adapters.db.held_changes import HeldChangeQueries
 from app.adapters.db.identity_providers import IdentityProviderQueries
 from app.adapters.db.images import ImageQueries, page_image
 from app.adapters.db.instruction import InstructionQueries
@@ -510,6 +511,7 @@ class SqlTransaction(
     ServiceFlowQueries,
     ServiceRequestQueries,
     AlertTargetQueries,
+    HeldChangeQueries,
     ConfigurationDocumentQueries,
     HealthQueries,
     OverviewLayoutQueries,

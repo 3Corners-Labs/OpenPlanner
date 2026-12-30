@@ -24,6 +24,7 @@ def test_every_sealed_column_of_a_configuration_table_is_in_the_sealed_list() ->
         if column.name.endswith("ciphertext")
     }
 
+    sealed.add(("held_changes", "request_ciphertext"))  # no configuration, but it is sealed
     assert sealed == {(table, cipher) for table, _, cipher, _ in SEALED}, (
         "a sealed column needs an entry in SEALED, or a rekey leaves its secret unreadable"
     )

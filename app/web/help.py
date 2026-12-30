@@ -311,6 +311,7 @@ TOPICS = (
         Permission.HOLIDAYS_MANAGE,
     ),
     HelpTopic("updates", ("/admin/updates",), Permission.SYSTEM_UPDATE),
+    HelpTopic("approvals", ("/admin/approvals",), Permission.SETTINGS_PLATFORM_MANAGE),
     HelpTopic(
         "group-staffing",
         (

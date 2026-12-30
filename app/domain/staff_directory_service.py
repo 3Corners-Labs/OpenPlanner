@@ -533,6 +533,8 @@ class StaffDirectoryService:
     async def set_email(self, principal: Principal, subject: str, email: str) -> AddressChange:
         """Replace a person's address and mail the new one a link that confirms it.
 
+        That link also asks a new password (``_mail_link``).
+
         The address is where a password reset goes, so whoever sets it can become the person.
         An admin therefore changes it only for a person who works in no place outside their
         scope (the rule of disabling) and who holds no right there that the admin lacks (the
@@ -540,8 +542,7 @@ class StaffDirectoryService:
         name keeps working, so nobody locks themselves out.
 
         The provider holds the new address as unconfirmed until the person follows the link.
-        Who never logged in gets the invitation again, because a confirmation alone leaves them
-        without a password; a disabled person gets no mail. Asking for the address the person
+        A disabled person gets no mail. Asking for the address the person
         has, while it is still unconfirmed, sends the link again; when a stored address shows
         that the portal's own half of the change failed the first time (``_settle_address``),
         that half is done then.
@@ -639,16 +640,19 @@ class StaffDirectoryService:
         return address
 
     async def _mail_link(self, directory: StaffDirectory, subject: str) -> None:
-        """Mail the link that confirms an address; the invitation for who never logged in."""
-        known = await self._has_logged_in(subject)
-        await self._mail(
-            directory, subject, StaffAction.VERIFY_EMAIL if known else StaffAction.UPDATE_PASSWORD
-        )
+        """Mail the link that confirms the address and then asks a new password.
 
-    async def _mail(self, directory: StaffDirectory, subject: str, action: StaffAction) -> None:
-        """Have the provider mail the person a link for ``action``, valid as the setting says."""
+        Whoever held the account or the address in between can have set the old password, so the
+        two go together (ADR 0162). Keycloak 26.8 confirms nothing for a new password alone, and
+        confirms the address when the person goes on from the link, just before the password.
+        It is also the invitation of who never logged in.
+        """
+        await self._mail(directory, subject, StaffAction.VERIFY_EMAIL, StaffAction.UPDATE_PASSWORD)
+
+    async def _mail(self, directory: StaffDirectory, subject: str, *actions: StaffAction) -> None:
+        """Have the provider mail the person a link for ``actions``, valid as the setting says."""
         lifespan = self._settings().invite_expiry_days * _SECONDS_PER_DAY
-        await _guard(directory.send_actions_email(subject, [action], lifespan))
+        await _guard(directory.send_actions_email(subject, actions, lifespan))
 
     async def send_reset(self, principal: Principal, subject: str) -> None:
         """Mail a person a link to choose a new password.

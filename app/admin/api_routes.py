@@ -25,6 +25,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from starlette.responses import HTMLResponse, Response
 
+from app.admin.approval_gate import EMPTY_MEANS, approval_on, wait_for_approval
 from app.admin.authz import AdminContext, Proof, RequirePermission, require_proven_login
 from app.admin.forms import (
     FormData,
@@ -47,6 +48,7 @@ from app.domain.api_clients import (
 )
 from app.domain.authorization import GRANTABLE_API_SCOPES, Permission
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.held_changes import HeldKind, Line
 from app.domain.scheduling import GroupSummary
 from app.web.authz_labels import API_SCOPE_LABELS
 from app.web.locale import RequestLocale
@@ -166,6 +168,43 @@ def _draft(form: FormData, organisation: str) -> ClientDraft:
         scopes=[k[len(SCOPE_FIELD) :] for k in form.values if k.startswith(SCOPE_FIELD)],
         networks=form.text("networks").splitlines(),
     )
+
+
+_SCOPES = "admin.api.scopes"
+_WHICH = "admin.approvals.line.client"
+"""Names the client for who approves a change of it."""
+
+
+def _grant_lines(draft: ClientDraft, current: ApiClient | None) -> list[Line]:
+    """Return what a client may do from now on, for who approves it (ADR 0162)."""
+
+    def shown(grant: ClientDraft | ApiClient | None) -> dict[str, str]:
+        if grant is None:
+            return {}
+        return {
+            "admin.api.name": grant.name,
+            _SCOPES: " ".join(API_SCOPE_LABELS[s] for s in sorted(grant.scopes)),
+            "admin.api.groups": ", ".join(sorted(grant.groups)),
+            "admin.api.networks": ", ".join(map(str, grant.networks)),
+        }
+
+    before = shown(current)
+    return [
+        Line(
+            label,
+            after,
+            before.get(label, ""),
+            keys=label == _SCOPES,
+            empty=EMPTY_MEANS.get(label.removeprefix("admin.api."), ""),
+        )
+        for label, after in shown(draft).items()
+        if current is None or after != before[label]
+    ]
+
+
+def _days_line(form: FormData) -> Line:
+    """Return the line with how long a new secret holds."""
+    return Line("admin.approvals.line.days", str(_lifetime_days(form)))
 
 
 def _lifetime_days(form: FormData) -> int:
@@ -294,12 +333,32 @@ async def save_settings(
 ) -> Response:
     """Switch the API and its documentation on or off; on lets every enabled client in again."""
     form = await read_form(request, locale)
-    changed = await api_access(request).save_settings(
-        context.principal,
-        enabled=form.text("enabled") == "on",
-        docs_public=form.text("docs_public") == "on",
-        before_enabling=lambda: require_proven_login(request),
-    )
+    enabled = form.text("enabled") == "on"
+    service = api_access(request)
+    asked = enabled and not (await service.settings()).enabled
+    if asked:
+        require_proven_login(request)
+        line = Line("admin.api.state", after=True, before=False)
+        await wait_for_approval(request, context, HeldKind.API_ENABLE, [line])
+    unapproved = not asked and await approval_on(request)
+
+    def before_enabling() -> None:
+        """Hold for the API that somebody switched off after the reading above."""
+        require_proven_login(request)
+        if unapproved:
+            raise DomainError(ErrorCode.APPROVAL_REQUIRED)
+
+    try:
+        changed = await service.save_settings(
+            context.principal,
+            enabled=enabled,
+            docs_public=form.text("docs_public") == "on",
+            before_enabling=before_enabling,
+        )
+    except DomainError as error:
+        if error.code is not ErrorCode.APPROVAL_REQUIRED:
+            raise
+        changed = []  # it stays off; asking again makes the change that waits
     return redirect_done(_url(), "saved" if changed else "unchanged")
 
 
@@ -317,6 +376,9 @@ async def create_client(
     form = await read_form(request, locale)
     try:
         draft = _draft(form, form.text("organisation"))
+        lines = [*_grant_lines(draft, None), _days_line(form)]
+        kind = HeldKind.API_CLIENT_CREATE
+        await wait_for_approval(request, context, kind, lines, draft.organisation)
         issued = await api_access(request).create_client(
             context.principal, draft, _lifetime_days(form)
         )
@@ -347,9 +409,11 @@ async def update_client(
     try:
         if current.organisation is None:
             raise DomainError(ErrorCode.API_CLIENT_HOST_MANAGED)
-        changed = await service.update_client(
-            context.principal, client_id, _draft(form, current.organisation)
-        )
+        draft = _draft(form, current.organisation)
+        lines = [Line(_WHICH, current.name, about=True), *_grant_lines(draft, current)]
+        kind = HeldKind.API_CLIENT_UPDATE
+        await wait_for_approval(request, context, kind, lines, current.organisation)
+        changed = await service.update_client(context.principal, client_id, draft)
     except DomainError as error:
         raise_refusal(error)
         form.refusal(error)
@@ -364,12 +428,15 @@ async def rotate_secret(
     """Replace the secret and show the new one once."""
     form = await read_form(request, locale)
     service = api_access(request)
+    current = await service.client(context.principal, client_id)
+    lines = [Line(_WHICH, current.name, about=True), _days_line(form)]
+    kind = HeldKind.API_CLIENT_ROTATE
+    await wait_for_approval(request, context, kind, lines, current.organisation)
     try:
         issued = await service.rotate_secret(context.principal, client_id, _lifetime_days(form))
     except DomainError as error:
         raise_refusal(error)
         form.refusal(error)
-        current = await service.client(context.principal, client_id)
         return await _form_page(request, locale, context, form, current, 422)
     return _secret_page(request, locale, context, issued)
 
@@ -383,6 +450,9 @@ async def set_enabled(
     enabled = form.text("enabled") == "on"
     if enabled:
         require_proven_login(request)
+        current = await api_access(request).client(context.principal, client_id)
+        which, kind = [Line(_WHICH, current.name, about=True)], HeldKind.API_CLIENT_ENABLE
+        await wait_for_approval(request, context, kind, which, current.organisation)
     await api_access(request).set_enabled(context.principal, client_id, enabled)
     return redirect_done(_url(client_id), "client_enabled" if enabled else "client_disabled")
 

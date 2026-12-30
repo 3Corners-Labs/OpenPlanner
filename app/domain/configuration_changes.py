@@ -64,6 +64,8 @@ class Change:
         fields: The names of the fields that are written (all given ones on create); a plan
             shows these and never a value.
         values: Every field as it will be, which the adapter writes; left out of ``repr``.
+        was: The fields as they are now; left out of ``repr``.
+        secrets: The names of the fields whose value is never shown.
         permissions: What the admin screens of these fields require.
         organisation: The slug of the organisation it belongs to, if any.
         group: The slug of the group it belongs to, if any.
@@ -79,6 +81,8 @@ class Change:
     action: ChangeAction
     fields: tuple[str, ...] = ()
     values: Mapping[str, Value] = field(default_factory=dict, repr=False)
+    was: Mapping[str, Value] = field(default_factory=dict, repr=False)
+    secrets: frozenset[str] = frozenset()
     permissions: frozenset[Permission] = frozenset()
     organisation: str | None = None
     group: str | None = None

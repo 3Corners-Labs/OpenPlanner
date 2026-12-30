@@ -2162,6 +2162,39 @@ REGISTRY: tuple[SettingSpec, ...] = (
         minimum=1,
         maximum=20,
     ),
+    S(
+        "heavy_change_approval",
+        K.ENUM,
+        "none",
+        _C,
+        T.ADMIN_SESSION,
+        "Who approves a heavy change (ADR 0162): two_people, another superuser; "
+        "one_administrator, after a waiting time in which every recipient of the alerts can stop "
+        "it; none, not chosen yet, so nothing waits. The portal cannot go back to none.",
+        choices=("none", "two_people", "one_administrator"),
+    ),
+    S(
+        "heavy_change_wait_hours",
+        K.INT,
+        24,
+        _C,
+        T.ADMIN_SESSION,
+        "How long a heavy change of one administrator waits, from the first message that reached "
+        "a recipient of the platform's alerts (ADR 0162).",
+        minimum=4,
+        maximum=168,
+    ),
+    S(
+        "heavy_change_open_days",
+        K.INT,
+        7,
+        _C,
+        T.ADMIN_SESSION,
+        "How long a heavy change stays open for its approval, and after that to be carried out; "
+        "then it lapses (ADR 0162).",
+        minimum=1,
+        maximum=30,
+    ),
     S("oidc_role_claim", K.STRING, "roles", _C, T.LOGIN_MAPPING, "Claim holding the roles."),
     S(
         "oidc_organisation_claim",

@@ -39,6 +39,7 @@ forms and reading; a sub-page is `standard` unless the register lists it as wide
 | API clients | `/admin/api` | `api_clients.manage` | standard | `/admin/api/clients/new`, `/admin/api/clients/{client_id}` |
 | Holiday calendars | `/admin/holidays` | `holidays.manage` | standard | `/admin/holidays/{calendar}` |
 | Updates | `/admin/updates` | `system.update` | standard | – |
+| Approvals | `/admin/approvals` | `settings.platform.manage` | standard | – |
 | Maintenance | `/admin/maintenance` | `system.maintenance` | standard | – |
 | Advanced settings | `/admin/settings` | `settings.platform.view` | standard | – |
 | Advanced settings › Proxy | `/admin/settings/proxy` | `settings.platform.view` | standard | – |

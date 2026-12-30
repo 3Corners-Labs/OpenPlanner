@@ -84,6 +84,8 @@ password or second factor yourself a short while ago, even when you are working 
 already. This keeps somebody with a stolen session from doing it. You go to the login screen
 first, or the page shows **Log in again**: use that before you fill in the form. The login then
 counts for 60 minutes, unless the superuser chose a shorter time.
+If your installation chose who approves such changes, most of them wait under
+[Approvals](approvals.md) after that.
 
 The client's page shows its organisation, whether it is on, until when its secret is valid
 and when it last asked for a token.

@@ -80,6 +80,7 @@ from app.domain.event_context import set_service, trace_scope
 from app.domain.fallback import FallbackService
 from app.domain.flow_check import FlowReport, FlowTarget, FlowWatch
 from app.domain.group_erase import GroupEraser
+from app.domain.held_change_service import HeldChangeWatch
 from app.domain.integration import IntegrationService
 from app.domain.integration_check import IntegrationCheckService, IntegrationWatch
 from app.domain.integration_health import (
@@ -128,6 +129,7 @@ from app.keys import (
     guest_pseudonym_keys,
     management_token_key,
     management_token_key_previous,
+    management_token_keys,
 )
 from app.logging import configure_logging, set_log_level, warn_loose_secret_files
 from app.service_wiring import booking_service, planner_service, request_watch, request_work
@@ -534,27 +536,38 @@ async def run_with(
         partial(_open_groups, uow, BOOKING_WAVE_EVENT),
     )
     # ADR 0082 point 9: the open alerts to their email addresses and Webex spaces.
+    alert_senders = ConfiguredAlertSenders(
+        configured_senders(uow, provider_http, lambda: live.settings),
+        lambda: fallback_sender(live.settings),
+        alert_bots(engine, settings),
+        http,
+        settings.webex_api_base_url,
+        request_log,
+    )
+    alert_composer = AlertComposer(
+        Translator(load_catalogues(), CachedTextOverrides(uow)).gettext,
+        settings.public_base_url,
+        version,
+        settings.admin_timezone,
+    )
     notifier = AlertNotifier(
         uow,
         clock,
-        ConfiguredAlertSenders(
-            configured_senders(uow, provider_http, lambda: live.settings),
-            lambda: fallback_sender(live.settings),
-            alert_bots(engine, settings),
-            http,
-            settings.webex_api_base_url,
-            request_log,
-        ),
-        AlertComposer(
-            Translator(load_catalogues(), CachedTextOverrides(uow)).gettext,
-            settings.public_base_url,
-            version,
-            settings.admin_timezone,
-        ),
+        alert_senders,
+        alert_composer,
         lambda: timedelta(hours=live.settings.alert_repeat_hours),
         lambda: timedelta(hours=live.settings.signal_open_hours),
         lambda: live.settings.alert_events_read,
         lambda: timedelta(days=live.settings.alert_recipient_confirm_days),
+    )
+    # ADR 0162 step 4: tells who may stop a heavy change, and ends its waiting time.
+    held_changes = HeldChangeWatch(
+        uow,
+        clock,
+        alert_senders,
+        alert_composer,
+        lambda: live.settings.approval_policy,
+        management_token_keys(settings),
     )
     # ADR 0117 point 16: the digest mails of the usage reports, to staff who hold reports.view.
     digest_texts = Translator(load_catalogues(), CachedTextOverrides(uow))
@@ -637,6 +650,7 @@ async def run_with(
                 await _check_integrations(watch)
                 await _watch_health(health_watch)
                 await _notify(notifier)
+                await _watch_held_changes(held_changes)
                 await _digest(digest, digest_texts)
                 await _watch_waits(waits)
                 _start_flow_check(flow, flow_runs)
@@ -779,6 +793,14 @@ async def _notify(notifier: AlertNotifier) -> None:
         await notifier.run()
     except Exception as exc:  # e.g. schema not migrated yet
         log.warning("alert.notify_failed", error=type(exc).__name__)
+
+
+async def _watch_held_changes(watch: HeldChangeWatch) -> None:
+    """Tell the recipients of a heavy change and end its wait (ADR 0162); never stops the loop."""
+    try:
+        await watch.run()
+    except Exception as exc:  # e.g. schema not migrated yet
+        log.warning("held_change.watch_failed", error=type(exc).__name__)
 
 
 async def _digest(runner: DigestRunner, texts: Translator) -> None:

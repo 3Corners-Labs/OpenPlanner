@@ -1,0 +1,4 @@
+[[note]]
+kind = "security"
+nl = "Kies wie ingrijpende wijzigingen goedkeurt, zoals een nieuwe superuser, identity provider of API-client: een tweede superuser, of niemand, maar dan wacht de wijziging een dag en kan elke ontvanger van de meldingen haar stoppen. Zolang u niets kiest, verandert er niets; Systeemstatus herinnert u eraan."
+en = "Choose who approves far-reaching changes, such as a new superuser, identity provider or API client: a second superuser, or nobody, but then the change waits a day and every recipient of the alerts can stop it. As long as you choose nothing, nothing changes; System status reminds you."

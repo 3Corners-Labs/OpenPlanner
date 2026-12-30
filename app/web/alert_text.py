@@ -21,7 +21,9 @@ from app.domain.alerts import (
     Alert,
     AlertLevel,
 )
+from app.domain.held_changes import ApprovalMode, HeldChange
 from app.i18n import Translator, load_catalogues
+from app.web.held_change_labels import HELD_LABELS
 
 LEVEL_KEYS: dict[AlertLevel, str] = {
     AlertLevel.INFO: "alert.message.level.info",
@@ -35,6 +37,8 @@ Gettext = Callable[..., str]
 
 CONFIRM_PATH = "/alerts/confirm"
 """The public page where a recipient confirms; the token follows it (ADR 0162)."""
+STOP_PATH = "/alerts/stop"
+"""The public page where a recipient stops a heavy change; the token follows it."""
 STATUS_PATH = "/admin/settings"
 """Where *System status* lives; the worker alert leads there."""
 
@@ -127,9 +131,9 @@ def _rendered(subject: str, lines: list[str]) -> RenderedAlert:
 class AlertComposer:
     """Writes the alerts and the question to a recipient out (``AlertWriter``).
 
-    The last message to who may stop getting the alerts and the question whether they arrive
-    keep the shipped words: an administrator could otherwise reword them into nothing first
-    (ADR 0162).
+    The last message to who may stop getting the alerts, the question whether they arrive and
+    the message that a heavy change waits keep the shipped words: an administrator could
+    otherwise reword them into nothing first (ADR 0162).
 
     Args:
         gettext: ``Translator.gettext`` (locale first).
@@ -180,3 +184,35 @@ class AlertComposer:
                 self._shipped(locale, "alert.message.version", version=self._version),
             ],
         )
+
+    def held(self, change: HeldChange, token: str, locale: str) -> RenderedAlert:
+        """Return the message that a heavy change waits, with the link that stops it.
+
+        It names what kind of change it is and the organisation. Who proposed it and what it
+        changes stand in the portal: a message goes to addresses outside it.
+        """
+        shipped: Gettext = self._shipped
+
+        def words(key: str, **params: str | int) -> str:
+            return shipped(locale, key, **params)
+
+        two = change.mode is ApprovalMode.TWO_PEOPLE
+        hours = int(change.wait.total_seconds() // 3600)
+        base = self._base_url.rstrip("/")
+        lines = [
+            words("alert.message.held.text"),
+            words("alert.message.held.what", change=words(HELD_LABELS[change.kind])),
+        ]
+        if change.organisation:
+            lines.append(words("alert.message.organisation", organisation=change.organisation))
+        when = change.proposed_at.astimezone(self._zone).strftime("%Y-%m-%d %H:%M")
+        lines += [
+            words("alert.message.held.when", time=when),
+            words("alert.message.held.two_people")
+            if two
+            else words("alert.message.held.one_administrator", hours=hours),
+            words("alert.message.held.stop", link=f"{base}{STOP_PATH}/{token}?lang={locale}"),
+            words("alert.message.held.portal", link=f"{base}/admin/approvals"),
+            words("alert.message.version", version=self._version),
+        ]
+        return _rendered(words("alert.message.held.subject"), lines)

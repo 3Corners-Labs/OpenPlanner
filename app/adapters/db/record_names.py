@@ -95,6 +95,11 @@ def log_destination_secret_name(destination_id: int) -> str:
     return f"logdest:{destination_id}:secret"
 
 
+def held_request_name(change_id: int) -> str:
+    """Return the record name the request of a held change is sealed under (ADR 0162)."""
+    return f"held:{change_id}:request"
+
+
 def secret_record_name(field: SecretField, owner: int | str) -> str:
     """Return the record name a secret field is sealed under, for the owner it belongs to.
 
