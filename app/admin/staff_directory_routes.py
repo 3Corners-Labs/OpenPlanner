@@ -41,6 +41,7 @@ from app.admin.pages import Locale, SameOrigin
 from app.admin.pages import page as _page
 from app.domain.authorization import Grant, Permission, Principal, Role
 from app.domain.errors import DomainError, ErrorCode
+from app.domain.form_fields import normalise_email
 from app.domain.held_changes import HeldKind, Line
 from app.domain.scheduling import GroupSummary
 from app.domain.staff_directory import (
@@ -335,6 +336,11 @@ async def invite(request: Request, locale: Locale, _: SameOrigin, context: _MANA
             form.errors.append(FormError(name, locale.gettext(message)))
     if wish is None:
         form.errors.append(FormError("role", locale.gettext("admin.staff.invite.error.role")))
+    if form.text("email"):
+        try:  # before it waits for an approval: a typing error is not worth one
+            normalise_email(form.text("email"), "email", ErrorCode.INVALID_CONFIGURATION)
+        except DomainError as error:
+            form.refusal(error)
     if not form.errors and wish is not None:
         if wish.role == Role.SUPERUSER:
             who = [Line(name, form.text(field)) for field, name in _INVITED.items()]
@@ -442,7 +448,8 @@ async def grant_role(request: Request, locale: Locale, _: SameOrigin, context: _
     person = await service.person(context.principal, subject)
     wish = wish_of(form)
     if person is None or wish is None:
-        note_refusal(DomainError(ErrorCode.STAFF_NOT_FOUND))
+        code = ErrorCode.STAFF_NOT_FOUND if person is None else ErrorCode.STAFF_GRANT_REFUSED
+        note_refusal(DomainError(code))
         return redirect_done(back, "staff_unchanged")
     if wish.role == Role.SUPERUSER:
         await wait_for_approval(request, context, HeldKind.SUPERUSER_GRANT, _who(person))
@@ -551,10 +558,16 @@ async def change_email(
     """Replace a person's address; a refused address comes back at its input."""
     form, subject, back = await _subject_and_back(request, locale)
     service = directory_service(request)
-    address = Line("admin.staff.email.new", form.text("email"))
-    await _superuser_waits(request, context, HeldKind.SUPERUSER_ADDRESS, subject, address)
+    address = form.text("email")
     try:
-        changed = await service.set_email(context.principal, subject, form.text("email"))
+        normalise_email(address, "email", ErrorCode.INVALID_CONFIGURATION)
+    except DomainError:
+        pass  # refused below; a typing error is not worth an approval
+    else:
+        line = Line("admin.staff.email.new", address)
+        await _superuser_waits(request, context, HeldKind.SUPERUSER_ADDRESS, subject, line)
+    try:
+        changed = await service.set_email(context.principal, subject, address)
     except DomainError as error:
         raise_refusal(error)
         person = await service.person(context.principal, subject)

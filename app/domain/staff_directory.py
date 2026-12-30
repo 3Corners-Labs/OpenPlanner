@@ -50,6 +50,7 @@ class StaffAction(StrEnum):
     """What a person is asked to do through an emailed link; fixed, never configurable."""
 
     UPDATE_PASSWORD = "update_password"  # noqa: S105  # nosec B105 - an action name
+    VERIFY_EMAIL = "verify_email"
 
 
 class AddressChange(StrEnum):

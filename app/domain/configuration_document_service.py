@@ -42,6 +42,7 @@ from app.domain.configuration_witness import Loss, Place, losses
 from app.domain.contact_center_dispatch import ContactCenterAvailable
 from app.domain.errors import DomainError, ErrorCode
 from app.domain.guest_access import NO_GUEST_CHECK, GuestCheckOf
+from app.domain.held_changes import MODE_KEY, ApprovalMode
 from app.domain.ports import Clock, UnitOfWork
 from app.domain.protection_watch import weakened
 from app.domain.scheduling import DispatchKind, JoinClient, Organisation
@@ -440,6 +441,11 @@ class ConfigurationDocumentService:
                     self._plan(actor, document, snapshot), tx.get_organisation
                 )
                 problem = self._problem(plan, first, plan_hash)
+                if not approved and actor.needs_approval and heavy(plan.changes):
+                    # Somebody can have chosen who approves since the check above.
+                    chosen = (await tx.platform_settings()).get(MODE_KEY, ApprovalMode.NONE)
+                    if chosen != ApprovalMode.NONE:
+                        problem = problem or ErrorCode.APPROVAL_REQUIRED
                 if plan.refusals or problem is not None:
                     result = ApplyResult(plan, None)
                 elif not plan.changes:

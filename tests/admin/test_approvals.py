@@ -328,6 +328,20 @@ async def test_taking_access_away_never_waits(prepared: Site) -> None:
     assert await held(site) == []
 
 
+async def test_an_address_with_a_typing_error_is_refused_at_once(prepared: Site) -> None:
+    site = prepared
+    await choose(site, "two_people")
+    new = {"role": "superuser", "email": "no address", "first_name": "A", "last_name": "B"}
+
+    for path, form in (
+        ("/admin/staff/directory/email", {"subject": "kc-root", "email": "no address"}),
+        ("/admin/staff/invite", new),
+    ):
+        assert (await post_form(site, path, form)).status_code == 422, path
+
+    assert await held(site) == []
+
+
 async def test_a_change_of_somebody_who_is_no_superuser_does_not_wait(prepared: Site) -> None:
     site = prepared
     await choose(site, "two_people")

@@ -640,18 +640,19 @@ class StaffDirectoryService:
         return address
 
     async def _mail_link(self, directory: StaffDirectory, subject: str) -> None:
-        """Mail the link to choose a new password, which confirms the address too.
+        """Mail the link that confirms the address and then asks a new password.
 
-        Whoever held the account or the address in between can have set the old password, so an
-        address is never confirmed next to a password that may be another person's (ADR 0162).
+        Whoever held the account or the address in between can have set the old password, so the
+        two go together (ADR 0162). Keycloak 26.8 confirms nothing for a new password alone, and
+        confirms the address when the person goes on from the link, just before the password.
         It is also the invitation of who never logged in.
         """
-        await self._mail(directory, subject, StaffAction.UPDATE_PASSWORD)
+        await self._mail(directory, subject, StaffAction.VERIFY_EMAIL, StaffAction.UPDATE_PASSWORD)
 
-    async def _mail(self, directory: StaffDirectory, subject: str, action: StaffAction) -> None:
-        """Have the provider mail the person a link for ``action``, valid as the setting says."""
+    async def _mail(self, directory: StaffDirectory, subject: str, *actions: StaffAction) -> None:
+        """Have the provider mail the person a link for ``actions``, valid as the setting says."""
         lifespan = self._settings().invite_expiry_days * _SECONDS_PER_DAY
-        await _guard(directory.send_actions_email(subject, [action], lifespan))
+        await _guard(directory.send_actions_email(subject, actions, lifespan))
 
     async def send_reset(self, principal: Principal, subject: str) -> None:
         """Mail a person a link to choose a new password.

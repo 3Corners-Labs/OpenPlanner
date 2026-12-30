@@ -107,6 +107,8 @@ Three facts limit what software can do here:
      Of a person it says whether they confirmed their address: an account can be taken over before it
      is proposed as superuser, and then nobody confirmed the address that is shown. So an address
      that is changed also asks the person a new password; until now a confirmation was enough.
+     The provider confirms the address when the person goes on from the link, and then asks the
+     password.
    - It covers the changes of point 5 and the platform's mail server, by which the messages travel
      (also the first one, which can follow one that was removed), except what closes access off, an extra recipient, a test and
      a plan. Those never wait. A test holds every route of point 5 to waiting or to a stated reason.

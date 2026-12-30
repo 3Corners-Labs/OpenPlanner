@@ -45,6 +45,8 @@ from tests.support.domain import NOW
 
 P = "openplanner"
 SETTINGS = DirectorySettings(enabled=True, prefix=P, invite_expiry_days=7)
+CONFIRM = {StaffAction.VERIFY_EMAIL, StaffAction.UPDATE_PASSWORD}
+"""What the link to a changed address asks: neither goes without the other (ADR 0162)."""
 NEW = NewStaffMember("nina@example.test", "Nina", "Nieuw")
 
 
@@ -548,7 +550,7 @@ async def test_a_changed_address_is_unconfirmed_and_the_person_is_mailed_to_conf
     changed = directory.users["kc-mine"]
     assert (changed.email, changed.email_verified) == ("new@x.test", False)
     assert changed.username == "kc-mine@x.test"
-    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
+    assert directory.mails == [("kc-mine", CONFIRM, 7 * 86400)]
     [(actor, action, _, detail, _)] = audit_rows(uow)
     assert (actor, action, detail) == ("o-1", "staff.manage", "directory.email_changed:kc-mine")
     assert "x.test" not in repr(uow.state.audit)
@@ -560,7 +562,7 @@ async def test_an_invited_person_gets_the_invitation_again_on_the_new_address(
     """Someone who never logged in has no password yet: a confirmation alone would not help."""
     await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
 
-    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
+    assert directory.mails == [("kc-mine", CONFIRM, 7 * 86400)]
 
 
 async def test_the_address_a_person_already_has_changes_nothing(
@@ -853,7 +855,7 @@ async def test_asking_for_the_unconfirmed_address_again_sends_the_link_again(
     done = await service(uow, directory).set_email(ORG_ADMIN, "kc-mine", "new@x.test")
 
     assert done is AddressChange.LINK_SENT
-    assert directory.mails == [("kc-mine", {StaffAction.UPDATE_PASSWORD}, 7 * 86400)]
+    assert directory.mails == [("kc-mine", CONFIRM, 7 * 86400)]
     assert [row[3] for row in audit_rows(uow)] == [
         "directory.email_changed:kc-mine",
         "directory.email_link_sent:kc-mine",

@@ -67,8 +67,9 @@ knoppen niet: daar wijzigt het IdP-team rechten.
   verwijderen, een rol met plaats toevoegen, de persoon uitschakelen of weer inschakelen, en
   een wachtwoordreset sturen. Een wijziging werkt bij de eerstvolgende login.
 - **E-mailadres wijzigen** (knop op de pagina van een persoon en in de lijst *Uitgenodigd, nog
-  niet ingelogd*): vul het nieuwe adres in. De medewerker krijgt daar een e-mail met een link om
-  een nieuw wachtwoord te kiezen, en bevestigt zo het adres; tot dan staat er *Nog niet bevestigd* bij. Wie nog niet heeft
+  niet ingelogd*): vul het nieuwe adres in. De medewerker krijgt daar een e-mail met een link
+  die het adres bevestigt en daarna om een nieuw wachtwoord vraagt; tot dan staat er *Nog niet
+  bevestigd* bij. Wie nog niet heeft
   ingelogd, krijgt de uitnodiging opnieuw op het nieuwe adres: zo herstelt u een typfout in een
   uitnodiging. Wie is uitgeschakeld, krijgt geen e-mail. De inlognaam verandert niet. Is de
   e-mail niet aangekomen, vul dan het huidige adres opnieuw in: zolang het niet is bevestigd,

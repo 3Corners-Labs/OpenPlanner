@@ -925,6 +925,27 @@ async def test_a_heavy_change_needs_the_approval_except_on_the_host() -> None:
     assert (await on_host.apply(HOST, data, None, digest)).applied
 
 
+async def test_an_approval_chosen_meanwhile_counts_inside_the_write_lock() -> None:
+    unit = uow(organisation())
+    data = encoded(
+        {
+            "format": "openplanner.config/v1",
+            "organisations": [{"slug": "acme", "action": "delete"}],
+        }
+    )
+    service = build(unit)  # this process has not heard of the choice yet
+    digest = (await service.plan(HOST, data, None)).digest
+    unit.state.platform_settings["heavy_change_approval"] = "two_people"
+
+    with pytest.raises(DomainError) as refused:
+        await service.apply(Actor.api_client("opc_1"), data, None, digest)
+
+    assert refused.value.code is ErrorCode.APPROVAL_REQUIRED
+    assert unit.state.applied_configuration == []
+    assert unit.state.audit[-1].reason == "approval_required"
+    assert (await service.apply(HOST, data, None, digest)).applied
+
+
 async def test_an_ordinary_document_of_a_program_needs_no_approval() -> None:
     applied = await build(uow(), approval=True).apply(
         Actor.api_client("opc_1"), encoded(DOCUMENT), None, None
