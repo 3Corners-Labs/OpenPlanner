@@ -7,6 +7,13 @@ because the gate runs from `main`'s copy of the workflow. Extended by ADR 0150: 
 request from another repository the label is not enough; it also needs an administrator's
 approving review of exactly its head commit.
 
+Note (2026-12-30): point 3's "a later event cancels a running gate" no longer holds. The
+gate's concurrency group let an older run cancel the gate of the newest run, whose result is
+the required check, and two pull requests stayed blocked with every check green and the label
+set (#1303, #1314). The gate now has no concurrency group either; every run finishes.
+A run of another event in the same second as a foreign push can therefore stay green on the
+pull request; as point 3 says, the merge-queue run reads the events again and refuses it.
+
 ## Context
 
 ADR 0078 lets build work merge on green and holds a decision until the product owner sets the
@@ -79,6 +86,7 @@ listing to catch up, short enough that a real absence fails within the job's tim
 | 0 | ADR proposed and accepted | #414 | merged |
 | 1 | `approval()` and `--events`, `--admins`, `--withdrawn`, `--pull N=FILE` in `scripts/decision_gate.py`; the workflow reads events and administrators and takes the label off after a foreign push; tests; ADR 0078 and 0088 tables, CONTRIBUTING.md, threat model | #414 | merged |
 | 2 | fix: the job checks out `github.sha`, the commit the workflow comes from, also on `pull_request_target`; a pull request opened before #414 still had the old script at its base and was refused with "unrecognized arguments" (#374) | #447 | merged |
+| 3 | fix: the gate has no concurrency group, so no older run cancels the gate of the newest run, whose result is the required check (#1303, #1314) | #1326 | merged |
 
 ## Consequences
 

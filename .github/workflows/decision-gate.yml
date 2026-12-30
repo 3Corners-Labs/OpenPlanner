@@ -23,8 +23,8 @@ name: decision gate
 # hands the gate the pull request's label events and the administrators as files, never the
 # bare label list. A push by anyone who is not an administrator takes the label off, and that
 # run counts no approval; a push by an administrator (Claude Code works under the product
-# owner's account) keeps it. The withdrawal is its own job without a concurrency group: a later
-# event on the pull request (an edited title) cancels a running gate, never a withdrawal.
+# owner's account) keeps it. The withdrawal is its own job, and neither it nor the gate has a
+# concurrency group: no later event on the pull request cancels either of them (see the gate).
 #
 # ADR 0120: GitHub blocks `pull_request_target` by default in public repositories from
 # 2026-12-02. The repository's Actions event policy `decision gate` allows it for this file
@@ -100,9 +100,11 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    concurrency:
-      group: decision-gate-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
+    # No concurrency group: the required check is the gate of the newest run, and a group let
+    # an older run cancel it. A push's gate waits for its withdrawal, so it entered the group
+    # after the gate of an event in the same second and cancelled that newer run's gate; the
+    # pull request stayed blocked until someone re-ran it (#1303, #1314). Every run now reads
+    # the events itself and finishes; a superseded run costs a few seconds.
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
       HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}

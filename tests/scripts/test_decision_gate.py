@@ -497,13 +497,20 @@ def test_the_workflow_reads_who_set_the_label_and_withdraws_it_after_a_foreign_p
     assert "needs.withdraw.result == 'failure' && '--withdrawn'" in text
 
 
-def test_nothing_cancels_a_withdrawal() -> None:
-    """A later event (an edited title) must not cancel the run that takes the label off."""
+def test_nothing_cancels_a_withdrawal_or_a_gate() -> None:
+    """No event cancels the run that takes the label off, nor the gate of the newest run.
+
+    A later event (an edited title) must not cancel a withdrawal. Nor a gate: the newest run's
+    gate is the required check. On 2026-12-30 a push and a second event on #1303 and #1314
+    started two runs in the same second. The push's gate waited for its withdrawal job, entered
+    the pull request's concurrency group last and cancelled the other run's gate. That run was
+    the newest, so its cancelled *decision gate* was the required check and the pull request
+    stayed blocked with everything green and ``po:approved`` set, until someone re-ran it.
+    """
     text = WORKFLOW.read_text()
     withdraw = text[text.index("  withdraw:\n") : text.index("  gate:\n")]
 
-    assert not re.search(r"^concurrency:", text, re.M), "a workflow-level group cancels it"
-    assert "concurrency" not in withdraw
+    assert not re.search(r"^\s*concurrency:", text, re.M), "a group lets one run cancel another"
     assert "actions/checkout" not in withdraw, "the job with write access runs no code"
     assert "--events" in text
     assert "--admins" in text
