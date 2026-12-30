@@ -13,6 +13,7 @@ import {
   chooseTimeByKeyboard,
   expectNoAxeViolations,
   participantEmail,
+  tabStop,
   tabTo,
   timeClearOfNotice,
 } from '../helpers';
@@ -25,7 +26,7 @@ test('book, confirm, move and cancel with the keyboard only', async ({ page }, t
   // The calendar is one tab stop (an ARIA grid); arrow keys move between days.
   const grid = page.getByRole('grid');
   // Any day can hold the tab stop: a day without times (a span) as well as a free one (a link).
-  await tabTo(page, grid.locator('.calendar__day[tabindex="0"]'));
+  await tabTo(page, tabStop(grid));
   await arrowAwayAndBack(grid);
   // Enter loads that day's times; focus moves to their heading and the result is announced.
   await page.keyboard.press('Enter');

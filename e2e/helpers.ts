@@ -70,7 +70,7 @@ async function pressUntilFocused(page: Page, locator: Locator, key: string): Pro
  */
 export async function arrowAwayAndBack(grid: Locator): Promise<void> {
   const keyboard = grid.page().keyboard;
-  const stop = grid.locator('.calendar__day[tabindex="0"]');
+  const stop = tabStop(grid);
   const day = (await stop.getAttribute('data-day')) ?? '';
   const start = grid.locator(`[data-day="${day}"]`);
   const lastDay = (await grid.locator('.calendar__day').last().getAttribute('data-day')) === day;
@@ -133,9 +133,9 @@ export async function chooseTimeByKeyboard(page: Page): Promise<Locator> {
   throw new Error(`no time clear of the minimum notice in the coming ${MONTHS_AHEAD} months`);
 }
 
-/** The grid's tab stop: the one day of the calendar that Tab reaches. */
-function tabStop(page: Page): Locator {
-  return page.getByRole('grid').locator('.calendar__day[tabindex="0"]');
+/** The tab stop of a calendar grid: the one day of it that Tab reaches. */
+export function tabStop(grid: Locator): Locator {
+  return grid.locator('.calendar__day[tabindex="0"]');
 }
 
 /** Return the days of the shown month that have times (links) and come after `after`. */
@@ -155,7 +155,7 @@ async function freeDaysAfter(page: Page, after: string): Promise<string[]> {
  * else in the first following month that has one (at most `MONTHS_AHEAD`).
  */
 async function openNextFreeDay(page: Page): Promise<void> {
-  const stop = tabStop(page);
+  const stop = tabStop(page.getByRole('grid'));
   let after = (await stop.getAttribute('data-day')) ?? '';
   await shiftTabTo(page, stop);
   for (let month = 0; month <= MONTHS_AHEAD; month++) {
@@ -182,7 +182,7 @@ async function openNextFreeDay(page: Page): Promise<void> {
 
 /** Move the focused grid's roving tab stop with ArrowRight to the day `target` of this month. */
 async function arrowTo(page: Page, target: string): Promise<void> {
-  const stop = tabStop(page);
+  const stop = tabStop(page.getByRole('grid'));
   for (let step = 0; (await stop.getAttribute('data-day')) !== target; step++) {
     if (step > 42) throw new Error(`the arrow keys did not reach ${target}`);
     await page.keyboard.press('ArrowRight');
