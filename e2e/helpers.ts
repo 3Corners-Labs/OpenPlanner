@@ -61,6 +61,29 @@ async function pressUntilFocused(page: Page, locator: Locator, key: string): Pro
   throw new Error(`element not reachable with ${key}`);
 }
 
+/**
+ * Check the arrow keys of a calendar grid that has focus on its tab stop: a day away and back.
+ *
+ * The arrow keys stay inside the month shown; Page Up and Page Down change the month (ADR 0020).
+ * So on the month's last day, ArrowRight keeps focus where it is and the step away goes left.
+ * On any other day the step away goes right. Focus ends on the tab stop where it began.
+ */
+export async function arrowAwayAndBack(grid: Locator): Promise<void> {
+  const keyboard = grid.page().keyboard;
+  const stop = grid.locator('.calendar__day[tabindex="0"]');
+  const day = (await stop.getAttribute('data-day')) ?? '';
+  const start = grid.locator(`[data-day="${day}"]`);
+  const lastDay = (await grid.locator('.calendar__day').last().getAttribute('data-day')) === day;
+  if (lastDay) {
+    await keyboard.press('ArrowRight');
+    await expect(start).toBeFocused();
+  }
+  await keyboard.press(lastDay ? 'ArrowLeft' : 'ArrowRight');
+  await expect(stop).not.toHaveAttribute('data-day', day);
+  await keyboard.press(lastDay ? 'ArrowRight' : 'ArrowLeft');
+  await expect(start).toBeFocused();
+}
+
 /** The minimum notice of the demo group (`seed-demo`, `min_notice_minutes`). */
 export const DEMO_NOTICE_MINUTES = 60;
 /** How far past the notice a chosen time must lie, so it stays offered while a test runs. */

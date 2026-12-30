@@ -1,7 +1,7 @@
 [[note]]
 kind = "security"
-nl = "De image van web en worker is nu gebouwd op Alpine in plaats van Debian 12. Daarmee verdwijnen bijna alle bekende ernstige kwetsbaarheden waarvoor Debian geen oplossing had. Twee meldingen in de zoekmodule van SQLite, die OpenPlanner niet gebruikt, wachten op een oplossing van SQLite."
-en = "The image of web and worker is now built on Alpine instead of Debian 12. This removes almost all known serious vulnerabilities that Debian had no fix for. Two findings in the search module of SQLite, which OpenPlanner does not use, wait for a fix from SQLite."
+nl = "De image van web en worker is nu gebouwd op Alpine in plaats van Debian 12. Daarmee verdwijnen bijna alle bekende ernstige kwetsbaarheden waarvoor Debian geen oplossing had."
+en = "The image of web and worker is now built on Alpine instead of Debian 12. This removes almost all known serious vulnerabilities that Debian had no fix for."
 
 [[note]]
 kind = "upgrade"
